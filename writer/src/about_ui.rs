@@ -39,7 +39,7 @@ const LIBRARIES: &[(&str, &str, &str, &str)] = &[
     ("roxmltree", "importing from Scrivener", "MIT or Apache-2.0", "https://github.com/RazrFalcon/roxmltree"),
     ("encoding_rs and chardetng", "opening text in any encoding", "Apache-2.0 or MIT, and BSD-3-Clause", "https://github.com/hsivonen/encoding_rs"),
     ("zip", "backups", "MIT", "https://github.com/zip-rs/zip2"),
-    ("ureq", "syncing with the web helper", "MIT or Apache-2.0", "https://github.com/algesten/ureq"),
+    ("ureq", "syncing with the web helper, and looking up verbs", "MIT or Apache-2.0", "https://github.com/algesten/ureq"),
     ("serde, serde_json and ron", "saving projects and settings", "MIT or Apache-2.0", "https://github.com/serde-rs/serde"),
     ("chrono", "dates", "MIT or Apache-2.0", "https://github.com/chronotope/chrono"),
     ("regex", "finding and replacing", "MIT or Apache-2.0", "https://github.com/rust-lang/regex"),
@@ -56,6 +56,9 @@ const MATERIALS: &[(&str, &str, &str, &str)] = &[
     ("Lucide", "Writer's icons", "ISC", "https://lucide.dev"),
     ("Ubuntu, Hack, Noto Emoji and Emoji Icon Font", "the interface's fonts, with egui", "Ubuntu Font Licence, MIT and OFL-1.1", "https://github.com/emilk/egui/tree/main/crates/epaint_default_fonts"),
     ("SCOWL and Hunspell dictionaries", "English word lists for spelling, by Kevin Atkinson and others", "SCOWL licence", "http://wordlist.sourceforge.net"),
+    ("Open English WordNet", "the stronger verbs built in, from its verbs and their definitions", "CC-BY 4.0", "https://en-word.net"),
+    ("Norvig's word counts", "choosing the common verbs, from the Google Web corpus", "MIT", "https://norvig.com/ngrams/"),
+    ("Datamuse", "stronger verbs looked up online, if that's on", "free API", "https://www.datamuse.com/api/"),
 ];
 
 /// Every keyboard shortcut, by where it applies.
@@ -78,6 +81,7 @@ const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
         ("Em dash", "- -"),
         ("Split at Cursor", "\u{2318}K"),
         ("Remove Blank Lines", "\u{21e7}\u{2318}L"),
+        ("Scene Break (the project's own, if it has one)", "\u{21e7}\u{2318}\u{21a9}"),
         ("Take a Snapshot", "\u{2318}5"),
     ]),
     ("View", &[
@@ -103,11 +107,12 @@ const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
 const TIPS: &[&str] = &[
     "Right-click in the text for Bold, Italic, Heading, Quote, Note, Scene Break, Change Case, Remove Blank Lines and Split at Cursor.",
     "Write notes to yourself <!-- like this -->: they're left out of word counts and the compiled book.",
-    "A line with only # on it is a scene break.",
+    "A line with only # on it is a scene break. Prefer +++ or another mark? Choose it in Project Settings, and \u{21e7}\u{2318}\u{21a9} puts it in.",
     "Build a Plot\u{2026} (in More, or Notes' right-click menu) walks through a story structure, from Story Circle to Save the Cat!, a beat at a time: your answers become a document in Notes with a heading per beat, ready for Break Up when it's time to draft.",
     "The Tracker (\u{2318}4, beside Corkboard and Outline) is a grid of who's in which scene, and how long anyone's away. Pick Threads above it, after making a Threads folder, to see where each of the story's questions opens and closes.",
     "Plan in the Tracker: right-click a square to note what a character or thread does in that scene, and turn on Notes to read the grid as a plot outline. Right-click the marks over the columns to add scenes you haven't written yet, and a name to choose what its row warns about.",
     "Style\u{2026} (in More, or \u{2325}\u{2318}Y to mark them) looks for clich\u{e9}s, wordy phrases, hedges, long sentences and slips out of your tense, on this computer, with no AI. Hover a marked word to see why.",
+    "Turn on Adverbs in Style\u{2026} and right-click a marked adverb for a stronger verb, in your sentence's tense: \u{201c}walked wearily\u{201d} \u{2192} trudged, plodded. Keep your own in Stronger Verbs\u{2026} (More).",
     "Style marks grammar too (\u{2325}\u{2318}Y), checked on your computer by Harper: right-click a green mark for its fix, like \u{201c}should of\u{201d} \u{2192} \u{201c}should have\u{201d}.",
     "Writing a short story? Set the project's kind to Short Fiction and the status bar says whether it's flash, a short story or a novelette. Bookends, in More, puts its first and last paragraphs side by side.",
     "Build a Character\u{2026} (right-click Characters, or a character) asks about a character a question at a time, from a quick sketch to a full arc, and puts the answers in their profile. Build an Essay\u{2026} (More, or right-click in the Manuscript) walks an essay's shape, from Argument to Personal Essay, into a draft with its synopsis, target and tags.",

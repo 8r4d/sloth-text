@@ -303,12 +303,14 @@ pub fn toggle_line_prefix(text: &str, selection: Range<usize>, prefix: &str) -> 
     Edit { selection: s..s + new_block.chars().count(), text: out }
 }
 
-/// A scene break: a `#` on a line of its own, at the cursor.
+/// A scene break on a line of its own, at the cursor: `#`, or the
+/// project's own (see `markdown::set_scene_break`).
 pub fn scene_break(text: &str, selection: Range<usize>) -> Edit {
     let (start, end) = (char_to_byte(text, selection.start), char_to_byte(text, selection.end));
     let before = if start == 0 || text[..start].ends_with('\n') { "" } else { "\n" };
     let after = if text[end..].starts_with('\n') { "" } else { "\n" };
-    replace(text, selection, &format!("{before}#{after}"))
+    let mark = crate::markdown::scene_break_mark();
+    replace(text, selection, &format!("{before}{mark}{after}"))
 }
 
 // ----- changing case ---------------------------------------------------------------
@@ -640,6 +642,11 @@ mod tests {
         assert_eq!(brk("end.|"), "end.\n#\n|");
         assert_eq!(brk("end.\n|next"), "end.\n#\n|next");
         assert_eq!(brk("|"), "#\n|");
+        // The project's own.
+        crate::markdown::set_scene_break(Some(" +++ "));
+        assert_eq!(brk("end.|"), "end.\n+++\n|");
+        crate::markdown::set_scene_break(None);
+        assert_eq!(brk("end.|"), "end.\n#\n|");
     }
 
     #[test]

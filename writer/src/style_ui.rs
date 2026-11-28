@@ -15,6 +15,7 @@ use sloth_core::editor::{CursorInfo, Fix, Mark};
 use super::WriterApp;
 use crate::grammar::{self, Checker, Found};
 use crate::style::{self, Category, Finding, Report};
+use crate::verbs::Advice;
 
 /// Wording (clichés, wordy, redundant, hedges): underlined in this.
 const WORDING: Color32 = Color32::from_rgb(0x7b, 0x6c, 0xd9);
@@ -47,8 +48,13 @@ pub(super) struct StyleCache {
     findings: Vec<Finding>,
     /// The findings marked (style's and grammar's), for the tooltips.
     shown: Vec<Finding>,
-    /// Grammar's suggestions, for the editor's right-click menu.
+    /// Grammar's suggestions and stronger verbs, for the editor's
+    /// right-click menu.
     fixes: Vec<Fix>,
+    /// Stronger verbs for the adverbs found (see verbs.rs).
+    pub(super) verbs: Vec<crate::verbs::Suggestion>,
+    /// Adverbs and their verbs that nobody knows, to look up.
+    verbs_pending: Vec<(String, String)>,
     grammar: GrammarState,
     /// Grammar's findings in the open document: for which text (and
     /// settings), and whether every paragraph's been checked.
@@ -162,11 +168,44 @@ impl WriterApp {
     fn style_findings(&mut self) -> &[Finding] {
         let on = self.style_categories();
         let text = self.current().map(|t| t.doc.text.clone()).unwrap_or_default();
+        if on.contains(&Category::Adverb) {
+            self.verbs.store.refresh();
+        }
         let mut hasher = DefaultHasher::new();
-        (&text, &on).hash(&mut hasher);
+        (&text, &on, self.verbs.store.generation).hash(&mut hasher);
         let key = hasher.finish();
         if self.style.key != key {
-            self.style.findings = style::check(&text, &on);
+            let mut findings = style::check(&text, &on);
+            let (mut suggestions, mut pending) = (Vec::new(), Vec::new());
+            // Adverbs: a stronger verb for each, where one's known.
+            findings.retain_mut(|f| {
+                if f.category != Category::Adverb {
+                    return true;
+                }
+                match self.verbs.store.advise(&text, f.range.clone()) {
+                    Advice::Suggest(s) => {
+                        let from = match s.source {
+                            crate::verbs::Source::Yours => "your list",
+                            crate::verbs::Source::LookedUp => "what was looked up",
+                            crate::verbs::Source::BuiltIn => "WordNet",
+                        };
+                        f.note = format!("An adverb: would a stronger verb do? Ideas from {from}.");
+                        suggestions.push(s);
+                        true
+                    }
+                    Advice::LeaveAlone => false,
+                    Advice::Unknown { verb, adverb } => {
+                        if !pending.contains(&(verb.clone(), adverb.clone())) {
+                            pending.push((verb, adverb));
+                        }
+                        true
+                    }
+                    Advice::Nothing => true,
+                }
+            });
+            self.style.findings = findings;
+            self.style.verbs = suggestions;
+            self.style.verbs_pending = pending;
             self.style.key = key;
         }
         &self.style.findings
@@ -182,8 +221,13 @@ impl WriterApp {
             return marks;
         }
         let mut findings = self.style_findings().to_vec();
+        let pending = self.style.verbs_pending.clone();
+        self.verbs_lookups(ctx, &pending);
         let grammar = self.grammar_found(ctx).unwrap_or_default();
-        self.style.fixes = grammar.iter().map(|f| Fix { range: f.range.clone(), message: f.message.clone(), options: f.options.clone(), key: f.rule.clone() }).collect();
+        self.style.fixes = grammar.iter().map(|f| Fix { range: f.range.clone(), message: f.message.clone(), options: f.options.clone(), key: f.rule.clone(), ignore_label: String::new(), actions: Vec::new() }).collect();
+        // After grammar's: where both are, grammar's is the one right-clicked.
+        let verb_fixes: Vec<Fix> = self.style.verbs.iter().map(Self::verb_fix).collect();
+        self.style.fixes.extend(verb_fixes);
         findings.extend(grammar.into_iter().map(|f| Finding { range: f.range, category: Category::Grammar, note: f.message }));
         // Grammar first where they overlap: it can be fixed in a click.
         findings.sort_by_key(|f| (f.range.start, f.category != Category::Grammar));
@@ -231,7 +275,11 @@ impl WriterApp {
         let Some(at) = info.hovered_byte else { return };
         // The word's own before its long sentence's.
         let Some(f) = self.style.shown.iter().filter(|f| f.range.contains(&at)).min_by_key(|f| f.range.len()) else { return };
-        let fix = self.style.fixes.iter().find(|x| x.range == f.range && f.category == Category::Grammar);
+        let fix = match f.category {
+            Category::Grammar => self.style.fixes.iter().find(|x| x.range == f.range),
+            Category::Adverb => self.style.fixes.iter().find(|x| x.key.starts_with(super::verbs_ui::KEY) && x.range.start <= f.range.start && f.range.end <= x.range.end),
+            _ => None,
+        };
         egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), egui::Id::unique("style-tooltip"), egui::PopupAnchor::Pointer).show(|ui| {
             ui.set_max_width(320.0);
             ui.label(RichText::new(f.category.name()).small().strong().color(underline(f.category)));
@@ -273,6 +321,9 @@ impl WriterApp {
         let grammar_loading = matches!(self.style.grammar, GrammarState::Loading { .. });
         let mut dialect = self.settings.grammar_dialect.clone();
         let mut bring_back = false;
+        let mut verbs_online = self.settings.verbs_online;
+        let mut open_verbs = false;
+        let yours = self.verbs.store.yours.len();
         let ignored = self.settings.grammar_ignored.len();
         // Sentences can be jumped to in the open document only.
         let jump_ok = selected.as_ref().is_some_and(|id| self.project.as_ref().and_then(|p| p.node(id)).is_some_and(|n| n.is_document()));
@@ -359,6 +410,16 @@ impl WriterApp {
                             });
                         });
                     }
+                    if *category == Category::Adverb && on {
+                        ui.indent("adverb-options", |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.checkbox(&mut verbs_online, RichText::new("Look up verbs online").small())
+                                    .on_hover_text("For an adverb and verb that neither your list nor WordNet knows, ask Datamuse (only those two words are sent). Answers are kept on this computer.");
+                                let label = if yours > 0 { format!("Stronger Verbs ({yours} yours)\u{2026}") } else { "Stronger Verbs\u{2026}".to_owned() };
+                                open_verbs = ui.small_button(label).on_hover_text("Your own suggestions, and the ones looked up").clicked();
+                            });
+                        });
+                    }
                     off.retain(|o| o != category.id());
                     if !on {
                         off.push(category.id().to_owned());
@@ -370,6 +431,10 @@ impl WriterApp {
         self.settings.style_off = off;
         self.settings.show_style = show;
         self.settings.grammar_dialect = dialect;
+        self.settings.verbs_online = verbs_online;
+        if open_verbs {
+            self.open_verbs_window();
+        }
         if bring_back {
             self.settings.grammar_ignored.clear();
         }

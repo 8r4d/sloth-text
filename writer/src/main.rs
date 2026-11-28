@@ -40,6 +40,7 @@ mod style;
 mod strays;
 mod stats;
 mod sync;
+mod verbs;
 mod version;
 
 use eframe::egui;

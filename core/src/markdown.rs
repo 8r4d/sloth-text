@@ -302,10 +302,36 @@ fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// `#` alone, or three or more `*` or `-` (spaces allowed between).
+thread_local! {
+    /// The open project's own scene break (`+++`, say), if it has one.
+    /// Per thread: the app's work is all on its own, and tests running side
+    /// by side each have theirs.
+    static SCENE_BREAK: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Make `mark` a scene break too (as well as the usual ones), and what
+/// Scene Break puts in; `None` for just the usual ones.
+pub fn set_scene_break(mark: Option<&str>) {
+    let mark = mark.map(str::trim).filter(|m| !m.is_empty());
+    SCENE_BREAK.with(|s| {
+        if s.borrow().as_deref() != mark {
+            *s.borrow_mut() = mark.map(str::to_owned);
+        }
+    });
+}
+
+/// What Scene Break puts in: the project's own, or `#`.
+pub fn scene_break_mark() -> String {
+    SCENE_BREAK.with(|s| s.borrow().clone()).unwrap_or_else(|| "#".to_owned())
+}
+
+/// `#` alone, three or more `*` or `-` (spaces allowed between), or the
+/// project's own (see `set_scene_break`).
 pub fn is_scene_break(line: &str) -> bool {
     let marks: String = line.chars().filter(|c| !c.is_whitespace()).collect();
-    marks == "#" || (marks.len() >= 3 && (marks.chars().all(|c| c == '*') || marks.chars().all(|c| c == '-')))
+    marks == "#"
+        || (marks.len() >= 3 && (marks.chars().all(|c| c == '*') || marks.chars().all(|c| c == '-')))
+        || SCENE_BREAK.with(|s| s.borrow().as_deref().is_some_and(|m| line.trim() == m))
 }
 
 /// `# Title` to `###### Title`: the number of `#`s.
@@ -368,6 +394,19 @@ fn emphasis(text: &str, line: Range<usize>, set: &mut impl FnMut(Range<usize>, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_projects_own_scene_break_is_one_too() {
+        assert!(!is_scene_break("##++"));
+        set_scene_break(Some("##++"));
+        assert!(is_scene_break("  ##++ "));
+        assert!(is_scene_break("#") && is_scene_break("* * *"), "the usual ones still are");
+        assert!(!is_scene_break("##++ and more"));
+        assert_eq!(scene_break_mark(), "##++");
+        set_scene_break(Some("  "));
+        assert_eq!(scene_break_mark(), "#");
+        assert!(!is_scene_break("##++"));
+    }
 
     #[test]
     fn comments_on_passages_and_points() {

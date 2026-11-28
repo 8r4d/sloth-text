@@ -669,8 +669,7 @@ pub(crate) fn blocks(scene: &str) -> Vec<Block> {
 }
 
 pub(crate) fn is_scene_break(line: &str) -> bool {
-    let marks: String = line.chars().filter(|c| !c.is_whitespace()).collect();
-    marks == "#" || (marks.len() >= 3 && (marks.chars().all(|c| c == '*') || marks.chars().all(|c| c == '-')))
+    sloth_core::markdown::is_scene_break(line)
 }
 
 /// One line's text and emphasis. Markdown's block syntax (lists and so on)

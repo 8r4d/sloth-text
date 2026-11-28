@@ -49,6 +49,8 @@ mod tracker_ui;
 mod bookends_ui;
 #[path = "style_ui.rs"]
 mod style_ui;
+#[path = "verbs_ui.rs"]
+mod verbs_ui;
 #[path = "inspector.rs"]
 pub(crate) mod inspector;
 #[path = "project_settings_ui.rs"]
@@ -296,6 +298,10 @@ pub struct WriterApp {
     /// Style findings in the open document, and the Style window's figures.
     style: style_ui::StyleCache,
     show_style_window: bool,
+    /// Project Settings' scene break field, as typed (saved once it will do).
+    scene_break_field: Option<String>,
+    /// Stronger verbs for adverbs: yours, looked up, and the window.
+    verbs: verbs_ui::VerbsState,
     about_icon: Option<egui::TextureHandle>,
     /// The text filtering the Settings window's font list.
     font_filter: String,
@@ -354,6 +360,9 @@ impl WriterApp {
             bookends: None,
             style: Default::default(),
             show_style_window: false,
+            scene_break_field: None,
+            // Tests keep nothing on disk.
+            verbs: verbs_ui::VerbsState::new(if cfg!(test) { None } else { crate::places::data_dir() }),
             about_icon: None,
             font_filter: String::new(),
             // Tests never touch the real Keychain.
@@ -1545,6 +1554,18 @@ impl WriterApp {
                 self.show_style_window = true;
                 ui.close();
             }
+            if self.current().is_some() {
+                let mark = sloth_core::markdown::scene_break_mark();
+                let item = egui::Button::new("Insert Scene Break").shortcut_text(sloth_core::keys::shown("\u{21e7}\u{2318}\u{21a9}"));
+                if ui.add(item).on_hover_text(format!("\u{201c}{mark}\u{201d} on a line of its own at the cursor (choose the mark in Project Settings)")).clicked() {
+                    self.insert_scene_break(ui.ctx());
+                    ui.close();
+                }
+            }
+            if ui.button("Stronger Verbs\u{2026}").on_hover_text("Your own suggestions for an adverb and its verb (walk slowly \u{2192} amble, trudge), and the ones looked up").clicked() {
+                self.open_verbs_window();
+                ui.close();
+            }
             if ui.button("Bookends").on_hover_text("The first and last paragraphs of what's selected, side by side: does the ending answer the opening?").clicked() {
                 self.show_bookends = true;
                 ui.close();
@@ -1780,7 +1801,17 @@ impl WriterApp {
                         self.glossary_tooltip(ui, &info);
                         self.style_tooltip(ui, &info);
                         if let Some(rule) = info.ignore_fix.clone() {
-                            self.ignore_grammar_rule(rule);
+                            if rule.starts_with(verbs_ui::KEY) {
+                                self.verb_leave_alone(&rule);
+                            } else {
+                                self.ignore_grammar_rule(rule);
+                            }
+                        }
+                        if let Some((key, with)) = info.fixed.clone() {
+                            self.verb_chosen(&key, &with);
+                        }
+                        if let Some((key, action)) = info.fix_action.clone() {
+                            self.verb_action(&key, action);
                         }
                         let Some(tab) = self.current() else { return };
                         let (hovered, clicked) = references_ui::reported(&tab.doc.text, &info);
@@ -1980,6 +2011,8 @@ impl eframe::App for WriterApp {
         if ctx.input(|i| i.viewport().close_requested()) && !self.before_close() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
+        // The project's own scene break, for everything that reads or writes one.
+        sloth_core::markdown::set_scene_break(self.project.as_ref().and_then(|p| p.manifest.scene_break.as_deref()));
         self.shortcuts(&ctx);
         self.motion_style(&ctx);
 
@@ -2043,6 +2076,7 @@ impl eframe::App for WriterApp {
         self.walk_window(&ctx);
         self.bookends_window(&ctx);
         self.style_window(&ctx);
+        self.verbs_window(&ctx);
         self.compare_window(&ctx);
         self.rename_project_window(&ctx);
         self.sections_window(&ctx);

@@ -154,8 +154,14 @@ pub struct Fix {
     /// The text to put in its place, for each choice ("" removes it).
     pub options: Vec<String>,
     /// Handed back in `CursorInfo::ignore_fix` if the person chooses to
-    /// ignore suggestions like this.
+    /// ignore suggestions like this (and with the choice, in
+    /// `CursorInfo::fixed`).
     pub key: String,
+    /// The ignore button's label; empty for "Ignore Suggestions Like This".
+    pub ignore_label: String,
+    /// More buttons under the choices: the one chosen is handed back in
+    /// `CursorInfo::fix_action`, by its place here.
+    pub actions: Vec<String>,
 }
 
 /// A mark over part of the text: a tint behind it, a line under it, or both
@@ -195,6 +201,10 @@ pub struct CursorInfo {
     pub hovered_byte: Option<usize>,
     /// Ignore Suggestions Like This, in the right-click menu: the fix's key.
     pub ignore_fix: Option<String>,
+    /// A fix's choice was made: its key, and the text put in.
+    pub fixed: Option<(String, String)>,
+    /// One of a fix's `actions` was chosen: its key, and which.
+    pub fix_action: Option<(String, usize)>,
     /// Where the cursor is on screen, if the editor has one (for a popup
     /// beside it, such as the app's suggestions).
     pub cursor_rect: Option<Rect>,
@@ -328,14 +338,18 @@ fn handle_editing_keys(ui: &egui::Ui, tab: TabId, text: &mut String, settings: &
         apply_edit(ctx, tab, text, editing::newline);
     }
     if settings.markdown {
-        let (bold, italic, note, blank_lines) = ui.input_mut(|i| {
+        let (bold, italic, note, blank_lines, scene_break) = ui.input_mut(|i| {
             (
                 i.consume_key(Modifiers::COMMAND, Key::B),
                 i.consume_key(Modifiers::COMMAND, Key::I),
                 i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::A),
                 i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::L),
+                i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Enter),
             )
         });
+        if scene_break {
+            apply_format(ctx, tab, text, Format::SceneBreak);
+        }
         if bold {
             apply_format(ctx, tab, text, Format::Bold);
         }
@@ -381,6 +395,7 @@ impl Format {
             Format::Bold => Some("\u{2318}B"),
             Format::Italic => Some("\u{2318}I"),
             Format::Note => Some("\u{21e7}\u{2318}A"),
+            Format::SceneBreak => Some("\u{21e7}\u{2318}\u{21a9}"),
             _ => None,
         }
     }
@@ -395,6 +410,13 @@ fn apply_format(ctx: &egui::Context, tab: TabId, text: &mut String, format: Form
         Format::Note => apply_edit(ctx, tab, text, |t, s| editing::toggle_wrap(t, s, "<!-- ", " -->")),
         Format::SceneBreak => apply_edit(ctx, tab, text, editing::scene_break),
     }
+}
+
+/// Put a scene break (the project's own, if it has one) at the cursor in
+/// a tab's text, as Scene Break in the right-click menu does: for a menu
+/// elsewhere. Undoable.
+pub fn insert_scene_break(ctx: &egui::Context, tab: TabId, text: &mut String) {
+    apply_format(ctx, tab, text, Format::SceneBreak);
 }
 
 /// Misspelled words as byte ranges, leaving out the one the cursor (a
@@ -571,6 +593,7 @@ enum MenuChoice {
     /// A fix's choice: the fix, the words it was on, and what replaces them.
     Fix(Fix, String, String),
     IgnoreFix(String),
+    FixAction(String, usize),
     RemoveBlankLines,
     Split,
     Comment,
@@ -587,6 +610,8 @@ struct MenuAsks {
     split_at: Option<usize>,
     glossary: Option<String>,
     ignore_fix: Option<String>,
+    fixed: Option<(String, String)>,
+    fix_action: Option<(String, usize)>,
 }
 
 fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut String, settings: &EditorSettings, fixes: &[Fix]) -> MenuAsks {
@@ -629,7 +654,17 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                     picked = Some(MenuChoice::Fix(fix.clone(), was.clone(), option.clone()));
                 }
             }
-            if ui.button("Ignore Suggestions Like This").on_hover_text("Stop checking for this, in every project (Style can bring them back)").clicked() {
+            for (i, action) in fix.actions.iter().enumerate() {
+                if ui.button(action).clicked() {
+                    picked = Some(MenuChoice::FixAction(fix.key.clone(), i));
+                }
+            }
+            let ignore = if fix.ignore_label.is_empty() {
+                ui.button("Ignore Suggestions Like This").on_hover_text("Stop checking for this, in every project (Style can bring them back)")
+            } else {
+                ui.button(&fix.ignore_label)
+            };
+            if ignore.clicked() {
                 picked = Some(MenuChoice::IgnoreFix(fix.key.clone()));
             }
             ui.separator();
@@ -730,9 +765,11 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                         let start = text[..fix.range.start].chars().count();
                         let chars = start..start + was.chars().count();
                         apply_edit(ctx, tab, text, |t, _| editing::replace(t, chars, &with));
+                        asks.fixed = Some((fix.key.clone(), with));
                     }
                 }
                 MenuChoice::IgnoreFix(key) => asks.ignore_fix = Some(key),
+                MenuChoice::FixAction(key, i) => asks.fix_action = Some((key, i)),
                 MenuChoice::Learn(word) => spell::learn(&word),
                 MenuChoice::Ignore(word) => spell::ignore(&word),
                 MenuChoice::Case(case) => {
@@ -964,6 +1001,8 @@ pub fn show(
                     info.split_at = asks.split_at;
                     info.add_to_glossary = asks.glossary;
                     info.ignore_fix = asks.ignore_fix;
+                    info.fixed = asks.fixed;
+                    info.fix_action = asks.fix_action;
                 }
                 if let Some(pos) = output.response.hover_pos() {
                     info.hovered_byte = byte_at(&output, text, pos);

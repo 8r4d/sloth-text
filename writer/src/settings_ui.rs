@@ -100,6 +100,9 @@ pub struct WriterSettings {
     pub grammar_dialect: String,
     /// Grammar rules ignored (Ignore Suggestions Like This), by Harper's name.
     pub grammar_ignored: Vec<String>,
+    /// Look up stronger verbs online (Datamuse) for pairs nobody knows
+    /// (see verbs.rs).
+    pub verbs_online: bool,
     /// Your own common words, commas between: left out of the most used,
     /// and never echoes (as the built-in common words aren't).
     pub common_words: String,
@@ -149,6 +152,7 @@ impl Default for WriterSettings {
             show_style: false,
             grammar_dialect: crate::grammar::DIALECTS[0].to_owned(),
             grammar_ignored: Vec::new(),
+            verbs_online: false,
             style_off: crate::style::Category::ALL.into_iter().filter(|c| !c.on_at_first()).map(|c| c.id().to_owned()).collect(),
             common_words: String::new(),
             start_view: StartView::Tiles,

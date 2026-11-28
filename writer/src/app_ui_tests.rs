@@ -4139,6 +4139,105 @@ fn grammar_marks_and_fixes_with_harper() {
 }
 
 #[test]
+fn the_projects_own_scene_break_goes_in_with_a_key_and_counts_as_one() {
+    let dir = TempDir::new("scene-break");
+    let mut p = project(&dir, "The ferry left.");
+    p.manifest.scene_break = Some("+++".into());
+    let mut harness = harness(p);
+    harness.run_steps(2);
+    harness.get_by_label("Document text").click();
+    harness.run_steps(2);
+    let tab = harness.state_mut().current().unwrap().id;
+    let end = "The ferry left.".chars().count();
+    sloth_core::editor::set_selection(&harness.ctx.clone(), tab, end..end);
+    harness.run_steps(1);
+    // ⇧⌘↩: the mark on a line of its own.
+    harness.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Enter);
+    harness.run_steps(2);
+    harness.event(egui::Event::Text("Morning came.".into()));
+    harness.run_steps(2);
+    let text = current_text(&mut harness).unwrap();
+    assert_eq!(text, "The ferry left.\n+++\nMorning came.");
+    // Read as a scene break: Compile shows the compile mark, and Style
+    // doesn't count it as a sentence.
+    assert!(crate::compile::is_scene_break("+++"));
+    assert_eq!(crate::style::report(&text).sentences.len(), 2);
+
+    // Chosen in Project Settings.
+    harness.state_mut().open_project_settings();
+    harness.run_steps(3);
+    harness.get_by_label("Scene break");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/scene-break-setting.png")).unwrap();
+    }
+}
+
+#[test]
+fn adverbs_offer_stronger_verbs_to_choose_keep_or_leave_alone() {
+    let dir = TempDir::new("verbs");
+    let text = "Walked wearily, she went home. He smiled sheepishly. She smiled slightly.";
+    let mut harness = harness(project(&dir, text));
+    {
+        let s = harness.state_mut();
+        s.settings.show_style = true;
+        s.settings.style_off = vec!["grammar".into()];
+        // As if Datamuse had been asked (tests never go online).
+        s.verbs.store.add_looked_up("smile", "sheepishly", vec!["grin".into(), "simper".into()]);
+    }
+    let ctx = harness.ctx.clone();
+    let visuals = egui::Visuals::dark();
+    harness.run_steps(2);
+    let marks = harness.state_mut().with_style_marks(Vec::new(), &ctx, &visuals);
+    let marked: Vec<&str> = marks.iter().map(|m| &text[m.range.clone()]).collect();
+    assert_eq!(marked, ["wearily", "sheepishly", "slightly"]);
+    let fixes = harness.state().style_fixes();
+    assert_eq!(&text[fixes[0].range.clone()], "Walked wearily");
+    assert_eq!(fixes[0].options[0], "Trudged");
+    assert_eq!(fixes[1].options, ["grinned", "simpered"]);
+
+    // Right-click the first word: the verbs, in the text's tense.
+    let rect = harness.get_by_label("Document text").rect();
+    let pos = rect.min + egui::vec2(14.0, 12.0);
+    harness.event(egui::Event::PointerMoved(pos));
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE });
+        harness.run_steps(1);
+    }
+    harness.run_steps(2);
+    harness.get_by_label("Leave \u{201c}walk wearily\u{201d} Alone");
+    harness.get_by_label("Edit These Suggestions\u{2026}");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/stronger-verbs-menu.png")).unwrap();
+    }
+    harness.get_by_label("Trudged").click();
+    harness.run_steps(3);
+    let now = "Trudged, she went home. He smiled sheepishly. She smiled slightly.";
+    assert_eq!(current_text(&mut harness).as_deref(), Some(now));
+
+    // Choosing a looked-up verb keeps the pair as yours, that verb first.
+    harness.state_mut().verb_chosen("verbs:smile sheepishly", "simpered");
+    let store = &harness.state().verbs.store;
+    assert_eq!(store.yours.get("smile", "sheepishly").unwrap().options, ["simper", "grin"]);
+    assert_eq!(store.looked_up.len(), 0);
+
+    // Leave Alone: that pair isn't marked any more.
+    harness.state_mut().verb_leave_alone("verbs:smile slightly");
+    harness.run_steps(2);
+    let marks = harness.state_mut().with_style_marks(Vec::new(), &ctx, &visuals);
+    let marked: Vec<&str> = marks.iter().map(|m| &now[m.range.clone()]).collect();
+    assert_eq!(marked, ["sheepishly"]);
+
+    // The window lists yours.
+    harness.state_mut().verb_action("verbs:smile sheepishly", 0);
+    harness.run_steps(3);
+    harness.get_by_label("Yours (2)");
+    harness.get_by_label("left alone");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/stronger-verbs.png")).unwrap();
+    }
+}
+
+#[test]
 fn about_credits_its_maker_and_the_work_it_stands_on() {
     let dir = TempDir::new("acknowledgements");
     let mut harness = harness(project(&dir, "Text."));

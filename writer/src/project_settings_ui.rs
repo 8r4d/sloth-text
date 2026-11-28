@@ -47,6 +47,8 @@ impl WriterApp {
         let mut new_at_top = project.manifest.new_at_top;
         let mut card_size = project.manifest.card_size;
         let mut whole_sync = project.manifest.whole_sync;
+        let scene_break_before = project.manifest.scene_break.clone().unwrap_or_default();
+        let mut scene_break = self.scene_break_field.get_or_insert_with(|| scene_break_before.clone()).clone();
         let helper_ready = !self.settings.helper_url.trim().is_empty() && !self.helper_token.trim().is_empty();
         let statuses = project.manifest.statuses.clone();
         let labels = project.manifest.labels.clone();
@@ -118,6 +120,22 @@ impl WriterApp {
                     .response
                     .on_hover_text("Smaller to see more of a folder at once; larger for longer synopses.");
 
+                    group(ui, "Text");
+                    egui::Grid::new("project-settings-text").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
+                        ui.label("Scene break");
+                        ui.horizontal(|ui| {
+                            ui.add(egui::TextEdit::singleline(&mut scene_break).hint_text("#").desired_width(80.0).font(egui::TextStyle::Monospace))
+                                .on_hover_text(sloth_core::keys::shown("What Scene Break (\u{21e7}\u{2318}\u{21a9}) puts on a line of its own, and what's read as one: Compile shows each as its scene break, Break Up splits at them. #, * * * and --- are always read as scene breaks too."));
+                            ui.label(RichText::new(sloth_core::keys::shown("\u{21e7}\u{2318}\u{21a9} puts it in")).small().weak());
+                        });
+                        ui.end_row();
+                        if let Some(problem) = scene_break_problem(&scene_break) {
+                            ui.label("");
+                            ui.label(RichText::new(problem).small().color(ui.visuals().warn_fg_color));
+                            ui.end_row();
+                        }
+                    });
+
                     group(ui, "Goals");
                     super::stats_ui::goals_form(ui, goals, fields, true);
 
@@ -173,6 +191,12 @@ impl WriterApp {
                 });
             });
 
+        self.scene_break_field = Some(scene_break.clone());
+        let mark = scene_break.trim();
+        if mark != scene_break_before && scene_break_problem(mark).is_none() {
+            project.manifest.scene_break = (!mark.is_empty() && mark != "#").then(|| mark.to_owned());
+            self.manifest_dirty = true;
+        }
         if *goals != goals_before {
             self.manifest_dirty = true;
         }
@@ -217,6 +241,30 @@ impl WriterApp {
         }
         if !open {
             self.project_settings_open = false;
+            self.scene_break_field = None;
         }
+    }
+
+    /// Insert Scene Break (More): the project's own, at the cursor.
+    pub(super) fn insert_scene_break(&mut self, ctx: &egui::Context) {
+        if let Some(tab) = self.current() {
+            sloth_core::editor::insert_scene_break(ctx, tab.id, &mut tab.doc.text);
+            self.focus_editor = true;
+        }
+    }
+}
+
+/// Why a scene break mark won't do, if it won't: it must be one line that
+/// doesn't read as something else.
+fn scene_break_problem(mark: &str) -> Option<&'static str> {
+    let mark = mark.trim();
+    if mark.is_empty() {
+        None
+    } else if sloth_core::markdown::heading_level(mark).is_some() {
+        Some("That reads as a heading (a # and a space): leave out the space.")
+    } else if mark.starts_with('>') || mark.starts_with("<!--") || mark.starts_with("[[") {
+        Some("That reads as a quote, note or reference: start it with something else.")
+    } else {
+        None
     }
 }

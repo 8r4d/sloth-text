@@ -416,6 +416,10 @@ pub struct Manifest {
     /// differs from what the kind has (see `ToolSet`).
     #[serde(default, skip_serializing_if = "Tools::is_default")]
     pub tools: Tools,
+    /// The project's own scene break (`+++`), put in by Scene Break
+    /// (⇧⌘↩) and read as one everywhere, beside `#`, `* * *` and `---`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scene_break: Option<String>,
 }
 
 /// Tools that suit some kinds of writing and only clutter others: shown
@@ -701,6 +705,7 @@ impl Project {
                 card_size: CardSize::default(),
                 whole_sync: false,
                 tools: Tools::default(),
+                scene_break: None,
             },
         };
         project.repair();

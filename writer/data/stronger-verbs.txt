@@ -1,0 +1,3989 @@
+# Stronger verbs: a verb and an adverb, and verbs that do both.
+# Made by scripts/make-stronger-verbs.py from Open English WordNet
+# (https://en-word.net, CC-BY 4.0). Don't edit: your own go in
+# stronger-verbs.txt in Writer's data folder.
+say quietly = murmur, whisper, mutter, breathe
+say softly = murmur, whisper, breathe
+say loudly = shout, call, yell, bellow
+say angrily = snap, snarl, growl, bark
+say sharply = snap, bark
+say quickly = blurt, gabble
+say sadly = sigh, lament
+say happily = chirp, beam
+say nervously = stammer, stutter
+say slowly = drawl
+say firmly = insist
+say coldly = snap
+say suddenly = blurt
+say excitedly = gush, babble
+go quickly = hurry, rush, dash, race, hasten
+go slowly = dawdle, crawl, creep, amble
+go quietly = creep, slip, steal, tiptoe
+move quickly = dart, dash, hurry, rush, scurry
+move slowly = crawl, creep, inch, edge
+move quietly = creep, slip, steal, tiptoe
+move carefully = edge, inch, pick
+move suddenly = lurch, jerk, start
+move gracefully = glide, flow
+walk quietly = tiptoe, creep, pad, steal
+walk carefully = tread, tiptoe, edge
+walk angrily = stomp, storm, stamp
+walk aimlessly = wander, drift, meander, roam
+walk confidently = stride, strut
+run quickly = dash, race, sprint, tear, bolt
+run slowly = jog, lope, trot
+look quickly = glance, glimpse
+look angrily = glare, scowl, glower
+look closely = peer, scrutinize, study, inspect
+look longingly = gaze, yearn
+look carefully = study, examine, scan
+close quietly = ease
+close loudly = slam, bang
+shut loudly = slam, bang
+close firmly = shut, slam
+eat slowly = nibble, savour, pick
+drink slowly = sip, savour
+drink quickly = gulp, down, swig
+drink greedily = gulp, guzzle, swill
+sit heavily = slump, flop, collapse, sink
+sit quickly = drop, plop
+sit lazily = lounge, sprawl, loll
+smile slightly = smirk
+smile widely = beam, grin
+smile broadly = beam, grin
+laugh loudly = roar, guffaw, howl, cackle
+laugh quietly = chuckle, titter, snicker
+cry loudly = wail, sob, bawl, howl
+cry quietly = weep, sniffle, whimper
+hold tightly = clutch, grip, grasp, clasp, cling
+hold gently = cradle, cup
+touch gently = brush, caress, stroke, graze
+touch lightly = brush, graze, skim, tap
+hit hard = slam, smash, pound, wallop
+hit lightly = tap, pat
+push hard = shove, ram, thrust
+pull hard = yank, wrench, heave, tug
+pull quickly = yank, jerk, snatch
+take quickly = grab, snatch, seize
+throw hard = hurl, fling, pitch
+breathe heavily = pant, gasp, wheeze
+breathe quickly = pant, gasp
+think carefully = ponder, weigh, deliberate, consider
+think deeply = ponder, muse, brood
+open quickly = fling, throw
+turn quickly = spin, whirl, wheel, swivel
+fall heavily = slump, crash, collapse, plummet
+climb quickly = scramble, scurry, scale
+speak quietly = murmur, whisper, mutter
+talk quietly = murmur, whisper, mutter
+accept gladly = welcome
+accept reluctantly = yield, succumb
+accommodate wildly = cultivate, naturalize, tame
+accuse falsely = smear, defame, slander, sully, denigrate
+accuse intently = smear, defame, slander, sully, denigrate
+accustom gradually = teach
+acknowledge unwillingly = grudge
+acquire briefly = catch
+acquire fast = catch
+acquire quickly = catch
+acquire rapidly = catch
+acquire suddenly = spring
+acquire swiftly = catch
+acquit affectedly = act, pose, pretend, posture
+acquit angrily = storm, rage, ramp
+acquit brutally = wanton
+acquit coldly = freeze
+acquit conceitedly = swagger, bluster, swash
+acquit confidently = presume, swagger, bluster, swash
+acquit cruelly = wanton
+acquit fiercely = storm, rage, ramp
+acquit forcefully = storm, rage, ramp
+acquit frivolously = trifle, frivol
+acquit hard = storm, rage, ramp
+acquit impudently = sauce
+acquit ineffectively = piffle
+acquit insanely = spaz
+acquit overly = swagger, bluster, swash
+acquit roughly = storm, rage, ramp
+acquit saucily = sauce
+acquit suddenly = freeze
+acquit teasingly = joke, jest
+acquit threateningly = menace
+acquit unnaturally = act, pose, pretend, posture
+acquit violently = storm, rage, ramp
+action efficiently = expedite
+action quickly = expedite
+action rapidly = expedite
+action swiftly = expedite
+adapt wildly = cultivate, naturalize, tame
+add gradually = instill
+address forcefully = harangue
+address hard = harangue
+address violently = harangue
+adjust correctly = set
+adjust forcefully = time
+adjust hard = time
+adjust optimally = trim
+adjust violently = time
+admire enviously = envy
+admit unwillingly = grudge
+adorn diagonally = smock
+adorn gaudily = prank
+adorn lavishly = beset
+adorn showily = prank
+advance carefully = nose
+advance slowly = edge, inch
+advert favorably = remember
+advertise blatantly = ballyhoo
+advertise heavily = ballyhoo
+advertise loudly = ballyhoo
+advertise noisily = ballyhoo
+advertise widely = headline
+advertize blatantly = ballyhoo
+advertize heavily = ballyhoo
+advertize loudly = ballyhoo
+advertize noisily = ballyhoo
+advertize widely = headline
+advise professionally = consult
+affect adversely = strike, hit
+affect bodily = pierce
+affect contagiously = infect
+affect deeply = disturb, trouble, engrave, pierce, smite, upset
+affect disagreeably = jar
+affect emotionally = touch, stir
+affect forcefully = zap
+affect hard = zap
+affect positively = impress
+affect sharply = pierce
+affect suddenly = strike, smite, zap, hit
+affect violently = zap
+affirm solemnly = protest
+affirm strongly = claim
+affix conspicuously = plaster
+age foolishly = dote
+agitate intensely = electrify
+agitate nervously = bother
+agitate noisily = rattle
+agitate suddenly = electrify
+aim sweepingly = swing
+air misleadingly = hype
+allow condescendingly = vouchsafe
+alter digitally = photoshop
+alter genetically = transform
+alter radically = overturn, revolutionize, revolutionise
+analyse carefully = consider, view, inspect, audit, scrutinize, scrutinise
+analyse intently = inspect, audit, scrutinize, scrutinise
+analyse methodically = screen
+analyse syntactically = parse
+analyze carefully = consider, view, inspect, audit, scrutinize, scrutinise
+analyze intently = inspect, audit, scrutinize, scrutinise
+analyze methodically = screen
+analyze syntactically = parse
+animate confidently = encourage
+annoy chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+annoy continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+annoy repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+answer adequately = field
+answer insolently = sass
+anticipate nervously = apprehend
+apparel primly = prim
+appeal earnestly = plead
+appear briefly = flash
+appear suddenly = pop
+appear unexpectedly = pop
+apply badly = misuse
+apply carelessly = misuse
+apply diligently = ply
+apply extensively = overuse, overdrive
+apply forcefully = extend, strain
+apply hard = extend, strain
+apply inappropriately = waste
+apply incorrectly = misuse
+apply inefficiently = waste
+apply jointly = share
+apply vigorously = extend, strain
+apply violently = extend, strain
+arise fast = soar, surge, zoom
+arise forcefully = surge
+arise hard = surge
+arise quickly = soar, surge, zoom
+arise rapidly = soar, surge, zoom
+arise swiftly = soar, surge, zoom
+arise violently = surge
+arrange serially = serialize
+articulate carefully = lilt
+ask grammatically = govern
+assail brutally = savage
+assail ferociously = bulldog
+assail fiercely = savage, bulldog
+assail forcefully = whang
+assail hard = whang
+assail strongly = rubbish
+assail suddenly = surprise, jump, rush, bust, raid, storm, blitz
+assail viciously = bulldog
+assail violently = whang
+assault brutally = savage
+assault ferociously = bulldog
+assault fiercely = savage, bulldog
+assault forcefully = whang
+assault hard = whang
+assault strongly = rubbish
+assault suddenly = jump, rush
+assault viciously = bulldog
+assault violently = whang
+assert solemnly = protest
+assign playfully = cast
+assure solemnly = pledge, plight
+attach emotionally = cling
+attach firmly = fix, secure, fasten
+attach intellectually = cling
+attach tightly = fix, secure, fasten
+attack brutally = savage
+attack ferociously = bulldog
+attack fiercely = savage, bulldog
+attack forcefully = whang
+attack hard = whang
+attack repeatedly = harass
+attack strongly = rubbish
+attack suddenly = surprise, jump, rush, bust, raid, storm, blitz
+attack viciously = bulldog
+attack violently = whang
+attend carefully = tend
+attract forcefully = tug
+aver solemnly = protest
+balance insecurely = juggle
+bare misleadingly = hype
+bask avidly = devour
+bask eagerly = devour
+bathe warmly = foment
+battle forcefully = wrestle
+battle hard = wrestle
+battle violently = wrestle
+beam brightly = blaze
+beam intensely = burn, glare, glow
+beam intensively = blaze
+beam lightly = flare, flame, shimmer
+beam suddenly = flare, flame
+beam unsteadily = flick, flicker
+bear affectedly = act, pose, pretend, posture
+bear angrily = storm, rage, ramp
+bear brutally = wanton
+bear coldly = freeze
+bear conceitedly = swagger, bluster, swash
+bear confidently = presume, swagger, bluster, swash
+bear cruelly = wanton
+bear fiercely = storm, rage, ramp
+bear forcefully = storm, rage, ramp
+bear frivolously = trifle, frivol
+bear hard = storm, rage, ramp
+bear impudently = sauce
+bear ineffectively = piffle
+bear insanely = spaz
+bear overly = swagger, bluster, swash
+bear roughly = storm, rage, ramp
+bear saucily = sauce
+bear suddenly = freeze
+bear teasingly = joke, jest
+bear threateningly = menace
+bear unnaturally = act, pose, pretend, posture
+bear violently = storm, rage, ramp
+beat conclusively = lick, cream, bat, thrash, clobber
+beat fast = flutter
+beat forcefully = thrash, flail, thresh, lam, whang
+beat frantically = bate
+beat hard = whang
+beat harshly = whip, soak, strap, slash, lash, flog, trounce, welt
+beat quickly = thrash, flutter
+beat rapidly = thrash, flutter
+beat rhythmically = pulse, throb
+beat severely = whip, soak, strap, slash, lash, flog, trounce, welt
+beat swiftly = thrash, flutter
+beat thoroughly = lick, cream, bat, thrash, clobber
+beat violently = whang
+beat wildly = bate
+beautify diagonally = smock
+beautify gaudily = prank
+beautify lavishly = beset
+beautify showily = prank
+become intently = settle
+become quietly = settle
+become softly = settle
+beg persistently = insist
+beg urgently = insist
+begin abruptly = erupt
+begin forcefully = fall, jumpstart
+begin hard = fall, jumpstart
+begin sharply = erupt
+begin suddenly = erupt
+begin vigorously = fall, jumpstart
+begin violently = fall, jumpstart
+behave affectedly = act, pose, pretend, posture
+behave angrily = storm, rage, ramp
+behave brutally = wanton
+behave coldly = freeze
+behave conceitedly = swagger, bluster, swash
+behave confidently = presume, swagger, bluster, swash
+behave cruelly = wanton
+behave fiercely = storm, rage, ramp
+behave forcefully = storm, rage, ramp
+behave frivolously = trifle, frivol
+behave hard = storm, rage, ramp
+behave impudently = sauce
+behave ineffectively = piffle
+behave insanely = spaz
+behave overly = swagger, bluster, swash
+behave roughly = storm, rage, ramp
+behave saucily = sauce
+behave suddenly = freeze
+behave teasingly = joke, jest
+behave threateningly = menace
+behave unnaturally = act, pose, pretend, posture
+behave violently = storm, rage, ramp
+belie intently = affect, pretend, feign, sham
+bestow gradually = instill
+bind emotionally = cling
+bind intellectually = cling
+bite gently = nibble
+bite lightly = nibble
+bite sharply = nip
+bite softly = nibble
+blast fast = blaze
+blast heavily = crump
+blast quickly = blaze
+blast rapidly = blaze
+blast repeatedly = blaze
+blast swiftly = blaze
+blend gradually = melt, meld
+blink briefly = bat, flutter
+blob metaphorically = stain, tarnish, defile, sully
+block slowly = bottleneck
+blockade slowly = bottleneck
+blot metaphorically = stain, tarnish, defile, sully
+blow forcefully = storm, puff, huff, bluster
+blow gently = waft, breeze
+blow lightly = waft, breeze
+blow loudly = puff, huff
+blow noisily = puff, huff
+blow scornfully = puff
+blow softly = waft, breeze
+bluster scornfully = puff
+boast scornfully = puff
+boil angrily = sizzle
+boil deeply = sizzle
+boil forcefully = roll, seethe
+boil hard = roll, seethe
+boil slowly = simmer
+boil vigorously = roll, seethe
+boil violently = roll, seethe
+bond emotionally = cling
+bond intellectually = cling
+boom extensively = luxuriate
+boom profusely = luxuriate
+border completely = enclose
+bosom amorously = clinch
+bother chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+bother continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+bother repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+bound forcefully = vault
+bound freely = restrain, encumber
+bound gently = skip, hop
+bound hard = vault
+bound harshly = constrain, tighten, stiffen
+bound lightly = skip, hop
+bound playfully = caper
+bound severely = constrain, tighten, stiffen
+bound suddenly = bounce
+bound vigorously = vault
+bound violently = vault
+bow servilely = scrape
+box gently = spar
+box lightly = spar
+brag scornfully = puff
+break abruptly = crack, snap
+break briefly = rest, breathe
+break confidentially = confide
+break forcefully = bust, burst
+break hard = bust, burst
+break sharply = crack, snap
+break suddenly = crack, bust, snap, smash, spring, burst
+break unexpectedly = spring
+break unintentionally = betray
+break violently = bust, smash, burst
+breathe deeply = sigh
+breathe loudly = snore
+breathe noisily = snore
+breathe spasmodically = hiccup
+bring gradually = instill
+broaden unduly = stretch
+bruise proudly = humiliate, humble, chagrin
+build intently = cantilever
+bunk briefly = flee, fly
+bunk fast = flee, fly
+bunk quickly = flee, fly
+bunk rapidly = flee, fly
+bunk swiftly = flee, fly
+burn brightly = flare, blaze
+burn completely = scorch
+burn feebly = gutter
+burn intensely = blaze
+burn maliciously = torch
+burn superficially = blacken, scorch, sear, char, singe
+burn unsteadily = gutter
+burst explosively = pop
+burst forcefully = stave
+burst hard = stave
+burst heavily = crump
+burst loudly = crump, pop
+burst noisily = crump, pop
+burst sharply = pop
+burst suddenly = blow
+burst violently = stave, explode, detonate
+buss gently = smack, peck
+buss lightly = smack, peck
+bust fiercely = rend, pull, rip, rive
+bust forcefully = rend, pull, rip, rive
+bust hard = rend, pull, rip, rive
+bust roughly = rend, pull, rip, rive
+bust violently = rend, pull, rip, rive
+buy previously = repurchase
+call happily = whoop
+call harshly = screech, squawk
+call loudly = pipe, shriek, shrill
+call suddenly = screech, squawk
+canvass carefully = consider, view, inspect, audit, scrutinize, scrutinise
+canvass intently = inspect, audit, scrutinize, scrutinise
+canvass methodically = screen
+care badly = misconduct
+care carelessly = misconduct
+care incompetently = misconduct
+care routinely = process
+care simultaneously = juggle
+caress gently = pet
+caress lightly = pet
+caress softly = pet
+carry affectedly = act, pose, pretend, posture
+carry angrily = storm, rage, ramp
+carry brutally = wanton
+carry coldly = freeze
+carry conceitedly = swagger, bluster, swash
+carry confidently = presume, swagger, bluster, swash
+carry cruelly = wanton
+carry diagonally = port
+carry fiercely = storm, rage, ramp
+carry forcefully = storm, rage, ramp
+carry frivolously = trifle, frivol
+carry hard = storm, rage, ramp
+carry impudently = sauce
+carry ineffectively = piffle
+carry insanely = spaz
+carry overly = swagger, bluster, swash
+carry roughly = storm, rage, ramp
+carry saucily = sauce
+carry suddenly = freeze
+carry teasingly = joke, jest
+carry threateningly = menace
+carry unnaturally = act, pose, pretend, posture
+carry violently = storm, rage, ramp
+cast aimlessly = gad, maunder
+cast fiercely = crash, dash, precipitate
+cast forcefully = crash, dash, precipitate
+cast hard = crash, dash, precipitate
+cast repeatedly = typecast
+cast roughly = crash, dash, precipitate
+cast violently = crash, dash, precipitate
+catch playfully = preview
+cater abundantly = shower
+cater forcefully = power
+cater hard = power
+cater necessarily = serve, dish
+cater violently = power
+celebrate heavily = revel, racket, wassail
+celebrate loudly = revel, racket, wassail
+celebrate noisily = revel, racket, wassail
+chafe chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+chafe continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+chafe repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+chagrin completely = crush, smash
+charge falsely = smear, defame, slander, sully, denigrate
+charge intensely = electrify
+charge intently = smear, defame, slander, sully, denigrate
+charge nervously = bother
+charge suddenly = electrify
+chase relentlessly = trace, hunt, hound
+check forcefully = suppress, conquer, subdue, bate
+check hard = suppress, conquer, subdue, bate
+check violently = suppress, conquer, subdue, bate
+chew forcefully = chomp, champ
+chew hard = chomp, champ
+chew heavily = chomp, champ
+chew loudly = chomp, champ
+chew noisily = chomp, champ
+chew vigorously = chomp, champ
+chew violently = chomp, champ
+chill coldly = quench
+choose carefully = pick
+churn forcefully = roll, seethe
+churn hard = roll, seethe
+churn vigorously = roll, seethe
+churn violently = roll, seethe
+cite favorably = remember
+cite incorrectly = misquote
+clarify learnedly = expand, enlarge, elaborate, dilate, expound
+clash fiercely = shock, smash
+clash forcefully = shock, smash
+clash hard = shock, smash
+clash roughly = shock, smash
+clash suddenly = smash
+clash violently = shock, smash
+clean bodily = douche
+cleanse bodily = douche
+clear materially = profit
+climb awkwardly = struggle, scramble, sputter, clamber, shinny, skin, shin
+climb clumsily = struggle, scramble, sputter, clamber, shinny, skin, shin
+close fiercely = bang, slam
+close forcefully = bang, slam
+close hard = bang, slam
+close roughly = bang, slam
+close tightly = secure, plug
+close violently = bang, slam
+clothe primly = prim
+clutch suddenly = nab
+coalesce gradually = melt, meld
+coerce heavily = bludgeon
+coerce overwhelmingly = steamroller
+coerce relentlessly = drive
+coerce strongly = drive
+collapse explosively = pop
+collapse loudly = pop
+collapse noisily = pop
+collide fiercely = shock, smash
+collide forcefully = shock, smash
+collide hard = shock, smash
+collide roughly = shock, smash
+collide suddenly = smash
+collide violently = shock, smash
+color gently = touch, tint, tinge
+color lightly = touch, tint, tinge
+colorize gently = touch, tint, tinge
+colorize lightly = touch, tint, tinge
+colour gently = touch, tint, tinge
+colour lightly = touch, tint, tinge
+combat forcefully = wrestle
+combat hard = wrestle
+combat violently = wrestle
+combine gradually = melt, meld
+combine locally = heterodyne
+combust brightly = flare, blaze
+combust intensely = blaze
+combust superficially = scorch, sear, singe
+command exclusively = monopolize
+command violently = hold
+commence forcefully = fall, jumpstart
+commence hard = fall, jumpstart
+commence vigorously = fall, jumpstart
+commence violently = fall, jumpstart
+communicate intimately = commune
+communicate non-verbally = sign, signal
+communicate quietly = sign, signal
+communicate silently = sign, signal
+communicate vividly = project
+compact firmly = gag, choke, fret
+compact tightly = gag, choke, fret
+compare critically = collate
+compel forcefully = condemn
+compel hard = condemn
+compel violently = condemn
+complain bitterly = rail
+complain persistently = peck, nag
+complain quietly = mutter, murmur, grumble, croak
+comport affectedly = act, pose, pretend, posture
+comport angrily = storm, rage, ramp
+comport brutally = wanton
+comport coldly = freeze
+comport conceitedly = swagger, bluster, swash
+comport confidently = presume, swagger, bluster, swash
+comport cruelly = wanton
+comport fiercely = storm, rage, ramp
+comport forcefully = storm, rage, ramp
+comport frivolously = trifle, frivol
+comport hard = storm, rage, ramp
+comport impudently = sauce
+comport ineffectively = piffle
+comport insanely = spaz
+comport overly = swagger, bluster, swash
+comport roughly = storm, rage, ramp
+comport saucily = sauce
+comport suddenly = freeze
+comport teasingly = joke, jest
+comport threateningly = menace
+comport unnaturally = act, pose, pretend, posture
+comport violently = storm, rage, ramp
+compound locally = heterodyne
+comprehend briefly = catch
+comprehend fast = catch
+comprehend intuitively = divine
+comprehend momentarily = catch
+comprehend quickly = catch
+comprehend rapidly = catch
+comprehend suddenly = catch
+comprehend swiftly = catch
+compress firmly = gag, choke, fret
+compress tightly = gag, choke, fret
+conduct affectedly = act, pose, pretend, posture
+conduct angrily = storm, rage, ramp
+conduct brutally = wanton
+conduct coldly = freeze
+conduct conceitedly = swagger, bluster, swash
+conduct confidently = presume, swagger, bluster, swash
+conduct cruelly = wanton
+conduct fiercely = storm, rage, ramp
+conduct forcefully = storm, rage, ramp
+conduct frivolously = trifle, frivol
+conduct hard = storm, rage, ramp
+conduct impudently = sauce
+conduct ineffectively = piffle
+conduct insanely = spaz
+conduct overly = swagger, bluster, swash
+conduct roughly = storm, rage, ramp
+conduct saucily = sauce
+conduct suddenly = freeze
+conduct teasingly = joke, jest
+conduct threateningly = menace
+conduct unnaturally = act, pose, pretend, posture
+conduct violently = storm, rage, ramp
+confine freely = restrain, encumber
+confine harshly = constrain, tighten, stiffen
+confine severely = constrain, tighten, stiffen
+conflate gradually = melt, meld
+confront bodily = breast, front
+connect logically = cohere
+conquer completely = quench, quell, squelch
+consent reluctantly = yield, succumb
+consider abstractly = abstract
+consider deeply = wrestle
+consider favorably = receive
+consider seriously = play, trifle, dally
+consider theoretically = abstract
+constrict firmly = gag, choke, fret
+constrict tightly = gag, choke, fret
+construct intently = cantilever
+consume carefully = spare
+contain forcefully = suppress, conquer, subdue, bate
+contain hard = suppress, conquer, subdue, bate
+contain violently = suppress, conquer, subdue, bate
+contend confusedly = scuffle, tussle
+contend strongly = oppose, fight, defend
+continue slowly = limp
+contour economically = streamline
+contour efficiently = streamline
+contract firmly = gag, choke, fret
+contract forcefully = stipulate
+contract hard = stipulate
+contract tightly = gag, choke, fret
+contract violently = stipulate
+contrast forcefully = oppose, counterbalance
+contrast hard = oppose, counterbalance
+contrast violently = oppose, counterbalance
+contribute gradually = instill
+control exclusively = monopolize
+control forcefully = suppress, conquer, subdue, bate
+control hard = suppress, conquer, subdue, bate
+control simultaneously = synchronize, synchronise
+control violently = hold, suppress, conquer, subdue, bate
+convert intently = float, immobilize
+cook briefly = blanch
+cook slowly = stew
+cool coldly = quench
+coordinate effectively = mesh, interlock
+correct correctly = set
+correct forcefully = time
+correct hard = time
+correct optimally = trim
+correct violently = time
+correspond bodily = embody, substantiate, incarnate
+cough spasmodically = hack, whoop
+counsel professionally = consult
+counterpoint forcefully = oppose, counterbalance
+counterpoint hard = oppose, counterbalance
+counterpoint violently = oppose, counterbalance
+couple badly = mismatch
+couple carelessly = mismatch
+course abundantly = stream
+course freely = stream
+course gradually = drain
+course slowly = filter, trickle, dribble
+course unsteadily = filter, trickle, dribble
+cover briefly = hop
+cover completely = wrap, enclose, overwhelm, drown, submerge, carpet, envelop, enfold
+cover conspicuously = plaster
+cover lightly = dust
+cover loosely = drape
+cover noisily = hold
+cover thermally = jacket
+cover thickly = plaster
+create briefly = pulse, short
+create noisily = raise
+criticise fiercely = crucify, savage, pillory, blast
+criticise forcefully = crucify, savage, pillory, blast
+criticise hard = crucify, savage, pillory, blast
+criticise harshly = crucify, savage, pillory, blast
+criticise overly = nitpick
+criticise roughly = crucify, savage, pillory, blast
+criticise sharply = crucify, savage, pillory, blast
+criticise violently = crucify, savage, pillory, blast
+criticize fiercely = crucify, savage, pillory, blast
+criticize forcefully = crucify, savage, pillory, blast
+criticize hard = crucify, savage, pillory, blast
+criticize harshly = crucify, savage, pillory, blast
+criticize overly = nitpick
+criticize roughly = crucify, savage, pillory, blast
+criticize sharply = crucify, savage, pillory, blast
+criticize violently = crucify, savage, pillory, blast
+cross briefly = hop
+cruise slowly = stooge
+crush conclusively = lick, cream, bat, thrash, clobber
+crush heavily = stamp
+crush thoroughly = lick, cream, bat, thrash, clobber
+cry convulsively = sob
+cry gently = wail, whimper
+cry happily = whoop
+cry harshly = screech, squawk
+cry noisily = bawl
+cry softly = wail, whimper
+cry suddenly = screech, squawk
+cry weakly = wail, whimper
+curb forcefully = suppress, conquer, subdue, bate
+curb hard = suppress, conquer, subdue, bate
+curb violently = suppress, conquer, subdue, bate
+curl firmly = crimp, frizzle, kink, crape, frizz
+curl tightly = crimp, frizzle, kink, crape, frizz
+curve momentarily = yaw
+cut briefly = crop
+cut deeply = trench
+cut drastically = slash
+cut excitedly = quench
+cut momentarily = yaw
+cut obliquely = undercut
+cut repeatedly = chop
+cut transversely = transect
+cut unevenly = chatter
+damage harshly = mangle, mutilate
+damage negatively = injure, hurt
+damage severely = mangle, mutilate
+dance erotically = grind, bump
+dance fast = jig
+dance quickly = jig
+dance rapidly = jig
+dance simultaneously = dab
+dance suggestively = grind
+dance swiftly = jig
+dart fiercely = plunge
+dart forcefully = plunge
+dart hard = plunge
+dart roughly = plunge
+dart violently = plunge
+dash fiercely = plunge
+dash forcefully = plunge
+dash hard = plunge
+dash roughly = plunge
+dash violently = plunge
+deal badly = misconduct
+deal carelessly = misconduct
+deal incompetently = misconduct
+deal routinely = process
+deal seriously = play, trifle, dally
+deal simultaneously = juggle
+debate deeply = wrestle
+decelerate slowly = slow
+decide irrevocably = seal
+declare solemnly = verify, assert, affirm, swear, aver, swan
+decline politely = regret
+decorate diagonally = smock
+decorate gaudily = prank
+decorate lavishly = beset
+decorate showily = prank
+decrease abruptly = break
+decrease fast = vanish, vaporize, fly
+decrease gradually = taper, pare
+decrease quickly = vanish, vaporize, fly
+decrease rapidly = vanish, vaporize, fly
+decrease sharply = break
+decrease suddenly = break
+decrease swiftly = vanish, vaporize, fly
+deepen suddenly = erupt, flare
+defeat humiliatingly = destroy, demolish
+defeat soundly = destroy, demolish, wallop
+defeat suddenly = upset
+defeat unexpectedly = upset
+defer badly = call
+defer indefinitely = cancel, scrub, scratch
+defer needlessly = procrastinate
+deform adversely = jaundice
+delegate playfully = cast
+deliberate deeply = wrestle
+demand grammatically = govern
+demand loudly = clamor, clamour
+demand noisily = clamor, clamour
+depict briefly = outline, sketch
+depict harshly = outline, sketch
+depict roughly = outline, sketch
+deplete carefully = spare
+deport affectedly = act, pose, pretend, posture
+deport angrily = storm, rage, ramp
+deport brutally = wanton
+deport coldly = freeze
+deport conceitedly = swagger, bluster, swash
+deport confidently = presume, swagger, bluster, swash
+deport cruelly = wanton
+deport fiercely = storm, rage, ramp
+deport forcefully = storm, rage, ramp
+deport frivolously = trifle, frivol
+deport hard = storm, rage, ramp
+deport impudently = sauce
+deport ineffectively = piffle
+deport insanely = spaz
+deport overly = swagger, bluster, swash
+deport roughly = storm, rage, ramp
+deport saucily = sauce
+deport suddenly = freeze
+deport teasingly = joke, jest
+deport threateningly = menace
+deport unnaturally = act, pose, pretend, posture
+deport violently = storm, rage, ramp
+deprive gradually = wean
+depute playfully = cast
+descend abruptly = flop
+descend fiercely = crash
+descend forcefully = crash
+descend hard = crash
+descend quietly = sink, subside
+descend roughly = crash
+descend sharply = precipitate, flop
+descend softly = sink, subside
+descend suddenly = flop
+descend violently = crash
+describe briefly = outline, sketch
+describe harshly = outline, sketch
+describe roughly = outline, sketch
+designate playfully = cast
+desire persistently = long, yearn
+desire strongly = long, yearn
+destroy completely = break, consume, bust, demolish, eradicate, uproot, exterminate
+destroy vitally = kill
+destroy wantonly = vandalize
+destruct completely = demolish, eradicate, uproot, exterminate
+destruct vitally = kill
+determine conclusively = clinch
+determine differently = reshape
+determine irrevocably = seal
+develop positively = advance, progress
+develop suddenly = spring
+deviate erratically = yaw
+deviate theoretically = perturb
+devil chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+devil continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+devil repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+differ fiercely = clash
+differ forcefully = clash
+differ hard = clash
+differ roughly = clash
+differ violently = clash
+differentiate clearly = demarcate
+diffuse gradually = percolate
+diminish abruptly = break
+diminish fast = vanish, vaporize, fly
+diminish gradually = taper
+diminish quickly = vanish, vaporize, fly
+diminish rapidly = vanish, vaporize, fly
+diminish sharply = break
+diminish suddenly = break
+diminish swiftly = vanish, vaporize, fly
+dip briefly = dabble
+direct carefully = navigate
+direct safely = navigate
+direct sweepingly = swing
+disagree fiercely = clash
+disagree forcefully = clash
+disagree hard = clash
+disagree roughly = clash
+disagree violently = clash
+disappear gradually = pass, fade, fleet
+discard previously = unlearn
+discharge explosively = pop
+discharge loudly = pop
+discharge noisily = pop
+disclose confidentially = confide
+disclose suddenly = spring
+disclose unexpectedly = spring
+disclose unintentionally = betray
+discover confidentially = confide
+discover suddenly = spring
+discover unexpectedly = spring
+discover unintentionally = betray
+discuss gently = bandy
+discuss lightly = bandy
+disdain bluntly = repel, rebuff, snub
+dislike intensely = hate, detest
+displace circularly = roll, revolve
+displace fast = hustle
+displace forcefully = force, draw, pull, push, expel, propel, tug, impel
+displace frantically = hustle
+displace freely = play
+displace furtively = hustle
+displace gracefully = slide, glide
+displace hard = force, draw, pull, push, expel, propel, impel
+displace hurriedly = hustle
+displace imperceptibly = glide
+displace intently = swing
+displace lightly = scan
+displace quickly = run, rush, race, hustle
+displace quietly = glide
+displace rapidly = run, rush, race
+displace silently = glide
+displace smoothly = slip, slide, glide
+displace stealthily = hustle
+displace swiftly = run, rush, race
+displace violently = force, draw, pull, push, expel, propel, impel
+display aggressively = brandish
+display ostentatiously = flash, flaunt, swank
+display pretentiously = flash, flaunt, swank
+display proudly = flash, flaunt, swank
+dispose previously = unlearn
+dispute angrily = wrangle, brawl
+dispute briefly = spat
+dispute disruptively = wrangle, brawl
+dispute heavily = wrangle, brawl
+dispute loudly = wrangle, brawl
+dispute noisily = wrangle, brawl
+disrupt periodically = punctuate
+dissect syntactically = parse
+dissent fiercely = clash
+dissent forcefully = clash
+dissent hard = clash
+dissent roughly = clash
+dissent violently = clash
+dissolve selectively = etch
+distinguish clearly = demarcate
+distort adversely = jaundice
+distribute irregularly = sprawl
+distribute strategically = deploy
+distribute systematically = deploy
+dive suddenly = duck
+divert erratically = yaw
+divide abruptly = bust, snap, tear, rupture
+divide forcefully = break, tear
+divide hard = break, tear
+divide sharply = bust, snap, tear, rupture
+divide suddenly = bust, snap, tear, rupture
+divide violently = break, tear
+divulge confidentially = confide
+divulge suddenly = spring
+divulge unexpectedly = spring
+divulge unintentionally = betray
+dog relentlessly = trace, hunt, hound
+dose heavily = overdose
+douse briefly = dabble
+drag loosely = train, trail
+draw aimlessly = doodle
+draw briefly = outline, sketch
+draw forcefully = tug
+draw furtively = divert
+draw gently = pick, pluck, plunk
+draw harshly = outline, sketch
+draw heavily = drag, haul, cart, hale
+draw lightly = pick, pluck, plunk
+draw roughly = outline, sketch
+draw secretly = divert
+draw sharply = pick, tweak, pluck, plunk
+draw slowly = drag, haul, cart, hale
+draw stealthily = divert
+draw suddenly = jerk, yank, twitch
+dread suddenly = panic
+dress primly = prim
+drift aimlessly = gad, maunder
+drive obliquely = toe, toenail
+drop aimlessly = trifle, piddle, wanton
+drop extravagantly = consume, waste, squander, ware
+drop inefficiently = trifle, piddle, wanton
+drop lavishly = blow
+drop lazily = trifle, piddle, wanton
+drop sharply = plummet, plump
+drop sparingly = save, economize
+drop wastefully = blow, wanton
+drug heavily = overdose
+dry warmly = air
+dunk briefly = dabble
+earn materially = profit
+eat carefully = spare
+eat gently = snack, nosh
+eat greedily = devour, pig, raven
+eat hastily = bolt, gobble, wolf
+eat heavily = slurp
+eat lightly = snack, nosh
+eat loudly = slurp
+eat noisily = slurp
+eat quickly = bolt, gobble, wolf
+echo deeply = bong
+echo loudly = bong
+echo mindlessly = parrot
+echo monotonously = cuckoo
+echo noisily = bong
+eject briefly = spritz
+eject fast = spritz
+eject quickly = spritz
+eject rapidly = spritz
+eject swiftly = spritz
+elapse fast = vanish, fell, fly
+elapse quickly = vanish, fell, fly
+elapse rapidly = vanish, fell, fly
+elapse swiftly = vanish, fell, fly
+elucidate learnedly = expand, enlarge, elaborate, dilate, expound
+embarrass slowly = bottleneck
+embed deeply = bury, sink
+embellish diagonally = smock
+embellish gaudily = prank
+embellish lavishly = beset
+embellish showily = prank
+embrace amorously = clinch
+emerge suddenly = burst
+emit angrily = spit, sputter
+emit fast = volley
+emit forcefully = shoot
+emit hard = shoot
+emit hoarsely = croak, cronk
+emit lightly = shoot, shine, beam
+emit loudly = call, cry, shout, yell, scream, crow, holler, hoot
+emit noisily = call, deliver, cry, shout, yell, scream, holler, hoot
+emit quickly = shoot, volley
+emit rapidly = shoot, volley
+emit suddenly = call, shoot, cry, shout, yell, scream, holler, squall
+emit swiftly = shoot, volley
+emit violently = shoot
+employ badly = misuse
+employ carelessly = misuse
+employ diligently = ply
+employ extensively = overuse, overdrive
+employ forcefully = extend, strain
+employ hard = extend, strain
+employ inappropriately = waste
+employ incorrectly = misuse
+employ inefficiently = waste
+employ jointly = share
+employ vigorously = extend, strain
+employ violently = extend, strain
+empty completely = gut
+empty forcefully = suction
+empty hard = suction
+empty violently = suction
+enclose briefly = slip
+enclose completely = bury, swallow, immerse
+enclose fast = slip
+enclose inconspicuously = slip
+enclose quickly = slip
+enclose quietly = slip
+enclose rapidly = slip
+enclose softly = slip
+enclose stealthily = slip
+enclose surreptitiously = foist
+enclose swiftly = slip
+end conclusively = decide, resolve, settle, adjudicate
+enjoy avidly = devour
+enjoy eagerly = devour
+enliven confidently = encourage
+enter eagerly = jump
+enter firmly = sandwich
+enter tightly = sandwich
+entertain pleasantly = amuse, divert
+entice wildly = stool
+enunciate carefully = lilt
+environ completely = enclose
+escape briefly = flee, fly
+escape fast = flee, fly
+escape quickly = flee, fly
+escape rapidly = flee, fly
+escape suddenly = break
+escape swiftly = flee, fly
+escort safely = safeguard
+essay tentatively = float
+evacuate forcefully = suction
+evacuate hard = suction
+evacuate violently = suction
+evince audibly = emit, utter
+evince necessarily = emit, utter
+exalt confidently = encourage
+examine carefully = consider, view, inspect, audit, scrutinize, scrutinise
+examine hastily = scan, skim, rake
+examine intensely = scan
+examine intently = inspect, audit, scrutinize, scrutinise
+examine lightly = candle
+examine methodically = screen
+examine minutely = scan
+examine quickly = scan, skim, rake
+examine tentatively = float
+examine thoroughly = grill
+excite intensely = electrify
+excite nervously = bother, irritate
+excite suddenly = electrify
+execute badly = scamp
+execute carelessly = scamp
+execute hastily = scamp
+execute quickly = scamp
+exhale forcefully = blow
+exhaust carefully = spare
+exhibit aggressively = brandish
+exhibit ostentatiously = flash, flaunt, swank
+exhibit pretentiously = flash, flaunt, swank
+exhibit proudly = flash, flaunt, swank
+exhort unnaturally = rush, hurry
+exist abundantly = flow
+exist badly = hoodoo
+exist freely = drift, freewheel
+exist intently = stick
+exist irresponsibly = drift, freewheel
+exist mathematically = distribute
+exist slowly = drift, freewheel
+exist unhurriedly = drift, freewheel
+exist violently = rage
+exit fast = eject
+exit quickly = eject
+exit rapidly = eject
+exit swiftly = eject
+expand abnormally = swell
+expand extensively = luxuriate
+expand profusely = luxuriate
+expend aimlessly = trifle, piddle, wanton
+expend carefully = spare
+expend extravagantly = consume, waste, squander, ware
+expend inefficiently = trifle, piddle, wanton
+expend lavishly = blow
+expend lazily = trifle, piddle, wanton
+expend sparingly = save, economize
+expend wastefully = blow, wanton
+experience angrily = burn, rage, chafe
+experience briefly = taste
+experience emotionally = vibe
+experience favorably = incline
+experience happily = rejoice, joy
+experience strongly = want, desire
+expire forcefully = blow
+explode heavily = crump
+explode loudly = crump
+explode noisily = crump
+explode violently = detonate
+expose aggressively = brandish
+expose confidentially = confide
+expose ostentatiously = flash, flaunt, swank
+expose pretentiously = flash, flaunt, swank
+expose proudly = flash, flaunt, swank
+expose suddenly = spring
+expose unexpectedly = spring
+expose unintentionally = betray
+express audibly = emit, utter
+express forcefully = throw, hurl
+express happily = cry, shout, exclaim, outcry
+express hard = throw, hurl
+express heavily = clamor, clamour
+express insistently = clamor, clamour
+express loudly = clamor, clamour
+express necessarily = emit, utter
+express noisily = clamor, clamour
+express vehemently = throw, hurl
+express violently = throw, hurl
+extend unduly = stretch
+exudate profusely = stream
+exude profusely = stream
+exult proudly = glory
+face bodily = breast, front
+fag completely = beat, exhaust, tucker
+fail adequately = choke
+fail excitedly = choke
+fail forcefully = overreach
+fall abruptly = break, flop
+fall fast = vanish, vaporize, fly
+fall fiercely = crash
+fall forcefully = crash
+fall gradually = taper
+fall hard = crash
+fall quickly = vanish, vaporize, fly
+fall quietly = sink, subside
+fall rapidly = vanish, vaporize, fly
+fall roughly = crash
+fall sharply = break, precipitate, flop
+fall softly = sink, subside
+fall suddenly = break, flop
+fall swiftly = vanish, vaporize, fly
+fall violently = crash
+fasten firmly = anchor, entrench, ground
+fasten forcefully = stick, deposit, lodge, wedge
+fasten hard = stick, deposit, lodge, wedge
+fasten securely = entrench
+fasten stably = anchor, ground
+fasten tightly = anchor, entrench, ground
+fasten violently = stick, deposit, lodge, wedge
+fatigue completely = beat, exhaust, tucker
+fear suddenly = panic
+feature thickly = bristle
+feed abundantly = stream
+feed freely = stream
+feed gradually = drain
+feed greedily = raven
+feed intravenously = inject
+feed previously = regurgitate
+feed slowly = filter, trickle, dribble
+feed unsteadily = filter, trickle, dribble
+feel angrily = burn, rage, chafe
+feel emotionally = vibe
+feel favorably = incline
+feel happily = rejoice, joy
+feel searchingly = scrabble
+feel strongly = want, desire
+fete heavily = revel, racket, wassail
+fete loudly = revel, racket, wassail
+fete noisily = revel, racket, wassail
+fight confusedly = scuffle, tussle
+fight strongly = oppose, defend
+fill briefly = flood, inundate, swamp, deluge
+fill completely = saturate, impregnate
+fill fast = flood, inundate, swamp, deluge
+fill firmly = stuff
+fill limitedly = content
+fill plentifully = line
+fill previously = refill, replenish
+fill quickly = flood, inundate, swamp, deluge
+fill rapidly = flood, inundate, swamp, deluge
+fill swiftly = flood, inundate, swamp, deluge
+fill tightly = stuff
+find suddenly = discover, strike, attain
+find unexpectedly = discover, strike, attain
+fire completely = scorch
+fire explosively = pop
+fire loudly = pop
+fire maliciously = torch
+fire noisily = pop
+fit correctly = go
+fit firmly = dovetail
+fit limitedly = content
+fit tightly = dovetail
+fix firmly = anchor, entrench, ground
+fix forcefully = stick, deposit, lodge, wedge
+fix hard = stick, deposit, lodge, wedge
+fix hastily = cram
+fix necessarily = poise, brace
+fix quickly = cram
+fix securely = entrench
+fix stably = anchor, ground
+fix tightly = anchor, entrench, ground
+fix violently = stick, deposit, lodge, wedge
+flap fast = flutter
+flap frantically = bate
+flap quickly = flutter
+flap rapidly = flutter
+flap swiftly = flutter
+flap wildly = bate
+flash fiercely = plunge
+flash forcefully = plunge
+flash hard = plunge
+flash lightly = shine
+flash roughly = plunge
+flash violently = plunge
+fleck metaphorically = stain, tarnish, defile, sully
+fling previously = unlearn
+flourish extensively = luxuriate
+flourish profusely = luxuriate
+flow abundantly = stream
+flow freely = stream
+flow gradually = drain
+flow slowly = filter, trickle, dribble
+flow unsteadily = filter, trickle, dribble
+flux gradually = melt, meld
+focus sharply = refocus
+fold smoothly = wrinkle, crease, crinkle, scrunch, crisp
+follow dangerously = tailgate
+follow furtively = haunt, stalk
+follow spontaneously = haunt, stalk
+follow steadily = haunt, stalk
+follow stealthily = haunt, stalk
+fondle gently = pet
+fondle lightly = pet
+fondle softly = pet
+force forcefully = jam, thrust
+force forcibly = jam
+force gently = nudge, prod
+force hard = thrust
+force harshly = shove
+force heavily = bludgeon
+force lightly = nudge, prod
+force obliquely = toe, toenail
+force overwhelmingly = steamroller
+force relentlessly = drive
+force roughly = shove
+force softly = nudge, prod
+force strenuously = push, press
+force strongly = drive
+force violently = jam, thrust
+forge differently = reshape
+form differently = reshape
+fortify firmly = substantiate
+fortify tightly = substantiate
+freshen coldly = air, vent, ventilate
+fright violently = spook
+frighten violently = spook
+fry briefly = saute
+fulfil limitedly = content
+fulfill limitedly = content
+furnish metaphorically = patch
+furnish playfully = costume
+furnish sparingly = skimp, scant, stint
+fuse gradually = melt, meld
+gain materially = profit
+garb primly = prim
+garment primly = prim
+gas scornfully = puff
+gasconade scornfully = puff
+gaze awkwardly = mug
+gaze clumsily = mug
+generate gradually = develop
+give furtively = slip, sneak
+give intravenously = inject
+give previously = regurgitate
+give stealthily = slip, sneak
+give strictly = spare
+glow feebly = gutter
+glow lightly = flush
+glow unsteadily = gutter
+glow warmly = flush
+grace diagonally = smock
+grace gaudily = prank
+grace lavishly = beset
+grace showily = prank
+grant condescendingly = vouchsafe
+gravel chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+gravel continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+gravel repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+greet enthusiastically = hail, herald
+greet happily = hail, herald
+greet joyfully = hail, herald
+groom carefully = spruce
+grow fast = proliferate
+grow forcefully = expand, flourish, thrive, boom
+grow hard = expand, flourish, thrive, boom
+grow intently = rotate
+grow quickly = proliferate, mushroom
+grow rapidly = proliferate, mushroom
+grow suddenly = spring
+grow swiftly = proliferate, mushroom
+grow vigorously = expand, flourish, thrive, boom
+grow violently = expand, flourish, thrive, boom
+guide carefully = navigate
+guide safely = navigate
+hale heavily = bludgeon
+hale overwhelmingly = steamroller
+hale relentlessly = drive
+hale strongly = drive
+halt carefully = check
+halt slowly = rein
+hand furtively = slip, sneak
+hand stealthily = slip, sneak
+handle awkwardly = fumble
+handle badly = step, mistreat, misconduct, abuse
+handle carefully = nurse
+handle carelessly = step, mistreat, misconduct, abuse
+handle clumsily = fumble
+handle forcefully = ply
+handle hard = ply
+handle heavily = fumble
+handle incompetently = misconduct
+handle routinely = process
+handle simultaneously = juggle
+handle snobbishly = upstage
+handle unjustly = wrong
+handle vigorously = ply
+handle violently = ply
+hang freely = suspend, sling
+hang loosely = drop, swing, sling, dangle
+hap simultaneously = concur, coincide
+happen simultaneously = concur, coincide
+head carefully = navigate
+head safely = navigate
+heat forcefully = bake, broil
+heat hard = bake, broil
+heat violently = bake, broil
+herd carefully = wrangle
+hew jaggedly = snag
+hinder slowly = bottleneck
+hit briefly = bunt
+hit fast = swat
+hit fiercely = smash
+hit forcefully = crack, smash, pound, poke, shell, bash, thump, sock
+hit heavily = pound, poke, thump
+hit noisily = crack, ping
+hit playfully = connect
+hit quickly = swat
+hit rapidly = swat
+hit roughly = smash
+hit sharply = chop
+hit smoothly = stroke
+hit solidly = connect
+hit swiftly = swat
+hit violently = crack, smash, swat, whang, kill, land, nail, blast
+hold carefully = cradle
+hold firmly = grasp, clutch
+hold forcefully = suppress, conquer, subdue, bate
+hold hard = suppress, conquer, subdue, bate
+hold lightly = cradle
+hold quickly = trap, pin, immobilize
+hold rapidly = trap, pin, immobilize
+hold rightfully = bear
+hold softly = cradle
+hold structurally = truss
+hold swiftly = trap, pin, immobilize
+hold violently = suppress, conquer, subdue, bate
+holler happily = whoop
+holler harshly = screech, squawk
+holler loudly = pipe, shriek, shrill
+holler suddenly = screech, squawk
+hound relentlessly = ferret
+howl loudly = vroom
+howl noisily = vroom
+hug amorously = clinch
+humble completely = crush, smash
+humiliate completely = crush, smash
+hunt relentlessly = ferret
+hurl fiercely = crash, dash, precipitate
+hurl forcefully = crash, dash, precipitate
+hurl hard = crash, dash, precipitate
+hurl roughly = crash, dash, precipitate
+hurl violently = crash, dash, precipitate
+hurt proudly = humiliate, humble, chagrin
+hurtle fiercely = crash, dash, precipitate
+hurtle forcefully = crash, dash, precipitate
+hurtle hard = crash, dash, precipitate
+hurtle roughly = crash, dash, precipitate
+hurtle violently = crash, dash, precipitate
+identify incorrectly = mistake
+idle dreamily = moon
+idle lazily = bum, loll, loaf
+imitate uncritically = ape
+immerse briefly = dip, plunge, douse, dunk
+impact adversely = strike, hit
+impact suddenly = strike, hit
+impart gradually = instill
+impel forcefully = launch, drive
+impel hard = launch, drive
+impel violently = launch, drive
+implant deeply = bury, sink
+implore persistently = insist
+implore urgently = insist
+imply necessarily = carry
+impose forcefully = clamp
+impose hard = clamp
+impose violently = clamp
+impress bodily = pierce
+impress contagiously = infect
+impress deeply = disturb, trouble, engrave, pierce, smite, upset
+impress disagreeably = jar
+impress emotionally = touch, stir
+impress forcefully = zap
+impress hard = zap
+impress sharply = pierce
+impress suddenly = smite, zap
+impress violently = zap
+incorporate repeatedly = fold
+increase fast = explode, snowball, pyramid
+increase fraudulently = kite
+increase progressively = pyramid
+increase quickly = explode, snowball, pyramid
+increase rapidly = explode, snowball, pyramid
+increase sharply = spike
+increase swiftly = explode, snowball, pyramid
+indoctrinate forcefully = brainwash
+indoctrinate forcibly = brainwash
+indoctrinate violently = brainwash
+induce actively = let
+induce fast = stampede
+induce frantically = stampede
+induce hurriedly = stampede
+induce impulsively = stampede
+induce quickly = stampede
+infix firmly = sandwich
+infix tightly = sandwich
+inflict forcefully = clamp
+inflict hard = clamp
+inflict violently = clamp
+influence decisively = swing
+influence deviously = manipulate
+influence differently = reshape
+influence forcefully = militate
+influence hard = militate
+influence shrewdly = manipulate
+influence violently = militate
+inhale audibly = sniff, sniffle
+injure proudly = humiliate, humble, chagrin
+injure quietly = bruise
+injure seriously = maim
+injure softly = bruise
+insert briefly = slip
+insert fast = slip
+insert firmly = sandwich
+insert inconspicuously = slip
+insert quickly = slip
+insert quietly = slip
+insert rapidly = slip
+insert softly = slip
+insert stealthily = slip
+insert surreptitiously = foist
+insert swiftly = slip
+insert tightly = sandwich
+inspire audibly = sniff, sniffle
+inspire confidently = encourage
+instruct uncritically = indoctrinate
+insulate noisily = soundproof
+integrate repeatedly = fold
+intensify suddenly = erupt, flare
+interfere unwantedly = tamper, meddle
+interpose unwantedly = tamper, meddle
+interpret abstractly = present, portray
+interpret falsely = misinterpret
+interrupt periodically = punctuate
+intervene unwantedly = tamper, meddle
+introduce briefly = slip
+introduce fast = slip
+introduce firmly = sandwich
+introduce inconspicuously = slip
+introduce quickly = slip
+introduce quietly = slip
+introduce rapidly = slip
+introduce softly = slip
+introduce stealthily = slip
+introduce subtly = insinuate
+introduce surreptitiously = foist
+introduce swiftly = slip
+introduce tightly = sandwich
+invigorate confidently = encourage
+invoke earnestly = plead
+involve grammatically = govern
+involve necessarily = carry
+irritate chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+irritate continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+irritate repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+jade completely = beat, exhaust, tucker
+jaw forcefully = chomp, champ
+jaw hard = chomp, champ
+jaw heavily = chomp, champ
+jaw loudly = chomp, champ
+jaw noisily = chomp, champ
+jaw vigorously = chomp, champ
+jaw violently = chomp, champ
+join gracefully = fair
+join logically = cohere
+join smoothly = fair
+jubilate proudly = glory
+jump forcefully = vault
+jump gently = skip, hop
+jump hard = vault
+jump lightly = skip, hop
+jump playfully = caper
+jump quickly = jackrabbit
+jump rapidly = jackrabbit
+jump suddenly = bounce, shy, jackrabbit
+jump swiftly = jackrabbit
+jump vigorously = vault
+jump violently = vault
+keep consciously = suppress, inhibit
+kick bitterly = rail
+kick persistently = peck, nag
+kick quietly = mutter, murmur, grumble, croak
+kill indiscriminately = slaughter, massacre
+kill sharply = stake, impale
+kiss gently = smack, peck
+kiss lightly = smack, peck
+knell slowly = toll
+knock fiercely = crucify, savage, pillory, blast
+knock forcefully = crucify, savage, pillory, blast
+knock hard = crucify, savage, pillory, blast
+knock harshly = crucify, savage, pillory, blast
+knock overly = nitpick
+knock roughly = crucify, savage, pillory, blast
+knock sharply = crucify, savage, pillory, blast
+knock violently = crucify, savage, pillory, blast
+know briefly = taste
+kvetch bitterly = rail
+kvetch persistently = peck, nag
+kvetch quietly = mutter, murmur, grumble, croak
+lade awkwardly = slop
+lade clumsily = slop
+lade heavily = slop
+laden awkwardly = slop
+laden clumsily = slop
+laden heavily = slop
+ladle awkwardly = slop
+ladle clumsily = slop
+ladle heavily = slop
+lam briefly = flee, fly
+lam fast = flee, fly
+lam quickly = flee, fly
+lam rapidly = flee, fly
+lam swiftly = flee, fly
+lapse fast = vanish, fell, fly
+lapse quickly = vanish, fell, fly
+lapse rapidly = vanish, fell, fly
+lapse swiftly = vanish, fell, fly
+laugh boisterously = guffaw
+laugh harshly = bray
+laugh heartily = roar, howl
+laugh nervously = giggle, titter
+laugh noisily = cackle, bray
+laugh roughly = bray
+laugh sharply = bray
+laugh softly = chuckle, snicker, chortle
+laugh stealthily = chuckle, snicker, chortle
+laugh unrestrainedly = roar, howl
+lave thoroughly = scrub
+lay badly = throw
+lay briefly = clap
+lay carelessly = throw
+lay comfortably = nestle, snuggle
+lay completely = cram
+lay fast = clap
+lay firmly = fix, situate, deposit, seat, posit
+lay forcefully = clap
+lay forcibly = clap
+lay furtively = plant
+lay hastily = throw
+lay quickly = throw, clap
+lay rapidly = clap
+lay secretly = plant
+lay stealthily = plant
+lay suddenly = throw
+lay swiftly = clap
+lay tightly = fix, situate, deposit, seat, posit
+lay violently = clap
+laze dreamily = moon
+laze lazily = bum, loll, loaf
+leap forcefully = vault
+leap gently = skip, hop
+leap hard = vault
+leap lightly = skip, hop
+leap playfully = caper
+leap suddenly = bounce
+leap vigorously = vault
+leap violently = vault
+learn uncritically = indoctrinate
+leave fast = eject
+leave hesitantly = linger, tarry
+leave quickly = bolt, eject
+leave rapidly = eject
+leave slowly = linger, tarry
+leave suddenly = skip, bolt, decamp
+leave swiftly = eject
+lend gradually = instill
+lessen abruptly = break
+lessen fast = vanish, vaporize, fly
+lessen gradually = taper, pare
+lessen quickly = vanish, vaporize, fly
+lessen rapidly = vanish, vaporize, fly
+lessen sharply = break
+lessen suddenly = break
+lessen swiftly = vanish, vaporize, fly
+lick correctly = guess, infer
+lie comfortably = stretch
+lie obliquely = slant
+lift fast = soar, surge, zoom
+lift forcefully = surge
+lift hard = surge
+lift quickly = soar, surge, zoom
+lift rapidly = soar, surge, zoom
+lift swiftly = soar, surge, zoom
+lift violently = surge
+limit freely = restrain, encumber
+limit harshly = constrain, tighten, stiffen
+limit severely = constrain, tighten, stiffen
+link logically = cohere
+liquidate gradually = amortize
+litigate efficiently = expedite
+litigate quickly = expedite
+litigate rapidly = expedite
+litigate swiftly = expedite
+live briefly = taste
+live freely = drift, freewheel
+live irresponsibly = drift, freewheel
+live slowly = drift, freewheel
+live unhurriedly = drift, freewheel
+locate exactly = pinpoint, nail
+loft badly = toss, chuck
+loft briefly = shy
+loft carelessly = toss, chuck
+loft fast = shy, drive
+loft fiercely = slam
+loft forcefully = slam, fling, hurl, cast, hurtle, drive
+loft hard = slam, fling, hurl, cast, hurtle, drive
+loft playfully = ground
+loft quickly = shy, drive
+loft rapidly = shy, drive
+loft repeatedly = bombard, pelt
+loft roughly = slam
+loft simultaneously = juggle
+loft swiftly = shy, drive
+loft violently = slam, fling, hurl, cast, hurtle, drive
+look attentively = consider, watch, regard
+look briefly = glance, peek, glint
+look foolishly = gape, gawk, goggle
+look furtively = peep
+look intently = stare, gaze
+look obliquely = leer
+look searchingly = peer
+look stealthily = peep
+look stupidly = gape, gawk, goggle
+look suggestively = leer
+lose heavily = whiteout
+love intensely = adore
+lower briefly = dip
+lure wildly = stool
+mail fast = express
+mail quickly = express
+mail rapidly = express
+manage badly = misconduct
+manage carelessly = misconduct
+manage forcefully = ply
+manage hard = ply
+manage incompetently = misconduct
+manage routinely = process
+manage simultaneously = juggle
+manage vigorously = ply
+manage violently = ply
+maneuver carefully = navigate
+maneuver safely = navigate
+manipulate manually = play, massage, toy, fiddle, knead, diddle
+manipulate nervously = twiddle
+manipulate unconsciously = twiddle
+manoeuvre carefully = navigate
+manoeuvre safely = navigate
+mash heavily = stamp
+match badly = mismatch
+match carelessly = mismatch
+mate badly = mismatch
+mate carelessly = mismatch
+mature foolishly = dote
+measure precisely = gauge
+meet limitedly = content
+meld gradually = melt
+mention favorably = remember
+merge gradually = melt, meld
+merge intimately = weld
+misrepresent intently = affect, pretend, feign, sham
+mix gradually = melt, meld
+moderate forcefully = suppress, conquer, subdue, bate
+moderate hard = suppress, conquer, subdue, bate
+moderate violently = suppress, conquer, subdue, bate
+modify genetically = transform
+modify radically = overturn, revolutionize, revolutionise
+mold differently = reshape
+moot deeply = wrestle
+mould differently = reshape
+mouth abruptly = snap, snarl
+mouth angrily = snap, snarl
+mouth briefly = gulp
+mouth deeply = bay
+mouth excitedly = rave, rant, spout, jabber
+mouth fast = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+mouth gently = whisper, murmur
+mouth gratingly = rasp
+mouth haltingly = falter, stammer, stutter, bumble
+mouth impulsively = blurt, ejaculate, blunder
+mouth incessantly = jaw, chatter, blab, blabber, clack, maunder, palaver, piffle
+mouth incoherently = babble
+mouth indistinctly = mutter, murmur, mumble, slur, maunder
+mouth loudly = shout, rave, rant, spout, jabber
+mouth monotonously = chant, drone, tone
+mouth noisily = shout, rave, rant, spout, jabber, gulp
+mouth quickly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+mouth quietly = whisper, mutter, murmur, mumble, maunder
+mouth rapidly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+mouth repeatedly = chant, tone
+mouth repetitively = chant, tone
+mouth rhythmically = chant, tone
+mouth sharply = snap, snarl
+mouth softly = whisper, mutter, murmur, mumble, maunder
+mouth suddenly = snap, snarl
+mouth swiftly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+mouth tearfully = whine
+mouth tiresomely = jaw, yack
+mouth unclearly = swallow
+multiply asexually = propagate
+name favorably = remember
+narrate spontaneously = crack
+necessitate grammatically = govern
+need grammatically = govern
+neglect adequately = choke
+neglect excitedly = choke
+nettle chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+nettle continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+nettle repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+nip sharply = tweak
+noise crushingly = crunch, crackle
+noise loudly = roar, howl, backfire, racket
+noise noisily = roar, howl, backfire, racket
+nurture carefully = fledge
+obligate forcefully = condemn
+obligate hard = condemn
+obligate violently = condemn
+oblige forcefully = condemn
+oblige hard = condemn
+oblige violently = condemn
+observe carefully = see, examine
+obstruct slowly = bottleneck
+obtain unscrupulously = grab
+occur persistently = run
+occur quietly = roll
+occur simultaneously = concur, coincide
+occur softly = roll
+offend proudly = humiliate, humble, chagrin
+offer metaphorically = patch
+offer playfully = costume
+offer sparingly = skimp, scant, stint
+ooze profusely = stream
+open ceremoniously = inaugurate
+open forcefully = prize, pry, prise, lever, jimmy
+open hard = prize, pry, prise, lever, jimmy
+open lightly = leak
+open violently = prize, pry, prise, lever, jimmy
+operate simultaneously = synchronize, synchronise
+order politely = wish
+organise effectively = mesh, interlock
+organize effectively = mesh, interlock
+ornament diagonally = smock
+ornament gaudily = prank
+ornament lavishly = beset
+ornament showily = prank
+outwear completely = beat, exhaust, tucker
+overcome humiliatingly = destroy, demolish
+overcome soundly = destroy, demolish, wallop
+overcome suddenly = upset
+overcome unexpectedly = upset
+overpower forcefully = steamroller
+overpower hard = steamroller
+overpower violently = steamroller
+overwhelm forcefully = steamroller
+overwhelm hard = steamroller
+overwhelm violently = steamroller
+pack firmly = stow
+pack tightly = stow
+paint briefly = stipple
+paint gently = stipple
+paint quietly = stipple
+paint softly = stipple
+pair badly = mismatch
+pair carelessly = mismatch
+palm awkwardly = fumble
+palm clumsily = fumble
+palm heavily = fumble
+parent carefully = fledge
+part abruptly = bust, snap, tear, rupture
+part forcefully = tear
+part hard = tear
+part sharply = bust, snap, tear, rupture
+part suddenly = bust, snap, tear, rupture
+part violently = tear
+participate eagerly = jump
+pass fast = vanish, fell, fly
+pass furtively = slip, sneak
+pass quickly = vanish, fell, fly, cut
+pass rapidly = vanish, fell, fly
+pass simultaneously = concur, coincide
+pass stealthily = slip, sneak
+pass swiftly = vanish, fell, fly
+pause briefly = rest, breathe
+penalise harshly = scourge
+penalise severely = scourge
+penalise unjustly = victimize
+penalize harshly = scourge
+penalize severely = scourge
+penalize unjustly = victimize
+penetrate injuriously = cut
+penetrate mutually = permeate
+penetrate sharply = pierce, thrust
+penetrate thoroughly = honeycomb
+perceive briefly = catch
+perceive fast = catch
+perceive intuitively = divine
+perceive momentarily = catch
+perceive quickly = catch
+perceive rapidly = catch
+perceive suddenly = catch
+perceive swiftly = catch
+perforate injuriously = cut
+perforate mutually = permeate
+perforate sharply = pierce, thrust
+perforate thoroughly = honeycomb
+perform badly = scamp
+perform carelessly = scamp
+perform hastily = scamp
+perform ostentatiously = grandstand
+perform quickly = scamp
+perform rarely = underperform
+persevere forcefully = plug
+persevere stubbornly = obstinate
+persist forcefully = plug
+persist gradually = linger
+persist stubbornly = obstinate
+persuade completely = brainwash
+pierce sharply = spike, impale
+pinch sharply = tweak
+pip forcefully = land, down
+pip hard = land, down
+pip violently = land, down
+place badly = throw
+place briefly = clap
+place carelessly = throw
+place comfortably = nestle, snuggle
+place completely = cram
+place fast = clap
+place firmly = fix, situate, deposit, seat, posit
+place forcefully = clap
+place forcibly = clap
+place furtively = plant
+place hastily = throw
+place quickly = throw, clap
+place rapidly = clap
+place secretly = plant
+place stealthily = plant
+place suddenly = throw
+place swiftly = clap
+place tightly = fix, situate, deposit, seat, posit
+place violently = clap
+plain bitterly = rail
+plain persistently = peck, nag
+plain quietly = mutter, murmur, grumble, croak
+plan furtively = plot
+plan secretly = plot
+plan stealthily = plot
+plant deeply = bury, sink
+play bodily = mime, pantomime
+play boisterously = sport, romp, frisk, frolic, lark, skylark
+play carelessly = tweedle
+play cleanly = fumble
+play fictitiously = make, pretend
+play gracefully = slur
+play intuitively = swing
+play loudly = bump, slap
+play negligently = tweedle
+play noisily = bump, slap
+play previously = cover
+play smoothly = slur
+plunge briefly = dip, dabble, douse, dunk
+plunge suddenly = duck
+plunk suddenly = duck
+ply abundantly = shower
+ply forcefully = power
+ply hard = power
+ply necessarily = serve, dish
+ply violently = power
+point carefully = navigate
+point safely = navigate
+point sharply = acuminate
+poise insecurely = juggle
+portray confidently = commend
+pose badly = throw
+pose briefly = clap
+pose carelessly = throw
+pose comfortably = nestle, snuggle
+pose completely = cram
+pose fast = clap
+pose firmly = fix, situate, deposit, seat, posit
+pose forcefully = clap
+pose forcibly = clap
+pose furtively = plant
+pose hastily = throw
+pose quickly = throw, clap
+pose rapidly = clap
+pose secretly = plant
+pose stealthily = plant
+pose suddenly = throw
+pose swiftly = clap
+pose tightly = fix, situate, deposit, seat, posit
+pose violently = clap
+posit assertively = insist, assert
+posit positively = insist, assert
+position badly = throw
+position briefly = clap
+position carelessly = throw
+position comfortably = nestle, snuggle
+position completely = cram
+position fast = clap
+position firmly = fix, situate, deposit, seat, posit
+position forcefully = clap
+position forcibly = clap
+position furtively = plant
+position hastily = throw
+position quickly = throw, clap
+position rapidly = clap
+position secretly = plant
+position stealthily = plant
+position suddenly = throw
+position swiftly = clap
+position tightly = fix, situate, deposit, seat, posit
+position violently = clap
+post fast = express
+post quickly = express
+post rapidly = express
+postpone badly = call
+postpone indefinitely = cancel, scrub, scratch
+postpone needlessly = procrastinate
+postulate assertively = insist, assert
+postulate grammatically = govern
+postulate positively = insist, assert
+pound fast = flutter
+pound quickly = thrash, flutter
+pound rapidly = thrash, flutter
+pound rhythmically = pulse, throb
+pound swiftly = thrash, flutter
+pour gradually = decant
+power forcefully = drive
+power hard = drive
+power violently = drive
+praise dishonestly = flatter
+praise enthusiastically = rave, gush
+praise extravagantly = puff
+pray persistently = insist
+pray urgently = insist
+prepare hastily = cram
+prepare necessarily = poise, brace
+prepare quickly = cram
+present confidently = commend
+press crushingly = grind, crunch, cranch
+press firmly = gag, squeeze, choke, fret
+press forcefully = push
+press hard = push
+press noisily = grind, crunch, cranch
+press smoothly = iron, calender
+press tightly = gag, squeeze, choke, fret
+press unnaturally = rush, hurry
+press violently = push
+pressure heavily = bludgeon
+pressure overwhelmingly = steamroller
+pressure relentlessly = drive
+pressure strongly = drive
+print incorrectly = misprint
+proceed forcefully = steamroller
+proceed hard = steamroller
+proceed slowly = limp
+proceed violently = steamroller
+process efficiently = expedite
+process quickly = expedite
+process rapidly = expedite
+process swiftly = expedite
+procreate asexually = propagate
+produce briefly = pulse
+produce suddenly = spring
+progress slowly = edge, inch
+promise solemnly = pledge, plight
+pronounce carefully = lilt
+propel forcefully = launch, drive
+propel hard = launch, drive
+propel violently = launch, drive
+prove tentatively = float
+provide abundantly = shower
+provide forcefully = power
+provide hard = power
+provide metaphorically = patch
+provide necessarily = serve, dish
+provide playfully = costume
+provide sparingly = skimp, scant, stint
+provide violently = power
+publicise blatantly = ballyhoo
+publicise heavily = ballyhoo
+publicise loudly = ballyhoo
+publicise misleadingly = hype
+publicise noisily = ballyhoo
+publicise widely = headline
+publicize blatantly = ballyhoo
+publicize heavily = ballyhoo
+publicize loudly = ballyhoo
+publicize misleadingly = hype
+publicize noisily = ballyhoo
+publicize widely = headline
+pull completely = clean, strip
+pull fiercely = wrench, twist
+pull forcefully = extract, tug, dislodge, wrench, suction, twist, free
+pull gently = pick, pluck, plunk
+pull heavily = drag, haul, cart, hale
+pull lightly = pick, pluck, plunk
+pull roughly = wrench, twist
+pull sharply = pick, tweak, pluck, plunk
+pull slowly = drag, haul, cart, hale
+pull suddenly = jerk, yank, twitch, wrench, twist
+pull surgically = eviscerate
+pull violently = extract, dislodge, wrench, suction, twist, free
+punish harshly = scourge
+punish severely = scourge
+punish unjustly = victimize
+purchase previously = repurchase
+pursue furtively = haunt, stalk
+pursue spontaneously = haunt, stalk
+pursue steadily = haunt, stalk
+pursue stealthily = haunt, stalk
+push forcefully = jam, thrust, bull
+push forcibly = jam
+push gently = nudge, prod
+push harshly = shove
+push lightly = nudge, prod
+push roughly = shove
+push softly = nudge, prod
+push strenuously = press
+push violently = jam, thrust, bull
+put badly = throw
+put briefly = clap
+put carelessly = throw
+put comfortably = nestle, snuggle
+put completely = cram
+put fast = clap
+put firmly = fix, situate, deposit, seat, posit
+put forcefully = clap
+put forcibly = clap
+put furtively = plant
+put hastily = throw
+put quickly = throw, clap
+put rapidly = clap
+put secretly = plant
+put stealthily = plant
+put suddenly = throw
+put swiftly = clap
+put tightly = fix, situate, deposit, seat, posit
+put violently = clap
+quantify precisely = gauge
+quarrel angrily = wrangle, brawl
+quarrel briefly = spat
+quarrel disruptively = wrangle, brawl
+quarrel heavily = wrangle, brawl
+quarrel loudly = wrangle, brawl
+quarrel noisily = wrangle, brawl
+query persistently = pump
+quest earnestly = invoke, appeal
+quest forcefully = demand
+quest hard = demand
+quest persistently = tap, solicit, beg
+quest urgently = demand, tap, solicit, beg
+quest violently = demand
+question persistently = pump
+quote incorrectly = misquote
+rag chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+rag continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+rag repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+rage angrily = combust
+raiment primly = prim
+rain abundantly = shower
+rain gently = spit, sprinkle, drizzle, spatter, patter
+rain heavily = pour, stream, pelt
+rain lightly = spit, sprinkle, drizzle, spatter, patter
+rain softly = spit, sprinkle, spatter, patter
+raise carefully = fledge
+ram obliquely = toe, toenail
+ramble aimlessly = gad, maunder
+range aimlessly = gad, maunder
+reach furtively = slip, sneak
+reach stealthily = slip, sneak
+react angrily = bristle
+react excitedly = flip
+react favorably = accept, respond, consent
+react surprisedly = flip
+react violently = explode
+read loudly = numerate
+read noisily = numerate
+read superficially = skim
+ready hastily = cram
+ready necessarily = poise, brace
+ready quickly = cram
+realise materially = profit
+realize materially = profit
+rear carefully = fledge
+reason casually = speculate
+reason conjecturally = speculate
+reason lazily = speculate
+recite intently = say
+recite orally = spell
+recite spontaneously = crack
+reckon abstractly = abstract
+reckon favorably = receive
+reckon theoretically = abstract
+recognise enthusiastically = hail, herald
+recognise happily = hail, herald
+recognise joyfully = hail, herald
+recognize enthusiastically = hail, herald
+recognize happily = hail, herald
+recognize joyfully = hail, herald
+recount spontaneously = crack
+rede falsely = misinterpret
+rede professionally = consult
+reduce drastically = slash
+reduce excitedly = quench
+refer favorably = remember
+reflect brightly = sparkle
+reflect lightly = reverberate
+reflect sharply = glare
+refresh coldly = air, vent, ventilate
+refuse politely = regret
+regain suddenly = discover, strike, attain
+regain unexpectedly = discover, strike, attain
+regard abstractly = abstract
+regard favorably = receive
+regard theoretically = abstract
+regulate differently = reshape
+reject bluntly = repel, rebuff, snub
+rejoice proudly = glory
+relate harmoniously = harmonize, harmonise
+release quickly = withdraw, disengage
+release rapidly = withdraw, disengage
+release suddenly = pop
+release swiftly = withdraw, disengage
+relinquish quickly = withdraw, disengage
+relinquish rapidly = withdraw, disengage
+relinquish suddenly = pop
+relinquish swiftly = withdraw, disengage
+relish avidly = devour
+relish eagerly = devour
+remain gradually = linger
+remind steadily = nag
+remit badly = call
+remit indefinitely = cancel, scrub, scratch
+remit needlessly = procrastinate
+remove completely = clean, strip
+remove forcefully = pull, extract, dislodge, suction, invalid, free
+remove hard = pull, extract, dislodge, suction, invalid, free
+remove surgically = eviscerate
+remove violently = pull, extract, dislodge, suction, invalid, free
+render metaphorically = patch
+render playfully = costume
+render sparingly = skimp, scant, stint
+repeat mindlessly = parrot
+repeat monotonously = cuckoo
+reply adequately = field
+reply insolently = sass
+represent abstractly = present, portray
+represent bodily = embody, substantiate, incarnate
+represent falsely = misrepresent, belie
+represent fictitiously = make, pretend
+represent realistically = actualize
+reproduce accurately = get, catch
+reproduce asexually = propagate
+request earnestly = invoke, appeal
+request forcefully = demand
+request hard = demand
+request persistently = tap, solicit, beg
+request urgently = demand, tap, solicit, beg
+request violently = demand
+require grammatically = govern
+resound crushingly = crunch, crackle
+resound deeply = bong
+resound loudly = roar, howl, backfire, bong, racket
+resound noisily = roar, howl, backfire, bong, racket
+respond adequately = field
+respond angrily = bristle
+respond excitedly = flip
+respond favorably = accept, consent
+respond insolently = sass
+respond surprisedly = flip
+respond violently = explode
+restrain consciously = suppress, inhibit
+restrict freely = restrain, encumber
+restrict harshly = constrain, tighten, stiffen
+restrict severely = constrain, tighten, stiffen
+resume briefly = recap, recapitulate
+retard slowly = slow
+retire gracefully = withdraw
+retire smoothly = withdraw
+return accurately = home
+reveal confidentially = confide
+reveal suddenly = spring
+reveal unexpectedly = spring
+reveal unintentionally = betray
+reverberate deeply = bong
+reverberate loudly = bong
+reverberate noisily = bong
+revolve briefly = spin, whirl, reel
+revolve fast = spin, whirl, reel
+revolve quickly = spin, whirl, reel
+revolve rapidly = spin, whirl, reel
+revolve repeatedly = spin, whirl, reel
+revolve swiftly = spin, whirl, reel
+ride forcefully = override
+rile chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+rile continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+rile repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+ring completely = enclose
+ring deeply = bong
+ring loudly = bong
+ring noisily = bong
+ring recurrently = peal
+ring slowly = toll
+rise fast = soar, surge, zoom
+rise forcefully = surge
+rise hard = surge
+rise quickly = soar, surge, zoom
+rise rapidly = soar, surge, zoom
+rise swiftly = soar, surge, zoom
+rise violently = surge
+roam aimlessly = gad, maunder
+roar loudly = vroom
+roar noisily = vroom
+rock heavily = swag
+rock unsteadily = swag
+roleplay bodily = mime, pantomime
+roll aimlessly = gad, maunder
+rotate briefly = spin, whirl, reel
+rotate fast = spin, whirl, reel
+rotate quickly = spin, whirl, reel
+rotate rapidly = spin, whirl, reel
+rotate repeatedly = spin, whirl, reel
+rotate swiftly = spin, whirl, reel
+round forcefully = whang
+round hard = whang
+round strongly = rubbish
+round violently = whang
+rouse intensely = electrify
+rouse nervously = bother
+rouse suddenly = electrify
+rove aimlessly = gad, maunder
+rub circularly = wipe
+rub forcefully = scour
+rub steadily = worry
+ruin completely = break, consume, bust
+ruin wantonly = vandalize
+run abundantly = stream
+run briefly = flee, sprint, fly, hare
+run easily = romp, lope
+run fairly = romp
+run fast = flee, fly, hare
+run freely = stream
+run gradually = drain
+run lazily = idle
+run rapidly = flee, sprint, romp, fly, hare
+run smoothly = romp, lope
+run swiftly = flee, clip, trot, sprint, jog, romp, fly, hare
+run unsteadily = filter, trickle, dribble
+rupture fiercely = rend, pull, rip, rive
+rupture forcefully = rend, pull, rip, rive
+rupture hard = rend, pull, rip, rive
+rupture roughly = rend, pull, rip, rive
+rupture violently = rend, pull, rip, rive
+rush suddenly = charge
+sail majestically = swan
+satisfy limitedly = content
+save previously = overwrite
+savor avidly = devour
+savor eagerly = devour
+savour avidly = devour
+savour eagerly = devour
+say authoritatively = declare
+say carefully = lilt
+say clearly = articulate, enunciate, vocalize, vocalise
+say emphatically = declare
+scare violently = spook
+scat briefly = flee, fly
+scat fast = flee, fly
+scat quickly = flee, fly
+scat rapidly = flee, fly
+scat swiftly = flee, fly
+scoot fiercely = plunge
+scoot forcefully = plunge
+scoot hard = plunge
+scoot roughly = plunge
+scoot violently = plunge
+scorn bluntly = repel, rebuff, snub
+scrap angrily = wrangle, brawl
+scrap briefly = spat
+scrap disruptively = wrangle, brawl
+scrap heavily = wrangle, brawl
+scrap loudly = wrangle, brawl
+scrap noisily = wrangle, brawl
+scream happily = whoop
+scream harshly = screech, squawk
+scream loudly = pipe, shriek, shrill
+scream suddenly = screech, squawk
+scud fiercely = plunge
+scud forcefully = plunge
+scud hard = plunge
+scud roughly = plunge
+scud violently = plunge
+search busily = grub
+search casually = browse, surf
+search fast = frisk
+search haphazardly = rummage
+search quickly = frisk
+search randomly = browse, surf
+search rapidly = frisk
+search swiftly = frisk
+search thoroughly = comb, ransack
+secure firmly = anchor, entrench, ground
+secure forcefully = stick, deposit, lodge, wedge
+secure hard = stick, deposit, lodge, wedge
+secure securely = entrench
+secure stably = anchor, ground
+secure tightly = anchor, entrench, ground
+secure violently = stick, deposit, lodge, wedge
+see abstractly = abstract
+see briefly = glimpse
+see carefully = tend
+see favorably = receive
+see hastily = scan, skim, rake
+see intensely = scan
+see lightly = candle
+see minutely = scan
+see playfully = preview
+see quickly = scan, skim, rake
+see theoretically = abstract
+seek busily = grub
+seek casually = browse, surf
+seek randomly = browse, surf
+seethe angrily = sizzle
+seethe deeply = sizzle
+seize suddenly = nab
+select carefully = pick
+sell cheaply = remainder
+send fast = express
+send quickly = express
+send rapidly = express
+separate abruptly = crack, bust, snap, tear, rupture
+separate clearly = demarcate
+separate forcefully = break, bust, tear, burst
+separate hard = break, bust, tear, burst
+separate lightly = disperse
+separate sharply = crack, bust, snap, tear, rupture
+separate suddenly = crack, bust, snap, tear, smash, rupture, burst
+separate violently = break, bust, tear, smash, burst
+set badly = throw
+set briefly = clap
+set carelessly = throw
+set comfortably = nestle, snuggle
+set completely = cram
+set fast = clap
+set firmly = fix, situate, deposit, seat, posit
+set forcefully = time, clap
+set forcibly = clap
+set furtively = plant
+set hard = time
+set hastily = throw, cram
+set necessarily = poise, brace
+set optimally = trim
+set quickly = throw, cram, clap
+set rapidly = clap
+set secretly = plant
+set stealthily = plant
+set suddenly = throw
+set swiftly = clap
+set tightly = fix, situate, deposit, seat, posit
+set violently = time, clap
+settle conclusively = clinch
+sew loosely = tack, baste
+shake heavily = swag
+shake noisily = rattle
+shake unsteadily = swag
+shape differently = reshape
+sharpen sharply = refocus, acuminate
+sheer momentarily = yaw
+shell conclusively = lick, cream, bat, thrash, clobber
+shell heavily = crump
+shell thoroughly = lick, cream, bat, thrash, clobber
+shelter furtively = harbor, harbour
+shelter secretly = harbor, harbour
+shelter stealthily = harbor, harbour
+shelve badly = call
+shelve indefinitely = cancel, scrub, scratch
+shelve needlessly = procrastinate
+shift suddenly = break, cut
+shine brightly = blaze, sparkle
+shine intensely = burn, glare, glow
+shine intensively = blaze
+shine lightly = flare, flame, shimmer
+shine sharply = glare
+shine suddenly = flare, flame
+shine unsteadily = flick, flicker
+shoot fast = blaze
+shoot fiercely = plunge
+shoot forcefully = plunge, land, down
+shoot hard = plunge, land, down
+shoot quickly = blaze
+shoot rapidly = blaze
+shoot repeatedly = blaze
+shoot roughly = plunge
+shoot swiftly = blaze
+shoot violently = plunge, land, down
+shout happily = whoop
+shout harshly = screech, squawk
+shout loudly = pipe, shriek, bellow, bawl, shrill
+shout noisily = bellow, bawl
+shout suddenly = screech, squawk
+show audibly = emit, utter
+show briefly = flash
+show necessarily = emit, utter
+shrink imperfectly = blast
+shrivel imperfectly = blast
+shut fiercely = bang, slam
+shut forcefully = bang, slam
+shut hard = bang, slam
+shut roughly = bang, slam
+shut violently = bang, slam
+sing forcefully = belt
+sing gently = croon
+sing hard = belt
+sing loudly = belt, troll
+sing noisily = belt, troll
+sing playfully = harmonize, harmonise, trill, warble
+sing quietly = croon
+sing softly = croon
+sing violently = belt
+sit comfortably = lounge
+sit forcefully = override
+skirt completely = enclose
+slash flexibly = whip
+slew momentarily = yaw
+slug dreamily = moon
+slug lazily = bum, loll, loaf
+smell badly = stink, reek
+smell carelessly = stink, reek
+smell inquiringly = snuff
+smell offensively = stink, reek
+smile affectedly = smirk
+smile contemptuously = sneer
+smile derisively = smirk
+smile happily = beam
+smile radiantly = beam
+smirk contemptuously = fleer
+smoke strongly = puff, whiff
+snap fiercely = rend, pull, rip, rive
+snap forcefully = rend, pull, rip, rive
+snap hard = rend, pull, rip, rive
+snap roughly = rend, pull, rip, rive
+snap violently = rend, pull, rip, rive
+snipe forcefully = whang
+snipe hard = whang
+snipe strongly = rubbish
+snipe violently = whang
+snog gently = smack, peck
+snog lightly = smack, peck
+solder forcefully = braze
+solve correctly = guess, infer
+sound briefly = rattle, ping
+sound deeply = roll, boom
+sound drily = rustle
+sound explosively = crack, chug, pop
+sound fast = patter
+sound hollowly = boom
+sound lightly = ting, patter
+sound loudly = crash, ring, peal
+sound noisily = crash, ring, peal
+sound playfully = blow
+sound quickly = patter
+sound quietly = purr, whiz, whizz, whir, birr
+sound rapidly = patter
+sound repeatedly = patter
+sound sharply = crack, pierce, snap, bang, pop
+sound shrilly = pierce
+sound softly = purr, whiz, whizz, whir, birr
+sound sonorously = ring, peal
+sound successively = rattle
+sound suddenly = crash
+sound unsteadily = waver
+sound weakly = tweet
+spatter awkwardly = slosh, slush
+spatter clumsily = slosh, slush
+spatter copiously = slosh, slush
+spatter heavily = slosh, slush
+speak abruptly = snap, snarl
+speak amorously = flirt, dally, coquette, philander, mash, butterfly, romance
+speak angrily = snap, snarl
+speak briefly = gulp
+speak deeply = bay
+speak excitedly = rave, rant, spout, jabber
+speak fast = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+speak forcefully = harangue
+speak frankly = level
+speak gently = whisper, murmur
+speak gratingly = rasp
+speak haltingly = falter, stammer, stutter, bumble
+speak hard = harangue
+speak impudently = cheek
+speak impulsively = blurt, ejaculate, blunder
+speak incessantly = jaw, chatter, blab, blabber, clack, maunder, palaver, piffle
+speak incoherently = babble
+speak indistinctly = mutter, murmur, mumble, slur, maunder
+speak loudly = shout, rave, rant, spout, jabber
+speak monotonously = chant, drone, tone
+speak noisily = shout, rave, rant, spout, jabber, gulp
+speak pompously = pontificate
+speak quickly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+speak rapidly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+speak repeatedly = chant, tone
+speak repetitively = chant, tone
+speak rhythmically = chant, tone
+speak sharply = snap, snarl
+speak softly = whisper, mutter, murmur, mumble, maunder
+speak suddenly = snap, snarl
+speak swiftly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+speak tearfully = whine
+speak tiresomely = jaw, yack
+speak unclearly = swallow
+speak violently = harangue
+speak volubly = rap
+spell incorrectly = misspell
+spend aimlessly = trifle, piddle, wanton
+spend extravagantly = consume, waste, squander, ware
+spend inefficiently = trifle, piddle, wanton
+spend lavishly = blow
+spend lazily = trifle, piddle, wanton
+spend sparingly = save, economize
+spend wastefully = blow, wanton
+spiel gracefully = slur
+spiel smoothly = slur
+spite proudly = humiliate, humble, chagrin
+splash awkwardly = slosh, slush
+splash clumsily = slosh, slush
+splash copiously = slosh, slush
+splash heavily = slosh, slush
+splatter awkwardly = slosh, slush
+splatter clumsily = slosh, slush
+splatter copiously = slosh, slush
+splatter heavily = slosh, slush
+split explosively = pop
+split forcefully = stave
+split hard = stave
+split sharply = pop
+split suddenly = blow
+split violently = stave
+spot metaphorically = stain, tarnish, defile, sully
+spray finely = mist
+spread gradually = percolate
+spread irregularly = sprawl
+spread strategically = deploy
+spread systematically = deploy
+spring forcefully = vault
+spring gently = skip, hop
+spring hard = vault
+spring lightly = skip, hop
+spring playfully = caper
+spring suddenly = bounce
+spring vigorously = vault
+spring violently = vault
+spurn bluntly = repel, rebuff, snub
+squall happily = whoop
+squall harshly = screech, squawk
+squall loudly = pipe, shriek, shrill
+squall suddenly = screech, squawk
+squash heavily = stamp
+squeeze amorously = clinch
+squeeze firmly = gag, choke, clench, fret
+squeeze heavily = stamp, bludgeon
+squeeze overwhelmingly = steamroller
+squeeze relentlessly = drive
+squeeze sharply = tweak
+squeeze strongly = drive
+squeeze tightly = gag, choke, clench, fret
+squelch heavily = stamp
+squirm suddenly = wrench
+squirt briefly = spritz
+squirt fast = spritz
+squirt quickly = spritz
+squirt rapidly = spritz
+squirt swiftly = spritz
+stagnate dreamily = moon
+stagnate lazily = bum, loll, loaf
+stare awkwardly = mug
+stare clumsily = mug
+start abruptly = erupt
+start forcefully = fall, jumpstart
+start hard = fall, jumpstart
+start quickly = jackrabbit
+start rapidly = jackrabbit
+start sharply = erupt
+start suddenly = erupt, shy, jackrabbit
+start swiftly = jackrabbit
+start vigorously = fall, jumpstart
+start violently = fall, jumpstart
+startle quickly = jackrabbit
+startle rapidly = jackrabbit
+startle suddenly = shy, jackrabbit
+startle swiftly = jackrabbit
+state authoritatively = declare
+state clearly = articulate, enunciate, vocalize, vocalise
+state emphatically = declare
+stay gradually = linger
+steer carefully = navigate
+steer safely = navigate
+stick gradually = linger
+stimulate actively = let
+stimulate fast = stampede
+stimulate frantically = stampede
+stimulate hurriedly = stampede
+stimulate impulsively = stampede
+stimulate nervously = irritate
+stimulate quickly = stampede
+stir forcefully = churn
+stir hard = churn
+stir vigorously = churn
+stir violently = churn
+stitch loosely = tack, baste
+stop carefully = check
+stop slowly = rein
+stop suddenly = hold, arrest, halt
+store customarily = keep
+strain adversely = jaundice
+stray aimlessly = gad, maunder
+strengthen firmly = consolidate, substantiate
+strengthen tightly = consolidate, substantiate
+strike bodily = pierce
+strike briefly = jab
+strike contagiously = infect
+strike deeply = disturb, trouble, engrave, pierce, smite, upset
+strike disagreeably = jar
+strike emotionally = touch, stir
+strike fast = jab
+strike fiercely = smash
+strike forcefully = batter, smash, zap, buffet, clout
+strike gently = tap, tip
+strike hard = batter, smash, zap, buffet
+strike lightly = tap, tip
+strike noisily = ping
+strike positively = impress
+strike quickly = jab
+strike rapidly = jab
+strike repeatedly = beat
+strike roughly = smash
+strike sharply = chop, pierce, rap, knap
+strike smoothly = stroke
+strike solidly = connect
+strike suddenly = smite, zap
+strike swiftly = jab
+strike violently = batter, smash, zap, buffet
+stroke endearingly = caress, fondle
+stroke gently = caress, fondle
+stroke lightly = caress, fondle
+struggle confusedly = scuffle, tussle
+struggle strongly = oppose, fight, defend
+study carefully = consider, view, inspect, audit, scrutinize, scrutinise
+study intensively = cram, bone, drum, swot
+study intently = inspect, audit, scrutinize, scrutinise
+study methodically = screen
+stuff quietly = pad
+stuff softly = pad
+stymie slowly = bottleneck
+subdue completely = quench, quell, squelch
+subsist freely = drift, freewheel
+subsist irresponsibly = drift, freewheel
+subsist slowly = drift, freewheel
+subsist unhurriedly = drift, freewheel
+sue efficiently = expedite
+sue quickly = expedite
+sue rapidly = expedite
+sue swiftly = expedite
+suffer nervously = crack, collapse
+suffer suddenly = cramp
+summarise briefly = recap, recapitulate
+summarize briefly = recap, recapitulate
+supply abundantly = shower
+supply forcefully = power
+supply hard = power
+supply metaphorically = patch
+supply necessarily = serve, dish
+supply playfully = costume
+supply sparingly = skimp, scant, stint
+supply violently = power
+support structurally = truss
+suppress completely = quench, quell, squelch
+surround completely = enclose
+survive freely = drift, freewheel
+survive irresponsibly = drift, freewheel
+survive slowly = drift, freewheel
+survive unhurriedly = drift, freewheel
+sustain nervously = crack, collapse
+sustain structurally = truss
+sustain suddenly = cramp
+swallow hastily = bolt
+swallow quickly = bolt
+swan aimlessly = gad, maunder
+swan solemnly = protest
+swash awkwardly = slosh, slush
+swash clumsily = slosh, slush
+swash copiously = slosh, slush
+swash heavily = slosh, slush
+swash scornfully = puff
+sway heavily = swag
+sway unsteadily = swag
+swear solemnly = protest
+sweep majestically = swan
+swerve momentarily = yaw
+switch suddenly = break, cut
+table badly = call
+table indefinitely = cancel, scrub, scratch
+table needlessly = procrastinate
+tag relentlessly = trace, hunt, hound
+tail relentlessly = trace, hunt, hound
+talk abruptly = snap, snarl
+talk amorously = flirt, dally, coquette, philander, mash, butterfly, romance
+talk angrily = snap, snarl
+talk briefly = gulp
+talk deeply = bay
+talk excitedly = rave, rant, spout, jabber
+talk fast = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+talk frankly = level
+talk gently = whisper, murmur
+talk gratingly = rasp
+talk haltingly = falter, stammer, stutter, bumble
+talk impudently = cheek
+talk impulsively = blurt, ejaculate, blunder
+talk incessantly = jaw, chatter, blab, blabber, clack, maunder, palaver, piffle
+talk incoherently = babble
+talk indistinctly = mutter, murmur, mumble, slur, maunder
+talk loudly = shout, rave, rant, spout, jabber
+talk monotonously = chant, drone, tone
+talk noisily = shout, rave, rant, spout, jabber, gulp
+talk pompously = pontificate
+talk quickly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+talk rapidly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+talk repeatedly = chant, tone
+talk repetitively = chant, tone
+talk rhythmically = chant, tone
+talk sharply = snap, snarl
+talk softly = whisper, mutter, murmur, mumble, maunder
+talk suddenly = snap, snarl
+talk swiftly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+talk tearfully = whine
+talk tiresomely = jaw, yack
+talk unclearly = swallow
+talk volubly = rap
+taper sharply = acuminate
+taste appreciatively = savor, savour
+teach uncritically = indoctrinate
+tear fiercely = rend, pull, rip, rive
+tear forcefully = rend, pull, rip, rive
+tear hard = rend, pull, rip, rive
+tear roughly = rend, pull, rip, rive
+tear violently = rend, pull, rip, rive
+tell authoritatively = declare
+tell clearly = articulate, enunciate, demarcate, vocalize, vocalise
+tell emphatically = declare
+tell spontaneously = crack
+tempt wildly = stool
+terminate conclusively = decide, resolve, settle, adjudicate
+test tentatively = float
+think intensely = brainstorm
+think intently = study, contemplate, meditate
+think logically = reason
+think rationally = rationalize, rationalise
+thrash flexibly = whip
+thresh flexibly = whip
+thrive extensively = luxuriate
+thrive profusely = luxuriate
+throttle freely = restrain, encumber
+throttle harshly = constrain, tighten, stiffen
+throttle severely = constrain, tighten, stiffen
+throw badly = toss, chuck
+throw briefly = shy
+throw carelessly = toss, chuck
+throw fast = shy, drive
+throw fiercely = slam
+throw forcefully = slam, fling, hurl, cast, hurtle, drive, pop
+throw playfully = ground
+throw quickly = shy, drive
+throw rapidly = shy, drive
+throw repeatedly = bombard, pelt
+throw roughly = slam
+throw simultaneously = juggle
+throw suddenly = pop
+throw swiftly = shy, drive
+throw violently = slam, fling, hurl, cast, hurtle, drive, pop
+thrust abruptly = dig, stab, poke, prod, jab
+thrust forcefully = pop
+thrust hard = pop
+thrust sharply = dig, spike, stab, poke, impale, prod, jab
+thrust suddenly = dig, stab, poke, prod, jab, pop
+thrust violently = pop
+thump fast = flutter
+thump quickly = thrash, flutter
+thump rapidly = thrash, flutter
+thump rhythmically = pulse, throb
+thump swiftly = thrash, flutter
+tie emotionally = cling
+tie intellectually = cling
+tire completely = beat, exhaust, tucker
+tog primly = prim
+toss flexibly = whip
+toss previously = unlearn
+touch adversely = strike, hit
+touch briefly = brush
+touch repeatedly = stroke
+touch softly = kiss
+touch suddenly = strike, hit
+tout scornfully = puff
+trace relentlessly = ferret
+track briefly = hop
+track relentlessly = trace, hunt, hound
+trail relentlessly = trace, hunt, hound
+train sweepingly = swing
+trammel freely = restrain, encumber
+trammel harshly = constrain, tighten, stiffen
+trammel severely = constrain, tighten, stiffen
+tramp aimlessly = gad, maunder
+transport commercially = freight
+transport diagonally = port
+travel aimlessly = roll, range, wander, drift, stray, roam, cast, ramble
+travel briefly = play, whisk, lance
+travel carefully = ease
+travel cuttingly = lance
+travel draggingly = trail, shack
+travel effortlessly = glide
+travel fast = play, run, scramble, whisk, lance
+travel forcefully = drive
+travel frantically = scramble
+travel freely = run, circulate
+travel gently = play, float, ease
+travel gracefully = slide, glide, slither
+travel gradually = draw
+travel hard = drive
+travel heavily = bang, trundle
+travel hurridly = rush, race, speed, hasten, hie
+travel hurriedly = scramble
+travel intently = draw
+travel irregularly = play
+travel lightly = play, float, ease
+travel loudly = bang
+travel necessarily = fall, descend
+travel nimbly = whisk
+travel noisily = bang, zoom
+travel quickly = play, run, zip, scramble, speed, hurry, whisk, lance
+travel rapidly = play, run, zip, speed, hurry, whisk, lance
+travel repeatedly = bounce
+travel slowly = drag, crawl, creep, trail, lurch, taxi, shack
+travel smoothly = slide, glide, slither
+travel softly = ease
+travel steadily = draw
+travel strenuously = push
+travel suddenly = forge, spurt, spirt
+travel swiftly = play, run, zip, speed, hurry, whisk, lance
+travel unobtrusively = slide, slither
+travel unsteadily = lurch
+travel violently = drive
+traverse briefly = hop
+treat badly = step, mistreat, abuse
+treat carefully = nurse
+treat carelessly = step, mistreat, abuse
+treat manually = manipulate
+treat medicinally = medicate, medicine
+treat snobbishly = upstage
+treat unjustly = wrong
+tremble convulsively = thrill, shudder, shiver, throb
+tremble excitedly = thrill, shudder, shiver, throb
+trend momentarily = yaw
+trim drastically = slash
+trim excitedly = quench
+triumph proudly = glory
+trounce conclusively = lick, cream, bat, thrash, clobber
+trounce thoroughly = lick, cream, bat, thrash, clobber
+try tentatively = float
+turn abruptly = veer, swerve, curve, trend, cut, sheer, slew
+turn intently = bend, deflect
+turn sharply = veer, swerve, curve, trend, cut, sheer, slew
+turn suddenly = veer, swerve, curve, trend, cut, sheer, slew
+tweet sharply = tweak
+twin badly = mismatch
+twin carelessly = mismatch
+twinge sharply = tweak
+twist abruptly = quirk
+twist sharply = quirk
+twist suddenly = wrench, quirk
+twitch sharply = tweak
+uncover confidentially = confide
+uncover suddenly = spring
+uncover unexpectedly = spring
+uncover unintentionally = betray
+undergo unwillingly = take, submit
+undertake forcefully = stipulate
+undertake hard = stipulate
+undertake violently = stipulate
+unify intimately = weld
+unite intimately = weld
+unite logically = cohere
+unwrap confidentially = confide
+unwrap suddenly = spring
+unwrap unexpectedly = spring
+unwrap unintentionally = betray
+urge unnaturally = rush, hurry
+use badly = misuse
+use carefully = spare
+use carelessly = misuse
+use diligently = ply
+use extensively = overuse, overdrive
+use forcefully = extend, strain
+use hard = extend, strain
+use inappropriately = waste
+use incorrectly = misuse
+use inefficiently = waste
+use jointly = share
+use vigorously = extend, strain
+use violently = extend, strain
+utilise badly = misuse
+utilise carelessly = misuse
+utilise diligently = ply
+utilise extensively = overuse, overdrive
+utilise forcefully = extend, strain
+utilise hard = extend, strain
+utilise inappropriately = waste
+utilise incorrectly = misuse
+utilise inefficiently = waste
+utilise jointly = share
+utilise vigorously = extend, strain
+utilise violently = extend, strain
+utilize badly = misuse
+utilize carelessly = misuse
+utilize diligently = ply
+utilize extensively = overuse, overdrive
+utilize forcefully = extend, strain
+utilize hard = extend, strain
+utilize inappropriately = waste
+utilize incorrectly = misuse
+utilize inefficiently = waste
+utilize jointly = share
+utilize vigorously = extend, strain
+utilize violently = extend, strain
+utter abruptly = snap, snarl
+utter angrily = snap, spit, snarl, sputter
+utter briefly = gulp
+utter deeply = bay
+utter excitedly = rave, rant, spout, jabber
+utter fast = chatter, volley, blab, blabber, clack, maunder, palaver, piffle
+utter forcefully = shoot, throw, hurl
+utter gently = whisper, murmur
+utter gratingly = rasp
+utter haltingly = falter, stammer, stutter, bumble
+utter happily = cry, shout, exclaim, outcry
+utter hard = shoot, throw, hurl
+utter heavily = clamor, clamour
+utter hoarsely = croak, cronk
+utter impulsively = blurt, ejaculate, blunder
+utter incessantly = jaw, chatter, blab, blabber, clack, maunder, palaver, piffle
+utter incoherently = babble
+utter indistinctly = mutter, murmur, mumble, slur, maunder
+utter insistently = clamor, clamour
+utter loudly = call, cry, shout, yell, scream, rave, rant, crow
+utter monotonously = chant, drone, tone
+utter noisily = call, deliver, cry, shout, yell, scream, rave, rant
+utter quickly = shoot, chatter, volley, blab, blabber, clack, maunder, palaver
+utter quietly = whisper, mutter, murmur, mumble, maunder
+utter rapidly = shoot, chatter, volley, blab, blabber, clack, maunder, palaver
+utter repeatedly = chant, tone
+utter repetitively = chant, tone
+utter rhythmically = chant, tone
+utter sharply = snap, snarl
+utter softly = whisper, mutter, murmur, mumble, maunder
+utter suddenly = call, cry, shout, snap, yell, scream, snarl, holler
+utter swiftly = shoot, chatter, volley, blab, blabber, clack, maunder, palaver
+utter tearfully = whine
+utter tiresomely = jaw, yack
+utter unclearly = swallow
+utter vehemently = throw, hurl
+utter violently = shoot, throw, hurl
+vagabond aimlessly = gad, maunder
+vanish gradually = pass, fade, fleet
+vanquish conclusively = lick, cream, bat, thrash, clobber
+vanquish thoroughly = lick, cream, bat, thrash, clobber
+vary intently = drift
+veer momentarily = yaw
+verbalize abruptly = snap, snarl
+verbalize angrily = snap, snarl
+verbalize briefly = gulp
+verbalize deeply = bay
+verbalize excitedly = rave, rant, spout, jabber
+verbalize fast = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+verbalize forcefully = throw, hurl
+verbalize gently = whisper, murmur
+verbalize gratingly = rasp
+verbalize haltingly = falter, stammer, stutter, bumble
+verbalize happily = cry, shout, exclaim, outcry
+verbalize hard = throw, hurl
+verbalize heavily = clamor, clamour
+verbalize impulsively = blurt, ejaculate, blunder
+verbalize incessantly = jaw, chatter, blab, blabber, clack, maunder, palaver, piffle
+verbalize incoherently = babble
+verbalize indistinctly = mutter, murmur, mumble, slur, maunder
+verbalize insistently = clamor, clamour
+verbalize loudly = shout, rave, rant, spout, clamor, clamour, jabber
+verbalize monotonously = chant, drone, tone
+verbalize noisily = shout, rave, rant, spout, clamor, clamour, jabber, gulp
+verbalize quickly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+verbalize quietly = whisper, mutter, murmur, mumble, maunder
+verbalize rapidly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+verbalize repeatedly = chant, tone
+verbalize repetitively = chant, tone
+verbalize rhythmically = chant, tone
+verbalize sharply = snap, snarl
+verbalize softly = whisper, mutter, murmur, mumble, maunder
+verbalize suddenly = snap, snarl
+verbalize swiftly = chatter, blab, blabber, clack, maunder, palaver, piffle, prattle
+verbalize tearfully = whine
+verbalize tiresomely = jaw, yack
+verbalize unclearly = swallow
+verbalize vehemently = throw, hurl
+verbalize violently = throw, hurl
+verify solemnly = protest
+vex chronically = plague, provoke, harass, molest, harry, hassle, beset, chevy
+vex continually = plague, provoke, harass, molest, harry, hassle, beset, chevy
+vex nervously = eat
+vex persistently = eat, nag
+vex repeatedly = plague, provoke, harass, molest, harry, hassle, beset, chevy
+vibrate fast = shake
+vibrate intensively = shake
+vibrate quickly = shake
+vibrate rapidly = shake
+vibrate swiftly = shake
+view abstractly = abstract
+view favorably = receive
+view playfully = preview
+view theoretically = abstract
+visit forcefully = clamp
+visit hard = clamp
+visit violently = clamp
+vocalise unsteadily = waver
+vocalize unsteadily = waver
+voice unsteadily = waver
+void forcefully = suction
+void hard = suction
+void violently = suction
+walk awkwardly = clump
+walk briefly = step, paddle, totter, waddle, toddle, dodder
+walk clumsily = clump
+walk daintily = mince
+walk firmly = trudge, tramp, plod, slog, pad
+walk furtively = slink
+walk heavily = stamp, stomp, trudge, tramp, plod, slog, pad, stump
+walk leisurely = stroll, saunter, amble, mosey, promenade
+walk loftily = strut, prance, swagger, ruffle, cock
+walk measuredly = march
+walk ostentatiously = exhibit, march, parade
+walk proudly = strut, prance, swagger, ruffle, cock
+walk quickly = march, pace
+walk rapidly = march, pace
+walk repeatedly = stumble, falter, bumble
+walk slowly = stroll, saunter, amble, mosey, promenade, pace
+walk stealthily = slink
+walk stiffly = stalk
+walk swiftly = march, pace
+walk tightly = trudge, tramp, plod, slog, pad
+walk tiredly = trudge, tramp, plod, slog, pad
+walk unsteadily = stumble, paddle, falter, totter, waddle, toddle, bumble, dodder
+walk wearily = trudge, tramp, plod, slog, pad
+wander aimlessly = gad, maunder
+want persistently = long, yearn
+want strongly = long, yearn
+war fast = blitzkrieg
+war quickly = blitzkrieg
+war rapidly = blitzkrieg
+war swiftly = blitzkrieg
+warn strongly = caution, admonish
+wash thoroughly = scrub
+watch attentively = observe
+watch playfully = preview
+wave firmly = crimp, frizzle, kink, crape, frizz
+wave tightly = crimp, frizzle, kink, crape, frizz
+wear completely = beat, exhaust, tucker
+weary completely = beat, exhaust, tucker
+weep convulsively = sob
+weep gently = wail, whimper
+weep loudly = bawl
+weep noisily = bawl
+weep quietly = wail, whimper
+weep softly = wail, whimper
+weep weakly = wail, whimper
+wet gently = sprinkle
+wet lightly = sprinkle
+wet thoroughly = douse, dowse
+widen unduly = stretch
+wield forcefully = ply
+wield hard = ply
+wield vigorously = ply
+wield violently = ply
+win easily = romp
+win smoothly = romp
+wink briefly = bat, flutter
+wipe gently = whisk
+wipe lightly = whisk
+withdraw completely = clean, strip
+withdraw forcefully = pull, extract, dislodge, suction, free
+withdraw furtively = divert
+withdraw hard = pull, extract, dislodge, suction, free
+withdraw secretly = divert
+withdraw stealthily = divert
+withdraw surgically = eviscerate
+withdraw violently = pull, extract, dislodge, suction, free
+wither imperfectly = blast
+work aimlessly = tinker, monkey, potter, putter
+work badly = skimp, scant
+work carelessly = skimp, scant
+work correctly = guess, infer
+work decisively = swing
+work deviously = manipulate
+work differently = reshape
+work doggedly = slog
+work forcefully = grind, exploit, dig, overwork, labor, labour, toil, slave
+work hard = militate
+work hastily = skimp, scant
+work inadequately = skimp, scant
+work independently = freelance
+work lazily = tinker, monkey, potter, putter
+work persistently = slog
+work quickly = skimp, scant
+work shrewdly = manipulate
+work superficially = skimp, scant
+work violently = militate
+worm suddenly = wrench
+worry nervously = eat
+worry persistently = eat, nag
+wound proudly = humiliate, humble, chagrin
+wound quietly = bruise
+wound seriously = maim
+wound softly = bruise
+wrap firmly = shrinkwrap
+wrap tightly = shrinkwrap
+wrestle suddenly = wrench
+wriggle suddenly = wrench
+write badly = scribble, scrawl
+write briefly = scribble, jot, scrabble
+write carelessly = scribble, scrawl
+write conventionally = spell
+write differently = rewrite
+write fast = scribble, jot, scrabble
+write frantically = jot
+write hurriedly = jot
+write previously = overwrite
+write quickly = scribble, jot, scrabble
+write rapidly = scribble, scrabble
+write swiftly = scribble, scrabble
+writhe suddenly = wrench
+yell happily = whoop
+yell harshly = screech, squawk
+yell loudly = pipe, shriek, shrill
+yell suddenly = screech, squawk
+
+# Irregular forms: a verb, and its other forms (past, -ing, -s).
+acquit : acquitted, acquitting
+address : addrest
+admit : admitted, admitting
+apply : applied
+arise : arisen, arose
+aver : averred, averring
+bandy : bandied
+bat : batted, batting
+bear : bore, born, borne
+beat : beaten
+beautify : beautified
+become : became
+beg : begged, begging
+begin : began, beginning, begun
+belie : belying
+bend : bent
+beset : besetting
+bind : bound
+bite : bit, bitten
+blab : blabbed, blabbing
+blob : blobbed, blobbing
+blot : blotted, blotting
+blow : blew, blown
+brag : bragged, bragging
+break : broke, broken
+bring : brought
+build : built
+bulldog : bulldogging
+bum : bummed, bumming
+burn : burnt
+bury : buried
+buy : bought
+cancel : cancelled, cancelling
+carry : carried
+catch : caught
+char : charred, charring
+choose : chose, chosen
+chop : chopped, chopping
+chug : chugged, chugging
+clap : clapped, clapping
+clarify : clarified
+cling : clung
+clip : clipped, clipping
+clothe : clad
+combat : combatted, combatting
+compel : compelled, compelling
+concur : concurred, concurring
+control : controlled, controlling
+coordinate : co-ordinate, co-ordinated, co-ordinates, co-ordinating
+counsel : counselled, counselling
+cram : crammed, cramming
+creep : crept
+crop : cropped, cropping
+crucify : crucified
+cry : cried
+cup : cupped, cupping
+cut : cutting
+dab : dabbed, dabbing
+dally : dallied
+deal : dealt
+defer : deferred, deferring
+devil : devilled, devilling
+dig : digging, dug
+dip : dipped, dipping
+dive : dove
+dog : dogged, dogging
+drag : dragged, dragging
+draw : drawn, drew
+drink : drank, drunk
+drive : driven, drove
+drop : dropped, dropping
+drug : drugged, drugging
+drum : drummed, drumming
+dry : dried
+eat : ate, eaten
+electrify : electrified
+embed : embedded, embedding
+embody : embodied
+emit : emitted, emitting
+empty : emptied
+envy : envied
+expel : expelled, expelling
+fag : fagged, fagging
+fall : fallen, fell
+feed : fed, feed
+feel : felt
+fight : fought
+find : found
+fit : fitted, fitting
+flap : flapped, flapping
+flee : fled
+fling : flung
+flip : flipped, flipping
+flog : flogged, flogging
+flop : flopped, flopping
+fly : flew, flown
+fortify : fortified
+freeze : froze, frozen
+fret : fretted, fretting
+frivol : frivolled, frivolling
+frolic : frolicked, frolicking
+fry : fried
+fulfil : fulfilled, fulfilling
+fulfill : fulfilled, fulfilling
+gad : gadded, gadding
+gag : gagged, gagging
+gas : gassed, gasses, gassing
+get : getting, got, gotten
+give : gave, given
+glory : gloried
+go : gone, went
+grab : grabbed, grabbing
+gravel : gravelled, gravelling
+grin : grinned, grinning
+grind : ground
+grip : gripped, gripping, gript
+grow : grew, grown
+grub : grubbed, grubbing
+hang : hung
+harry : harried
+heave : hove
+hew : hewn
+hiccup : hiccupped, hiccupping
+hit : hitting
+hold : held
+hop : hopped, hopping
+hug : hugged, hugging
+hurry : hurried
+identify : identified
+impel : impelled, impelling
+imply : implied
+infer : inferred, inferring
+intensify : intensified
+jab : jabbed, jabbing
+jam : jammed, jamming
+jar : jarred, jarring
+jig : jigged, jigging
+jimmy : jimmied
+jog : jogged, jogging
+jot : jotted, jotting
+keep : kept
+knap : knapped, knapping
+know : knew, known
+lade : laden
+lam : lammed, lamming
+lay : laid
+leap : leapt
+learn : learnt
+leave : left
+lend : lent
+let : letting
+level : levelled, levelling
+lie : lain, lay, lying
+lose : lost
+make : made
+meet : met
+melt : molten
+misspell : misspelt
+mistake : mistaken, mistook
+modify : modified
+mug : mugged, mugging
+multiply : multiplied
+nab : nabbed, nabbing
+nag : nagged, nagging
+nip : nipped, nipping
+occur : occurred, occurring
+outcry : outcried
+outwear : outwore, outworn
+overcome : overcame
+overdrive : overdriven, overdrove
+override : overridden, overrode
+overwrite : overwritten, overwrote
+pad : padded, padding
+panic : panicked, panicking
+pat : patted, patting
+pet : petted, petting
+pig : pigged, pigging
+pillory : pilloried
+pin : pinned, pinning
+pip : pipped, pipping
+plan : planned, planning
+plead : pled
+plod : plodded, plodding
+plop : plopped, plopping
+plot : plotted, plotting
+plug : plugged, plugging
+ply : plied
+pop : popped, popping
+prim : primmed, primming
+prod : prodded, prodding
+propel : propelled, propelling
+prove : proven
+pry : pried
+put : putting
+quantify : quantified
+quarrel : quarrelled, quarrelling
+query : queried
+rag : ragged, ragging
+ram : rammed, ramming
+rap : rapped, rapping
+recap : recapped, recapping
+refer : referred, referring
+regret : regretted, regretting
+remit : remitted, remitting
+rend : rent
+repel : repelled, repelling
+reply : replied
+revel : revelled, revelling
+rewrite : rewritten, rewrote
+ride : ridden, rode
+ring : rang, rung
+rip : ripped, ripping
+rise : risen, rose
+rive : riven
+rub : rubbed, rubbing
+run : ran, running
+satisfy : satisfied
+say : said
+scan : scanned, scanning
+scat : scatted, scatting
+scrap : scrapped, scrapping
+scrub : scrubbed, scrubbing
+scud : scudded, scudding
+scurry : scurried
+see : saw, seen
+seek : sought
+sell : sold
+send : sent
+set : setting
+sew : sewn
+shake : shaken, shook
+sham : shammed, shamming
+shin : shinned, shinning
+shine : shone
+shoot : shot
+show : shown
+shrink : shrank, shrunk, shrunken
+shrivel : shrivelled, shrivelling
+shut : shutting
+shy : shied
+signal : signalled, signalling
+sing : sang, singing, sung
+singe : singing
+sink : sank, sunk, sunken
+sip : sipped, sipping
+sit : sat, sitting
+skim : skimmed, skimming
+skin : skinned, skinning
+skip : skipped, skipping
+slam : slammed, slamming
+slap : slapped, slapping
+slide : slid, slidden
+sling : slung
+slink : slunk
+slip : slipped, slipping
+slog : slogged, slogging
+slop : slopped, slopping
+slug : slugged, slugging
+slur : slurred, slurring
+smell : smelt
+smite : smit, smitten, smote
+snag : snagged, snagging
+snap : snapped, snapping
+sneak : snuck
+snog : snogged, snogging
+snub : snubbed, snubbing
+sob : sobbed, sobbing
+spar : sparred, sparring
+spat : spatted, spatting
+speak : spoke, spoken
+speed : sped
+spell : spelt
+spend : spent
+spin : spinning, spun
+spit : spat, spitted, spitting
+split : splitting
+spot : spotted, spotting
+spring : sprang, sprung
+stab : stabbed, stabbing
+stave : stove
+steal : stole, stolen
+step : stepped, stepping
+stick : stuck
+stink : stank, stunk
+stir : stirred, stirring
+stop : stopped, stopping
+strap : strapped, strapping
+stride : stridden, strode
+strike : struck
+strip : stripped, stripping
+strut : strutted, strutting
+study : studied
+stymie : stymying
+submit : submitted, submitting
+sully : sullied
+supply : supplied
+swag : swagged, swagging
+swat : swatted, swatting
+swear : swore, sworn
+sweep : swept
+swell : swollen
+swig : swigged, swigging
+swing : swung
+swivel : swivelled, swivelling
+swot : swotted, swotting
+tag : tagged, tagging
+take : taken, took
+tap : tapped, tapping
+tarry : tarried
+taxi : taxying
+teach : taught
+tear : tore, torn
+tell : told
+think : thought
+thrive : thriven, throve
+throb : throbbed, throbbing
+throw : threw, thrown
+tie : tying
+tip : tipped, tipping
+tog : togged, togging
+trammel : trameled, trameling, tramelled, tramelling, tramels
+trap : trapped, trapping
+travel : travelled, travelling
+tread : trod, trodden
+trim : trimmed, trimming
+trot : trotted, trotting
+try : tried
+tug : tugged, tugging
+twin : twinned, twinning
+undercut : undercutting
+undergo : undergone, underwent
+undertake : undertaken, undertook
+unify : unified
+unlearn : unlearnt
+unwrap : unwrapped, unwrapping
+upset : upsetting
+vary : varied
+verify : verified
+war : warred, warring
+wear : wore, worn
+weary : wearied
+weep : wept
+wet : wetted, wetting
+whip : whipped, whipping
+whir : whirred, whirring
+whiz : whizzed, whizzes, whizzing
+win : winning, won
+withdraw : withdrawn, withdrew
+work : wrought
+worry : worried
+wrap : wrapped, wrapping
+write : written, wrote
+zap : zapped, zapping
+zip : zipped, zipping
+
+# Verbs, a line of them at a time.
+verbs: aah abandon abate abbreviate abdicate abduct abet abhor abide abolish abort abound abridge abrogate abseil absent
+verbs: absolve absorb abstain abstract abuse abut aby accede accelerate accent accentuate accept access accession acclaim acclimate
+verbs: accommodate accompany accomplish accord account accredit accrue accumulate accuse accustom ace ache achieve acknowledge acquaint acquiesce
+verbs: acquire acquit act action activate actualize actuate acuminate adapt add addict address adduce adduct adhere adjoin
+verbs: adjourn adjudicate adjust administer administrate admire admit admonish adopt adore adorn adsorb advance advantage adventure advert
+verbs: advertise advertize advise advocate aerate affect affiliate affirm affix afflict afford affront age aggravate aggregate agitate
+verbs: agonize agree aid ail aim air airbrush airfreight airlift airmail alarm alert alibi alien alienate alight
+verbs: align aliment aline allay allege alleviate alligator allocate allot allow allowance alloy allude allure ally alphabetize
+verbs: alter alternate amalgamate amass amaze ambition amble ambush ameliorate amend amnesty amortize amount amplify amuse anagram
+verbs: analyse analyze anchor anele anger angle anguish animate anneal annex annihilate annotate announce annoy annul anoint
+verbs: answer antagonize ante antic anticipate antique ape apologise apologize apparel appeal appear appease append applaud applique
+verbs: apply appoint apportion appraise appreciate apprehend apprentice apprise approach appropriate approve approximate aquatint arbitrage arbitrate arc
+verbs: arch archive argue arise arm armor armour arouse arrange array arrest arrive article articulate ascend ascertain
+verbs: ascribe ash ask asphalt aspirate aspire assail assassinate assault assay assemble assent assert assess assign assimilate
+verbs: assist associate assort assuage assume assure asterisk astonish astound atone atrophy attach attack attain attempt attend
+verbs: attenuate attest attire attract attribute attune auction auctioneer audit audition augment augur authenticate author authorise authorize
+verbs: autoclave autograph automate automobile autopsy avail avalanche avenge aver average avert avoid await awake awaken award
+verbs: awe ax axe azure baa babbitt babble baby babysit bach bachelor back backcross backfire background backhand
+verbs: backlash backlog backpack backscatter backspace backstop backstroke backtrack badge badger baffle bag bail bait bake balance
+verbs: bald bale balk ball ballast balloon ballot ballyhoo bamboozle ban band bandage bandy bang banish bank
+verbs: bankroll bankrupt banquet banter baptize bar barb barbecue barbeque barber bard bare barf bargain barge bark
+verbs: barrack barrage barrel barricade barter base bash bask basset baste bat batch bate bathe batik batten
+verbs: batter battle bawl bay bayonet be beach beacon bead beak beam bean bear beard beat beautify
+verbs: beaver bebop beckon become bed beef beep beeswax beetle befall befriend beg beget beggar begin begrudge
+verbs: beguile behave behead behold behoove belay belch belie believe belittle bell bellow belly belong belt bemoan
+verbs: bench bend benefice benefit bequeath berate berry berth beseech beset besiege best bestow bet betray better
+verbs: bevel beware bias bib bicker bicycle bid bide biff bight bike bilge bilk bill billet billow
+verbs: bin bind binge bioassay birch bird birdie birdwatch birr birth bisect bitch bite bitter bivouac blab
+verbs: blabber black blackball blackberry blacken blackguard blackjack blacklist blackmail blacktop blame blanch blank blanket blare blarney
+verbs: blaspheme blast blat blather blaze blazon bleach bleat bleed bleep blemish blend bless blight blind blindfold
+verbs: blindside blink blinker blister blitz blitzkrieg bloat blob block blockade blog blood bloody bloom blossom blot
+verbs: blotch blow blub blubber bludgeon blue blueprint bluff blunder blunt blur blurt blush bluster board boast
+verbs: boat bob bobble bobsled bode body bodypaint bog bogey boggle boil boldface bollocks bolster bolt bomb
+verbs: bombard bombproof bond bone bong bonk bonnet boo boob boogie book boom boomerang boondoggle boost boot
+verbs: bootleg bootstrap booze bop border bore borrow bosom boss botch bother bottle bottleneck bottom bounce bound
+verbs: bouse bow bower bowl box boycott brace bracket brad brag braid braille brain brainstorm brainwash brake
+verbs: branch brand brandish brattle brave bravo brawl bray braze brazen breach bread break breakfast bream breast
+verbs: breastfeed breaststroke breathe breed breeze brevet brew bribe brick bridge bridle brief brigade brighten brim brine
+verbs: bring brisk bristle broach broadcast broaden broadside brocade broil broker bromate bronze brooch brood brook broom
+verbs: brown browse bruise bruit brunch brush bubble buccaneer buck bucket buckle buckram bud budge budget buff
+verbs: buffalo buffer buffet bug bugger bugle build bulge bulk bull bulldog bulldoze bulletin bulletproof bullshit bully
+verbs: bulwark bum bumble bump bunch bunco bundle bung bungle bunk bunker bunt buoy bur burden burke
+verbs: burl burlesque burn burnish burp burr burrow burst bury bus bush bushel busk buss bust bustle
+verbs: busy butcher butt butter butterfly button buttonhole buttress buy buzz bypass cab cabal cabbage cabin cable
+verbs: cache cackle caddie caddy cage cajole cake cakewalk calculate calendar calender calibrate caliper call calliper callous
+verbs: callus calm calve camber camouflage camp campaign can canal cancel candle candy cane canker cannon canoe
+verbs: canopy cant canter cantilever canton canvas canvass cap caper capitalise capitalize capitulate capsize capsule captain caption
+verbs: captivate capture caravan carbonate carboxylate card care career caress caricature cark carmine carol carom carp carpenter
+verbs: carpet carry cart cartoon cartwheel carve cascade case cash cashier casket cast castle castrate cat catalog
+verbs: catalogue catalyse catalyze catapult catch categorise categorize cater catfish caucus caulk cause causeway caution cave cavern
+verbs: caw cease cede celebrate cement censor censure census center centralise centralize centre centrifuge cere certificate certify
+verbs: chafe chaff chagrin chain chair chairman chalk challenge chamber chamfer champ champion chance change channel chant
+verbs: chap chaperon chaperone char character characterise characterize charcoal charge chariot charleston charm chart charter chase chasse
+verbs: chastise chat chatter chauffeur chaw cheapen cheat check checker checkmate cheek cheep cheer cheese chelate cheque
+verbs: chequer cherish chevy chew chicane chide childproof chill chime chin chine chink chip chirp chisel chitchat
+verbs: chloroform chock choir choke chomp choose chop chord choreograph chortle chorus christen chrome chronicle chuck chuckle
+verbs: chug chunk church churn chute cinch cipher circle circuit circulate circumcise circumnavigate circumscribe circumvent cite citrate
+verbs: clack claim clam clamber clamor clamour clamp clang clank clap clapboard claret clarify clarion clash clasp
+verbs: class classify clatter claw clean cleanse clear cleat cleave clench clerk clew click climax climb clinch
+verbs: cling clink clinker clip cloak clobber clock clog cloister clone clop close closet closure clot clothe
+verbs: cloture cloud clout clown club cluck clue clump clunk cluster clutch clutter coach coal coalesce coast
+verbs: coat coax cobble cobblestone cock cocker cockle cocoon cod coddle code codify coerce coexist coffin cog
+verbs: cohere coif coiffure coil coin coincide coke collaborate collapse collar collate collect collide collude colly colonise
+verbs: colonize color colorize colour comb combat combine combust come comfort command commandeer commemorate commence commend comment
+verbs: commercialise commercialize commiserate commission commit commune communicate commute compact companion company compare compass compassionate compel compensate
+verbs: compere compete compile complain complement complete complexion complicate compliment comply comport compose compost compound comprehend compress
+verbs: comprise compromise compute computerize con concatenate conceal concede conceive concentrate conceptualise conceptualize concern concert concertina conciliate
+verbs: conclude concoct concord concrete concur condemn condense condescend condition condone conduct cone confab confection confederate confer
+verbs: confess confide configure confine confirm confiscate conflate conflict conform confound confront confuse conga conglomerate congratulate congregate
+verbs: conjecture conjugate conjure conk conn connect connote conquer conscript consecrate consent conserve consider consign consist console
+verbs: consolidate consort conspire constitute constrain constrict construct construe consult consume consummate contact contain contaminate contemplate contend
+verbs: content contest continue contour contract contradict contrast contravene contribute contrive control convene converge converse convert convey
+verbs: convict convince convoy coo cook cool cooper cooperate coordinate cop cope copper copy copyright coquette corbel
+verbs: cord corduroy core cork corkscrew corn corner cornice corral correct correlate correspond corroborate corrode corrupt corset
+verbs: cosh cosplay cosponsor cost costume cotton couch cough counsel count countenance counter counteract counterattack counterbalance counterclaim
+verbs: counterfeit counterpoint countersink counterstrike counterweight couple course court covenant cover covet cow cower cowhide cowl cox
+verbs: crab crack crackle cradle craft cram cramp cranch crane crank crap crape crash crate crave crawfish
+verbs: crawl crayon craze creak cream creampie crease create credit creep creosote crepe crescendo crest crew crib
+verbs: crick cricket criminalize crimp crimson cringe crinkle cripple crisp crisscross criticise criticize critique croak crochet crock
+verbs: cronk crook croon crop croquet cross crossbreed crosscut crosshatch crouch crow crowd crown crucify cruise crumb
+verbs: crumble crump crumple crunch crusade crush crust cry crystallize cub cube cuckold cuckoo cuddle cudgel cue
+verbs: cuff cull culminate cultivate culture cup curb cure curl curry curse curtail curtain curve cushion cuss
+verbs: customise customize cut cycle cypher dab dabble dado dally dam damage damascene damn damp dampen dance
+verbs: dangle dapple dare darken darn dart dash date dateline daub dawdle dawn daydream daze dazzle deactivate
+verbs: deaden deaf deal debar debase debate debit debrief debug debunk debut decamp decant decay decease deceive
+verbs: decelerate decentralize decide decimate decipher deck declare decline decode decommission decompose decompress deconstruct decontaminate decorate decouple
+verbs: decoy decrease decree decry decrypt dedicate deduce deduct deem deepen deface defame default defeat defecate defect
+verbs: defend defer defile define deflate deflect deforest deform defraud defray defrost defuse defy degas degenerate degrade
+verbs: dehydrate deign delay delegate delete deliberate delight delimit delineate delist deliver delude deluge delve demand demarcate
+verbs: demean demise demo democratize demolish demonize demonstrate demoralize demote demur demystify denigrate denote denounce dent deny
+verbs: depart depend depict deplete deplore deploy deport depose deposit deprecate depreciate depress deprive depute derail deregulate
+verbs: deride derive derogate descant descend describe desecrate desert deserve design designate desire desist desolate despair despatch
+verbs: despise destabilise destabilize destroy destruct detach detail detain detect deter deteriorate determine detest dethrone detonate detour
+verbs: detox detoxify detract devalue devastate develop deviate devil devise devolve devote devour diagnose diagram dial dibble
+verbs: dice dicker dictate didder diddle die diet differ differentiate diffuse dig digest digitise digitize dignify digress
+verbs: dike dilate dilute dim dimension diminish dimple din dine ding dinge dip direct dirty disable disadvantage
+verbs: disagree disallow disambiguate disappear disappoint disapprove disarm disarray disassemble disassociate disavow disband disbelieve disburse discard discern
+verbs: discharge discipline disclaim disclose disco discolor disconnect discontent discontinue discord discount discourage discourse discover discredit discriminate
+verbs: discuss disdain disembark disenfranchise disengage disentangle disfavor disgorge disgrace disguise disgust dish dishonor dishonour disillusion disinfect
+verbs: disintegrate disjoint disk dislike dislodge dismantle dismay dismember dismiss dismount disobey disorder disorient disown disparage dispatch
+verbs: dispel dispense disperse displace display displease dispose disprove dispute disqualify disquiet disregard disrespect disrupt diss dissect
+verbs: disseminate dissent dissipate dissociate dissolve dissuade distance distemper distil distill distinguish distort distract distress distribute district
+verbs: distrust disturb ditch dither ditto dive diverge diversify divert divest divide divine divorce divulge dizzy dj
+verbs: do dock docket doctor document dodder dodge doff dog dogfight domicile dominate don donate dong doodle
+verbs: doom dope dose doss dot dote double doubt douche douse dovetail dower down downgrade download downplay
+verbs: downsize dowse doze draft drag dragoon drain dramatize drape draught draw drawl dread dream dredge drench
+verbs: dress dribble drift drill drink drip drive drivel drizzle drone drool droop drop dropkick drown drudge
+verbs: drug drum dry drydock dub duck duel dull dummy dump dun dung dunk dupe duplex duplicate
+verbs: dusk dust dwarf dwell dwindle dye dyke dynamite eagle earmark earn earth ease eat eavesdrop ebb
+verbs: echo eclipse economize eddy edge edify edit educate eff effect effectuate egg egress ejaculate eject elaborate
+verbs: elapse elbow elect electrify electroplate elevate elicit eliminate elongate elope elucidate elude email emanate emancipate embargo
+verbs: embark embarrass embed embellish embody embolden emboss embrace embroider emcee emend emerge emigrate emit emote empathise
+verbs: empathize emphasise emphasize employ empower empty emulate enable enact enamel encamp encapsulate encase enchant encircle enclose
+verbs: encode encompass encore encounter encourage encroach encrypt encumber end endanger endear endeavor endeavour endorse endow endure
+verbs: energise energize enfold enforce engage engender engineer engrave engulf enhance enjoin enjoy enlace enlarge enlighten enlist
+verbs: enliven enquire enrage enrich enrol enroll enshrine enslave ensnare ensue ensure entail entangle enter entertain enthrall
+verbs: enthuse entice entitle entrance entrap entreat entrench entrust entwine enumerate enunciate envelop environ envisage envision envy
+verbs: epitomize epoxy equal equalise equalize equate equilibrate equip eradicate erase erect erode err erupt escalade escalate
+verbs: escape eschew escort espouse espy essay establish esteem estimate estrange etch euthanize evacuate evade evaluate evangelize
+verbs: evaporate even evert evict evidence evince eviscerate evoke evolve exacerbate exact exaggerate exalt examine excavate exceed
+verbs: excel except excerpt exchange excise excite exclaim exclude excrete excuse execute exemplify exempt exercise exert exfoliate
+verbs: exhale exhaust exhibit exhort exile exist exit exonerate exorcise expand expatriate expect expedite expel expend expense
+verbs: experience experiment expire explain explicate explode exploit explore export expose expound express expropriate expunge extend exterminate
+verbs: extinguish extol extort extract extradite extrapolate extricate extrude exudate exude exult eye eyeball eyewitness fabricate face
+verbs: facilitate facsimile factor fade fag faggot fail faint fair fake falcon fall falsify falter familiarise familiarize
+verbs: fan fancy fangirl fantasize fantasy farce fare farm farrow fart fascinate fashion fast fasten fat fate
+verbs: father fathom fatigue fatten fault favor favorite favour favourite fawn fax faze fear feast feather featherbed
+verbs: feature federate fee feed feel feign feint fell felt fence fend ferment ferret ferry fertilize fester
+verbs: festoon fetch fete fetter feud fib fiddle fidget field fight figure file filet filibuster filigree fill
+verbs: fillet film filter filtrate fin finalise finalize finance financier find fine finger fingerprint finish fink fire
+verbs: fireproof firm fish fishtail fissure fistfight fit fix fixate fizz fizzle flag flail flake flame flank
+verbs: flap flare flash flatten flatter flaunt flavor flavour flaw flay fleck fledge flee fleece fleer fleet
+verbs: flesh flex flick flicker flight flinch fling flip flirt flit float flock flog flood floodlight floor
+verbs: flop floss flounder flour flourish flout flow flower fluctuate fluff flunk flurry flush flute flutter flux
+verbs: fly foal foam fob focus fodder fog foil foist fold follow foment fondle fool foolproof foot
+verbs: footnote forage foray forbear forbid force ford forearm forecast foreclose forego foreground foresee foreshadow forest forestall
+verbs: foretell forfeit forge forget forgive forgo fork form formalise formalize format formulate forsake fort fortify forward
+verbs: foster foul found founder fowl fox foxtrot fraction fracture fragment frame franchise frank frap fray freak
+verbs: freckle free freelance freewheel freeze freight french frequent fresco freshen fret fright frighten fringe frisk fritter
+verbs: frivol frizz frizzle frock frog frolic front frost froth frown fruit frustrate fry ftp fuck fudge
+verbs: fuel fulfil fulfill full fullback fumble fume function fund fundraise funk funnel furl furlough furnish furrow
+verbs: further fuse fuss gab gabble gad gag gage gaggle gain gall gallop galvanise galvanize gamble game
+verbs: gang gangrene gaol gap gape garage garb garden gargle garland garment garner garnish garnishee garrison garter
+verbs: gas gasconade gash gasp gate gather gauge gawk gaze gazette gear gee geek gel geld general
+verbs: generalise generalize generate gentle germinate gesture get geyser ghost gi gibbet gift giggle gild gimp gin
+verbs: ginger gip gird girdle girth give gladden glamorise glamour glance glare glass glaze gleam glean glide
+verbs: glimmer glimpse glint glisten glitch glitter gloat globalise globalize glorify glory gloss glow glower glue glug
+verbs: glut gnash gnaw go goad gobble goggle golf gong goof google goose gore gorge gossip gouge
+verbs: govern gown grab grace grade graduate graft grain grandstand grant graph grapple grasp grass grate gratify
+verbs: grave gravel gravitate gray graze grease green greenlight greet grey griddle grieve grill grimace grime grin
+verbs: grind grip gripe grit grizzle groan groin grok groom groove grope gross grouch ground group grouse
+verbs: grout grovel grow growl grub grudge grumble grunt guarantee guard guess guffaw guide guillotine gull gulp
+verbs: gum gun gurgle gush gut gutter guy guzzle gyp habit hack hackle haggle hail hale hallow
+verbs: halt halter halve ham hammer hamper hamstring hand handcraft handcuff handicap handle handwash hang hap happen
+verbs: harangue harass harbinger harbor harbour harden hare hark harken harlequin harm harmonise harmonize harness harp harpoon
+verbs: harrow harry harvest hash hasp hassle hasten hat hatch hate haul haunt have haw hawk hay
+verbs: hazard haze head headbutt headline headquarter heal heap hear hearken heat heave heckle hector hedge heed
+verbs: heel heft heighten heist helm help hem hemorrhage henna herald herd hesitate heterodyne hew hex hibachi
+verbs: hibernate hiccup hide hie highlight hijack hike hill hinder hinge hint hire hiss hit hitch hitchhike
+verbs: hive hoard hoax hob hobble hobnail hock hoe hog hoist hold hole holiday holler hollow home
+verbs: homer homestead hone honey honeycomb honeymoon honk honor honour hood hoodoo hoof hook hoop hoot hoover
+verbs: hop hope horn horse horseshoe hose host hound house hover howl huckster huddle hue huff hug
+verbs: hulk hull hum humanize humble humbug humiliate humor humour hump hunch hunger hunker hunt hurdle hurl
+verbs: hurrah hurry hurt hurtle husband hush husk hustle hybridize hydrate hydroplane hymn hype hypertrophy hyphen hyphenate
+verbs: hypnotize hypothesize ice identify idle idolize ignite ignore illuminate illumine illustrate image imagine imbibe imbue imitate
+verbs: immerse immigrate immobilize immunize impact impair impale impart impeach impede impel imperil impersonate impinge implant implement
+verbs: implicate implode implore imply import impose impound impoverish impregnate impress imprint imprison improve improvise impugn impute
+verbs: inactivate inaugurate incapacitate incarcerate incarnate incase incense inch incinerate incite incline include inconvenience incorporate increase incriminate
+verbs: incubate inculcate incur indemnify indent indenture index indicate indict individualize indoctrinate induce induct indulge infect infer
+verbs: infest infiltrate infix inflame inflate inflict influence inform infringe infuriate infuse ingest inhabit inhale inherit inhibit
+verbs: initial initialise initialize initiate inject injure ink inlay innovate inoculate input inquire inscribe insert inset insinuate
+verbs: insist inspect inspire instal install instance instantiate instigate instil instill institute institutionalize instruct instrument insulate insult
+verbs: insure integrate intend intensify inter interact intercede intercept interchange interconnect interdict interest interfere interject interlace interleave
+verbs: interlink interlock interlude intermediate intermingle intermix intern internalize internationalize interpolate interpose interpret interrelate interrogate interrupt intersect
+verbs: intertwine intervene interview interweave intimate intimidate intrigue introduce introspect introvert intrude intrust intuit inundate inure invade
+verbs: invalid invalidate invent inventory invert invest investigate invigorate invite invoice invoke involve irk iron irrigate irritate
+verbs: isolate issue italicize itch itemize iterate jab jabber jack jacket jackknife jackrabbit jade jag jail jam
+verbs: jangle japan jar jaundice jaunt jaw jawbone jazz jeer jell jelly jeopardise jeopardize jerk jest jet
+verbs: jettison jewel jib jibe jig jiggle jimmy jingle jinx jitterbug jive job jockey jog join joint
+verbs: joke jolly jolt josh jostle jot journey joust joy joyride jubilate judge jug juggle julienne jumble
+verbs: jump jumpstart junk junket justify jut juxtapose kayak kayo keel keen keep kennel kern key keynote
+verbs: kick kid kidnap kill kindle kink kip kiss kit kite kitten knap knead kneecap kneel knell
+verbs: knife knight knit knock knot know knuckle kvetch label labor labour lace lack lacquer lactate ladder
+verbs: lade laden ladle lag lam lamb lame lament laminate lampoon lance land landscape languish lap lapse
+verbs: lard lark lash lasso last latch lather laud laugh launch launder lave lavish lay layer laze
+verbs: leach lead leaf league leak lean leap leapfrog learn lease leash leather leave leaven lecture leech
+verbs: leer legalise legalize legislate legitimate legitimise legitimize lend lengthen lessen let letter levant level lever leverage
+verbs: levitate levy liaise libel liberalise liberalize liberate licence license lick lie lift light lighten lighter like
+verbs: liken lilt limber lime limit limp line linger link lipstick liquidate lisp list listen lithograph litigate
+verbs: litter live liven load loaf loan loathe lob lobby localize locate lock lodge loft log loiter
+verbs: loll long look loom loop loose loosen loot lop lope lord lose lot louden lounge love
+verbs: low lowball lower lube lubricate luff lug luge lull lumber lump lunch lunge lurch lure lurk
+verbs: lust luxuriate lynch lyric macadam machine macrame madden madder madrigal magnify mail maim mainline maintain major
+verbs: make malfunction malign malt mambo man manage mandate maneuver mangle manicure manifest manifold manipulate manoeuvre mantle
+verbs: manufacture manure map mapquest mar marble marcel march marginalize marinade marinate mark market maroon marry marshal
+verbs: martyr marvel mash mask masquerade mass massacre massage master mastermind masturbate mat match mate materialise materialize
+verbs: matriculate matte matter mature maul maunder maximise maximize mean meander measure mechanize meddle mediate medicate medicine
+verbs: meditate meet meld mellow melt memorialize memorise memorize menace mend mention mentor meow merchandise merge merit
+verbs: mesh mesmerize mess message metabolize metal metamorphose metastasize meter mew microfilm microwave middle migrate mildew militate
+verbs: milk mill mime mimeo mimeograph mimic mince mind mine mingle minimise minimize minister minor minstrel mint
+verbs: mire mirror misbehave misconduct misfire misguide misinterpret mislead mismatch misplace misprint misquote misread misrepresent miss misspell
+verbs: mist mistake mistreat mistrust misunderstand misuse miter mitigate mix moan mob mobilise mobilize mock model moderate
+verbs: modernise modernize modify modulate moisten moisturize mold molder molest mollify molt monetize monger monitor monkey monopolize
+verbs: moo mooch moon moonlight moonshine moor moot mop mope morph mortar mortgage mortice mortise mosey mosh
+verbs: mother motion motivate motley motor motorbike motorboat motorcycle mottle mould moulder moult mound mount mountaineer mourn
+verbs: mouse mousse mouth move mow muck mud muddle muddy muff muffle mug mulch mull multiply mumble
+verbs: munch munition murder murk murmur muscle muse mush mushroom muss muster mutate mute mutilate mutiny mutter
+verbs: muzzle mystify nab nag nail name nap narrate narrow nationalize natter naturalize navigate near necessitate neck
+verbs: need needle negate negative neglect negotiate neigh neighbor neighbour nerve nest nestle net netmail nett nettle
+verbs: network neuter neutralise neutralize nibble nick nickel nickname niggle nip nitpick nitrate nix nock nod noise
+verbs: nominate noose normalise normalize nose nosedive nosh notch note notice notify nourish nudge nuke nullify numb
+verbs: number numerate nurse nurture nut obey obfuscate object obligate oblige obliterate obscure observe obsess obstinate obstruct
+verbs: obtain obviate occasion occult occupy occur off offend offer officer officiate offload offset ogle oil oink
+verbs: okay omen omit ooh ooze open operate opine oppose oppress opt optimise optimize orb orbit orchestrate
+verbs: ordain order ordinate organise organize orient orientate originate ornament orphan oscillate oust out outbid outcall outcrop
+verbs: outcry outdo outdraw outfit outgrow outlast outlaw outline outlive outnumber outpace outperform output outrage outrun outsell
+verbs: outshine outsmart outsource outstrip outwear outweigh outwit overburden overcast overcharge overclock overcome overcook overdo overdose overdrive
+verbs: overeat overestimate overfill overflow overgrow overhang overhaul overhear overheat overlap overlay overload overlook overpay overplay overpower
+verbs: overprint overreach overreact override overrule overrun oversee overshadow overshoot overspend overstate overstay overstep overstock oversupply overtake
+verbs: overthrow overturn overuse overwhelm overwinter overwork overwrite ovulate owe own oxidize oxygenate oyster pace pacify pack
+verbs: package pad paddle padlock page paginate pain paint pair pal palaver pale palisade pall palm palsy
+verbs: pamper pan pander panel panhandle panic pant pantomime paper par parachute parade paragraph parallel paralyze paraphrase
+verbs: parcel pardon pare parent park parlay parley parody parole parrot parry parse part partake participate partition
+verbs: partner party pass paste pasture pat patch patent patrol patronage patronize patter pattern pause pave paw
+verbs: pawn pay peach peak peal pearl peck pedal peddle pedicure pee peek peel peep peer peeve
+verbs: peg pelt pen penalise penalize pencil penetrate pension people pepper perceive perch percolate perfect perforate perform
+verbs: perfume peril perish perk perm permeate permit permute peroxide perpetrate perpetuate perplex persecute persevere persist personalise
+verbs: personalize personify persuade pertain perturb peruse perv pervade pervert pester pestle pet petition phase philander phone
+verbs: photocopy photograph photoshop phrase pick picket pickle picnic picture piddle piece pierce piffle pig pigeonhole piggyback
+verbs: pigment pile pillage pillory pillow pilot pimp pin pinch pine ping pinion pink pinnacle pinpoint pioneer
+verbs: pip pipe pique pirate pirouette piss pit pitch pitchfork pith pity pivot placard placate place plagiarize
+verbs: plague plain plait plan plane plank plant plaster plat plate play plead please pleat pledge plight
+verbs: plod plonk plop plot plough plow pluck plug plumb plume plummet plump plunder plunge plunk ply
+verbs: poach pock pocket pod podcast point poise poison poke polarize pole police polish politicize polka poll
+verbs: pollard pollinate pollute polychrome pomade pommel pompadour ponder pontificate pooch pool pop popularise popularize populate pore
+verbs: port portend porter portion portray pose posit position possess post postmark postpone postulate posture pot potentiate
+verbs: potter pouch poultice pounce pound pour pout powder power powwow practice practise praise prance prang prank
+verbs: prattle prawn pray preach preamble precede precipitate precis preclude precondition predate predicate predict predispose predominate preempt
+verbs: preen preface prefer prefix preform preheat prejudge prejudice prelude premier premiere premise preoccupy prepare prepay presage
+verbs: prescribe present preserve preside press pressure pressurize presume presuppose pretend prevail prevent preview prey price prick
+verbs: pride prim prime primp print prioritise prioritize prise privatise privatize privilege prize probate probe proceed process
+verbs: proclaim procrastinate procreate proctor procure prod produce profane profess proffer profile profit profiteer program programme progress
+verbs: prohibit project prolapse proliferate prolong promenade promise promote prompt promulgate pronk pronounce proof proofread prop propagate
+verbs: propel prophesy proportion propose proposition prorate proscribe prosecute proselytize prospect prosper prostitute prostrate protect protest protrude
+verbs: prove provide provision provoke prowl prune pry psalm publicise publicize publish pucker puddle puff puke pull
+verbs: pulp pulse pumice pummel pump pun punch punctuate puncture punish punt pup purchase puree purge purify
+verbs: purl purple purport purpose purr purse pursue push put putt putter putty puzzle pyramid quack quadruple
+verbs: quail quake qualify quantify quantize quarantine quarrel quarry quarter quarterback quash queen queer quell quench query
+verbs: quest question queue quibble quicken quickstep quiet quilt quintuple quip quirk quit quiver quiz quote rabbit
+verbs: race rack racket racketeer radiate radio raffle raft rafter rag rage raid rail railroad raiment rain
+verbs: raise rake rally ram ramble ramp rampage ranch randomize range rank ransack ransom rant rap rape
+verbs: rappel rase rasp rat ratchet rate ratify ration rationalise rationalize rattle ravage rave ravel raven ravish
+verbs: ray raze razor razz reach react reactivate read readjust ready reaffirm realign realise realize reallocate ream
+verbs: reap reappear rear rearm rearrange reason reassemble reassert reassess reassign reassure rebate rebel rebind reboot rebound
+verbs: rebroadcast rebuff rebuild rebuke rebut recalculate recall recant recap recapitulate recapture recast recede receipt receive recess
+verbs: recharge reciprocate recite reckon reclaim reclassify recline recode recognise recognize recoil recollect recombine recommence recommend recommit
+verbs: recompense reconcile recondition reconfirm reconsider reconstitute reconstruct reconvene record recount recoup recover recreate recruit rectify recuperate
+verbs: recur recurve recuse recycle redden rede redecorate redeem redefine redeploy redesign redevelop redirect rediscover redistribute redline
+verbs: redo redouble redress reduce reef reek reel reenact reestablish reevaluate reeve reexamine refer referee reference refill
+verbs: refinance refine refinish refit reflect refocus reform reformulate refract refrain refresh refrigerate refuel refund refurbish refuse
+verbs: refute regain regale regard regenerate regiment register regress regret regroup regrow regulate regurgitate rehabilitate rehash rehearse
+verbs: reheat reign reimburse rein reincarnate reinforce reinstall reinstate reintegrate reinterpret reintroduce reinvent reinvigorate reissue reiterate reject
+verbs: rejoice rejoin rejuvenate rekindle relapse relate relax relay relearn release relegate relent relieve relinquish relish relive
+verbs: reload relocate rely remain remainder remake remand remark remarry remediate remedy remember remind reminisce remit remodel
+verbs: remount remove rename rend render rendezvous renegade renege renegotiate renew renounce renovate rent reopen reorder reorganise
+verbs: reorganize reorient repaint repair repatriate repay repeal repeat repel repent rephrase replace replant replay replenish replete
+verbs: replicate reply report repose reposition repossess repot represent repress reprieve reprimand reprint reprise reproach reprobate reprocess
+verbs: reproduce reproof reprove republish repudiate repulse repurchase repute request require requisition reread rerun rescale reschedule rescind
+verbs: rescue reseal research reseed resell resemble resent reserve reset resettle reshape reshuffle reside resign resist resize
+verbs: resolve resonate resort resound respect respite respond rest restart restate restock restore restrain restrict restructure resubmit
+verbs: result resume resurface resurrect resuscitate resuspend ret retail retain retake retaliate retard retell rethink retire retool
+verbs: retort retouch retrace retract retrain retransmit retread retreat retrieve retrofit retrograde retrospect retry return reunite reuse
+verbs: rev revalue revamp reveal revel revenge reverberate revere reverence reverse revert review revile revise revisit revitalise
+verbs: revitalize revive revoke revolt revolutionise revolutionize revolve reward rewind rewire reword rework rewrite rhumba rhyme rib
+verbs: rice rick ricochet rid riddle ride ridge ridicule riff riffle rifle rig right rile rim rime
+verbs: ring rinse riot rip ripen riposte ripple rise risk rival rive rivet roach roam roar roast
+verbs: rob robe rock rocket roleplay roll rollerblade romance romp roof rook room roost root rope rosin
+verbs: rot rotate rouge rough round rouse rout route rove row rub rubber rubbish rubric ruck rue
+verbs: ruff ruffle ruin rule rumba rumble ruminate rummage rumor rumour rumpus run rupture rush rust rustle
+verbs: rut saber sabotage sabre sack sacrifice saddle safeguard sag sail sailplane saint salaam salivate sallow salt
+verbs: salute salvage salve samba sample sanctify sanction sand sandbag sandblast sandpaper sandwich sanitize sap sass sate
+verbs: satellite satiate satisfy saturate sauce saunter saute savage save savor savour savvy saw say scab scaffold
+verbs: scald scale scallop scalp scam scamp scamper scan scant scar scare scarf scat scatter scavenge scent
+verbs: schedule scheme schmooze school scissor scoff scold scoop scoot scorch score scorn scotch scour scourge scout
+verbs: scowl scrabble scram scramble scrap scrape scratch scrawl scream screech screen screenshot screw scribble scribe scrimmage
+verbs: script scroll scrounge scrub scrunch scruple scrutinise scrutinize scud scuff scuffle scull sculpt sculpture scum scupper
+verbs: scurry scuttle scythe seal seam seaplane sear search season seat secede second secrete section secure sedate
+verbs: sediment seduce see seed seek seel seem seep seesaw seethe segment segregate segue seine seize select
+verbs: sell sellotape semaphore send sense sensitize sentence separate sequence sequester serenade serialize serrate serve service set
+verbs: settle sever sew sex shack shackle shade shadow shadowbox shaft shag shake shallow sham shame shampoo
+verbs: shanghai shank shape share shark sharpen shatter shave shear shed sheer sheet shell shellac shelter shelve
+verbs: shepherd shew shield shift shill shimmer shimmy shin shine shingle shinny ship shipwreck shirk shirt shit
+verbs: shiver shoal shock shoe shoehorn shoo shoot shop shoplift shore short shorten shortlist shoulder shout shove
+verbs: shovel show shower shred shriek shrill shrimp shrine shrink shrinkwrap shrivel shroud shrug shuck shudder shuffle
+verbs: shun shunt shush shut shutter shuttle shuttlecock shy sic sick sicken side sideline sidestep sideswipe sidetrack
+verbs: sidle sieve sift sigh sight sightsee sign signal signify signpost silence silhouette silkscreen silt silver silverplate
+verbs: simmer simplify simulate sin sing singe single sink sinter sip siphon sire sit site situate size
+verbs: sizzle skank skate skateboard sketch skew skewer ski skid skim skimp skin skip skipper skirmish skirt
+verbs: skittle skive skunk sky skydive skylark skype skyrocket slack slacken slag slake slalom slam slander slang
+verbs: slant slap slash slat slate slaughter slave slaver slay sled sledge sledgehammer sleek sleep sleepwalk sleet
+verbs: sleigh sleuth slew slice slick slide slight slim slime sling slink slip slit slither sliver slobber
+verbs: slog slop slope slosh slot slouch slough slow slug sluice slum slumber slump slur slurp slush
+verbs: smack smart smash smear smell smelt smile smirk smite smock smoke smooch smooth smother smudge smuggle
+verbs: smut snack snaffle snafu snag snail snake snap snare snarf snarl snatch sneak sneer sneeze snicker
+verbs: sniff sniffle snip snipe snitch snog snooker snoop snooze snore snorkel snort snow snowball snowboard snowmobile
+verbs: snowshoe snub snuff snuggle soak soap soar sob sober socialise socialize sock sod soften soil sojourn
+verbs: solace solder soldier sole solicit solidify solo solve somersault sonnet soot soothe sop sophisticate sorb sorrow
+verbs: sort sound soundproof soup sour source sow space spacewalk spade spam span spang spangle spank spar
+verbs: spare spark sparkle spat spatter spawn spay spaz speak spear spearhead specialise specialize specify speck speckle
+verbs: speculate speed spell spend spew spice spiel spike spill spin spiral spirit spirt spit spite splash
+verbs: splat splatter splay splice splint splinter split splurge spoil sponge sponsor spoof spook spool spoon sport
+verbs: spot spotlight spout sprain sprawl spray spread spree spring sprinkle sprint spritz sprout spruce spud spur
+verbs: spurn spurt sputter spy squabble squall squander square squash squat squawk squeak squeal squeegee squeeze squelch
+verbs: squint squire squirm squirt squish stab stabilise stabilize stable stack staff stag stage stagger stagnate stain
+verbs: stake stale stalemate stalk stall stammer stamp stampede stand standardise standardize staple star starboard starch stare
+verbs: stargaze start startle starve stash state station staunch stave stay steady steal steam steamer steamroller steel
+verbs: steep steer stem stencil step stereotype sterilize stet stew stick stiffen stifle stigmatize still stimulate sting
+verbs: stink stint stipple stipulate stir stitch stock stockade stockpile stoke stomach stomp stone stonewall stonewash stooge
+verbs: stool stoop stop stopper store storm stow straddle strafe straighten strain strand strangle strap stratify straw
+verbs: stray streak stream streamline strengthen stress stretch striate stride strike string strip stripe strive stroke stroll
+verbs: strop structure struggle strum strut stub stucco stud study stuff stumble stump stun stunt stutter style
+verbs: stymie sub subcontract subdivide subdue subject subjugate sublease sublet sublime submarine submerge submit subordinate subpoena subscribe
+verbs: subside subsidise subsidize subsist substantiate substitute subsume subtitle subtract subvention subvert succeed succor succour succumb suck
+verbs: suckle suction suds sue suffer suffice suffix suffocate sugar suggest suit sulfate sulfur sulk sully sulphur
+verbs: sum summarise summarize summer summit summon summons sun sunbathe sunburn sunder suntan sup supercharge superimpose superintend
+verbs: supersede supervise supplant supple supplement supply support suppose suppress surcharge surf surface surfboard surfeit surge surmise
+verbs: surmount surpass surprise surrender surround surtax surveil survey survive suspect suspend sustain suture swab swag swagger
+verbs: swallow swamp swan swank swap swarm swash swat swathe swatter sway swear sweat sweep sweeten swell
+verbs: swerve swig swill swim swindle swing swipe swirl swish switch swivel swoon swoop swoosh swop swot
+verbs: symbolise symbolize sympathise sympathize sync synchronise synchronize syndicate synthesise synthesize syphon syringe systematize table taboo tabulate
+verbs: tack tackle tag tail tailgate tailor taint take talc talk tally tame tamp tamper tampon tan
+verbs: tangle tango tank tantalize tap tape taper tar target tariff tarmac tarnish tarry task taste tat
+verbs: tattle tattoo taunt tax taxi teach team tear tease tee teem teeter telecast telefax telegraph telephone
+verbs: teleport telescope televise telex tell temper tempt tenant tend tender tense tent tenure term terminate terrace
+verbs: terrasse terrify terrorise terrorize test testify tether text thank thatch thaw theme theorize thermostat thicken thin
+verbs: think thirst thrash thread threaten thresh thrill thrive throb throne throng throttle throw thrust thud thug
+verbs: thumb thump thunder thwack thwart tick ticket tickle tide tidy tie tighten tile till tiller tilt
+verbs: time tin tincture ting tinge tingle tink tinker tinkle tinsel tint tip tipple tiptoe tire tissue
+verbs: tithe title titrate titter toady toast toboggan toddle toe toenail tog toggle toil tolerate toll tomahawk
+verbs: tone tongue tool toot top tope topple torch torment torpedo torture toss tot total tote totter
+verbs: touch toughen tour tourney tout tow towel tower toy trace track trade trademark traffic trail train
+verbs: tram trammel tramp trample trance transact transcend transcribe transect transfer transform transgress transit transition translate transmit
+verbs: transmute transpire transplant transport transpose trap trash travail travel traverse travesty trawl tread treadle treasure treat
+verbs: treble tree trek trellis tremble tremor trench trend trespass triangulate trice trick trickle trifle trigger trill
+verbs: trim trip triple triplicate triumph trivialize troll troop trot trouble troubleshoot trounce trowel truck trudge true
+verbs: trump trumpet truncate trundle truss trust try tsk tube tuck tucker tug tumble tune tunnel turf
+verbs: turn turtle tusk tussle tut tutor twaddle twang tweak tweedle tweet twiddle twig twill twin twine
+verbs: twinge twinkle twirl twist twit twitch type typecast typeset typify umpire unbalance unbind unblock unbutton unchain
+verbs: unclog uncompress uncover undercoat undercut underestimate undergo underlay underlie underline undermine underperform underpin underrun underscore understand
+verbs: understate understudy undertake undervalue underwrite undo undress unearth unfit unfold unfreeze unfurl unhook unicycle uniform unify
+verbs: unionize unite unlearn unleash unload unlock unmask unpack unplug unravel unroll unscramble unscrew unseat unsettle untangle
+verbs: untie unveil unwind unwrap unzip up update upgrade uphold uplift upload uproot upset upstage urge urinate
+verbs: use usher usurp utilise utilize utter vacate vacation vaccinate vacuum vagabond valet validate value vamp vandalize
+verbs: vanish vanquish vaporize varnish vary vault veer veil vein velcro vend veneer venerate vent ventilate venture
+verbs: verbalize verdigris verge verify vermilion verse vest vet veto vex vibe vibrate victimize videotape vie view
+verbs: vilify vindicate violate visa visit visualise visualize vitiate vitriol vivisect vlog vocalise vocalize voice void volley
+verbs: volunteer vomit voodoo vote vouch vouchsafe vow voyage vroom wad waddle wade waffle waft wag wage
+verbs: wager wai wail wait waitress waive wake waken walk wall wallop wallow wallpaper waltz wan wander
+verbs: wane wank want wanton war warble ward ware warehouse warm warn warp warrant wash wassail waste
+verbs: watch water watercolor watercolour waterproof wattle wave waver wax weaken wean wear weary weather weatherproof weatherstrip
+verbs: weave web wed wedel wedge wee weed weekend weep weigh weight welch welcome weld well welsh
+verbs: welt welter wench wend wet whack whale wham whang wharf wheel wheelbarrow wheeze whelp whet whiff
+verbs: whimper whine whip whir whirl whirligig whirlpool whish whisk whisker whisper whistle white whiten whiteout whitewash
+verbs: whittle whiz whizz wholesale whoop whoosh whore widen widow wield wiggle will wilt win wince winch
+verbs: wind windsurf wine wing wink winkle winnow winter winterize wipe wire wiretap wish witch withdraw wither
+verbs: withhold withstand witness wive wobble wolf wonder woo woosh word work worm worry worsen worship worst
+verbs: wound wow wrack wrangle wrap wreak wreck wrench wrest wrestle wriggle wring wrinkle write writhe wrong
+verbs: xerox yacht yack yak yank yap yarn yaw yawl yawn yearn yell yellow yelp yen yield
+verbs: yip yodel yoke zap zero zest zigzag zinc zip zipper zone zoom

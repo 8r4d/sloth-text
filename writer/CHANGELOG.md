@@ -2,6 +2,22 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.20.0
+
+Stronger verbs for adverbs, with your own list kept on this computer (no AI).
+
+- With Adverbs on (Style…), right-click a marked adverb for verbs that do the work of both, in your sentence's tense: "walked wearily" → trudged, plodded, slogged; "closed the door loudly" → "slammed the door". Choosing one changes the words, and ⌘Z undoes it. Hover the adverb to see the ideas first.
+- About 3,250 pairs come built in, made from Open English WordNet, the verbs it describes as another verb done some way ("amble: walk leisurely"), plus a short list of everyday ones ("said quietly" → murmured, whispered).
+- Your own list comes first: More → Stronger Verbs… (or Edit These Suggestions… in the right-click menu) adds and changes pairs. It's a plain text file in Writer's data folder, stronger-verbs.txt, a line a pair (`walk slowly = amble, trudge`), to edit by hand too; Show the Files opens the folder.
+- Leave "smile slightly" Alone, in the right-click menu, stops marking that adverb with that verb (`smile slightly = -` in the file).
+- Look up verbs online (under Adverbs in the Style window, off at first): for a pair neither list knows, Datamuse is asked, sending only the verb and the adverb. Answers are kept in a separate file (stronger-verbs-looked-up.txt), so each is asked once and works offline after. They aren't yours until you keep them: Keep or Keep All in the window, or choose one in the text.
+
+Your own scene break, per project.
+
+- Project Settings → Scene break: the mark this project uses, such as `+++` or `##++`. Scene Break (⇧⌘↩, also in the right-click menu and in More as Insert Scene Break) puts it on a line of its own at the cursor, so every break is the same.
+- It's read as a scene break everywhere a scene break is: drawn faintly in the editor, shown as Compile's scene break, split at by Break Up, and left out of Style and word counts. `#`, `* * *` and `---` still count too, so breaks already written stay breaks.
+- On the web the helper shows it as a line of its own, unchanged.
+
 ## 2.19.0
 
 Grammar, checked on this computer by Harper (no AI, nothing sent anywhere).
