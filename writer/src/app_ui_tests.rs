@@ -3187,9 +3187,20 @@ fn breaking_up_a_document_on_the_web_syncs_first() {
     harness.get_by_label("It\u{2019}s on the web: syncing first, so anything written there comes in\u{2026}");
     assert!(harness.get_by_label("Break Up").accesskit_node().is_disabled(), "not until it's synced");
 
-    // The sync begun after it opened goes well: on it goes.
+    // The sync begun after it opened goes well: on it goes. (The real one,
+    // to a closed port, is let finish first: finishing later, its message
+    // would change the window under the test's clicks.)
     let started = harness.state().syncs_started;
     assert!(started >= 1, "a sync was started");
+    for _ in 0..500 {
+        if !harness.state().sync_running() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        harness.run_steps(1);
+    }
+    assert!(!harness.state().sync_running(), "the real sync finished");
+    assert_eq!(harness.state().syncs_started, started, "and no other began");
     harness.state_mut().sync_ok = started;
     harness.run_steps(2);
     harness.get_by_label("Synced with the web: anything written there is in.");
