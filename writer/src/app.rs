@@ -303,6 +303,8 @@ pub struct WriterApp {
     /// The document showing its Story Map in place of its text (⌘4).
     story_map: Option<String>,
     story_map_cache: Option<storymap_ui::Cached>,
+    /// The Story Map's Feelings: lines hidden (by name, lower case).
+    feelings_hidden: std::collections::HashSet<String>,
     /// The Track This box, while it's open.
     tracking: Option<storymap_ui::TrackThis>,
     /// The Tracker drawn wide, with its notes written in the squares.
@@ -372,6 +374,7 @@ impl WriterApp {
             tracker: None,
             story_map: None,
             story_map_cache: None,
+            feelings_hidden: Default::default(),
             tracking: None,
             tracker_kind: None,
             tracker_notes: false,
@@ -1825,6 +1828,8 @@ impl WriterApp {
         {
             let cursor = editor::selection(ui.ctx(), tab.id).map_or(0, |s| s.end);
             settings.threads = self.thread_menu(&tab.doc.text, cursor);
+            let doc = self.selected.clone().unwrap_or_default();
+            settings.feelings = self.feeling_menu(&doc, &tab.doc.text, cursor);
         }
         // A folder shows its items (corkboard or outline) instead of text.
         let folder = match self.selected.as_deref().and_then(|id| self.project.as_ref()?.node(id)) {

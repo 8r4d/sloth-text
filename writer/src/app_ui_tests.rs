@@ -4477,3 +4477,88 @@ fn the_right_click_menu_tags_threads_open_where_the_cursor_is() {
     assert!(menu.open.is_empty());
     assert_eq!(menu.others, ["The lamp", "The debt"]);
 }
+
+#[test]
+fn the_right_click_menu_tags_a_feeling_and_the_story_map_charts_it() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("feeling-menu");
+    let text = "Mara woke. [[Mara|+2]] The letter came. Then she slept.";
+    let mut harness = harness(project(&dir, text));
+    let doc = harness.state().selected.clone().unwrap();
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+        let tom = project.add_document(&Place::Into(CHARACTERS.into()), "Tom").unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Ann").unwrap();
+        // Tom's in this scene by hand; Mara by her tag; Ann isn't in it.
+        let mut meta = project.node(&doc).unwrap().meta.clone();
+        meta.links.insert(CHARACTERS.into(), vec![tom]);
+        project.set_meta(&doc, meta);
+        project.save().unwrap();
+    }
+    harness.state_mut().select(doc.clone());
+    harness.run_steps(3);
+    let tab = harness.state_mut().current().unwrap().id;
+    let after = text.find("came.").unwrap() + "came.".len();
+    sloth_core::editor::set_selection(&harness.ctx, tab, after..after);
+    harness.run_steps(2);
+
+    harness.get_by_label("Document text").click_secondary();
+    harness.run_steps(2);
+    harness.get_by_label("Feeling").click();
+    harness.run_steps(2);
+    // Only those In This Scene: Mara stands at +2 here; Tom has no
+    // feeling yet; Ann isn't offered.
+    harness.get_by_label("Tom");
+    harness.get_by_label("Mara  (+2)").click();
+    harness.run_steps(2);
+    harness.get_by_label("\u{2212}3").click();
+    harness.run_steps(3);
+    let now = current_text(&mut harness).unwrap();
+    assert_eq!(now, "Mara woke. [[Mara|+2]] The letter came. [[Mara|-3]] Then she slept.");
+    let menu = harness.state().feeling_menu(&doc, &now, now.chars().count()).unwrap();
+    assert_eq!(menu.characters, [("Tom".to_owned(), None), ("Mara".to_owned(), Some(-3))], "linked first, then tagged; not Ann");
+    // Without the tags, only Tom (linked) is left.
+    let menu = harness.state().feeling_menu(&doc, "Nobody tagged.", 0).unwrap();
+    assert_eq!(menu.characters, [("Tom".to_owned(), None)]);
+
+    // On the Story Map: her row, and her line in the Feelings.
+    harness.state_mut().save_all();
+    harness.state_mut().toggle_story_map();
+    harness.run_steps(3);
+    harness.get_by_label("Feelings");
+    let map = &harness.state().story_map_cache.as_ref().unwrap().map;
+    let mara = map.lines.iter().find(|l| l.title == "Mara").unwrap();
+    assert_eq!(mara.feelings().iter().map(|f| f.value).collect::<Vec<_>>(), [2, -3]);
+    // Hide her line, and show it again.
+    harness.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Mara").click();
+    harness.run_steps(2);
+    assert!(harness.state().feelings_hidden.contains("mara"));
+}
+
+/// A picture of the Story Map's Feelings, when SHOT_DIR says where.
+#[test]
+fn story_map_feelings_picture() {
+    use crate::project::CHARACTERS;
+    let Ok(shots) = std::env::var("SHOT_DIR") else { return };
+    let dir = TempDir::new("feelings-picture");
+    let filler = |n: usize| "and the tide came in ".repeat(n);
+    let text = format!(
+        "Mara woke early. [[Mara|+1]] [[Tom|0]] {} [[The debt|opens]] The letter came. [[Mara|-2]] {} Tom laughed. [[Tom|+3]] {} [[Mara|-4]] {} [[Mara|-4]] [[Tom|+3]] {} [[The debt|closes]] [[Mara|+3]] [[Tom|-3]] {}",
+        filler(40), filler(30), filler(50), filler(10), filler(40), filler(20)
+    );
+    let mut harness = harness(project(&dir, &text));
+    let doc = harness.state().selected.clone().unwrap();
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Tom").unwrap();
+        project.save().unwrap();
+    }
+    harness.state_mut().show_inspector = false;
+    harness.state_mut().select(doc);
+    harness.run_steps(3);
+    harness.state_mut().toggle_story_map();
+    harness.run_steps(4);
+    harness.render().unwrap().save(format!("{shots}/feelings.png")).unwrap();
+}

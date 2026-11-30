@@ -12,6 +12,12 @@
 //! that goes quiet for a long stretch while open, and something tracked
 //! that turns up only once (set up, never paid off?).
 //!
+//! A number for a pinpoint is how things stand for someone there, from
+//! −5 (as bad as it gets) to +5: `[[Mara|-3]]` (or `|feels -3`). Each
+//! one's numbers make a line through the story, their emotional journey,
+//! checked for one that never moves, only rises or only falls, ends where
+//! it began, or swings a long way in a few words.
+//!
 //! Only the working out is here; storymap_ui.rs draws it.
 
 use std::ops::Range;
@@ -30,6 +36,30 @@ pub enum Mark {
     Opens,
     /// `[[It|closes]]`.
     Closes,
+    /// `[[It|-3]]`: how things stand for it here, −5 to +5.
+    Feels(i8),
+}
+
+/// The furthest a feeling goes, either way.
+pub const FEELING_MAX: i8 = 5;
+
+/// A pinpoint as a feeling: `-3`, `+2`, `0`, `−3` (a real minus), or any
+/// of them after `feels`. Beyond ±5 counts as ±5.
+pub fn feeling(pin: &str) -> Option<i8> {
+    let pin = pin.trim();
+    let lower = pin.to_lowercase();
+    let rest = ["feeling", "feels", "feel"].iter().find_map(|w| lower.strip_prefix(w)).unwrap_or(&lower).trim();
+    let rest = rest.replace('\u{2212}', "-");
+    let n: i32 = rest.strip_prefix('+').unwrap_or(&rest).parse().ok()?;
+    Some(n.clamp(-i32::from(FEELING_MAX), i32::from(FEELING_MAX)) as i8)
+}
+
+/// A feeling at a place: the word, the number, and the tag's bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Feeling {
+    pub word: usize,
+    pub value: i8,
+    pub at: Range<usize>,
 }
 
 /// One place it turns up.
@@ -55,6 +85,14 @@ pub enum Issue {
     Quiet { from: usize, words: usize },
     /// Turns up just the once.
     Once,
+    /// Feelings marked, all the same number.
+    NeverMoves(i8),
+    /// Feelings that only rise (true) or only fall, from first to last.
+    NoTurn { rising: bool, from: i8, to: i8 },
+    /// Back at the number it started with, after moving.
+    EndsWhereItBegan(i8),
+    /// From one number to another far off, in only a few words, at this word.
+    Swing { word: usize, from: i8, to: i8 },
 }
 
 /// A row of the map: a profile (or a tag that names none) and where it
@@ -93,6 +131,17 @@ impl Line {
             out.push((from, end, false));
         }
         out
+    }
+
+    /// Its feelings, in order.
+    pub fn feelings(&self) -> Vec<Feeling> {
+        self.hits
+            .iter()
+            .filter_map(|h| match h.mark {
+                Mark::Feels(value) => Some(Feeling { word: h.word, value, at: h.at.clone() }),
+                _ => None,
+            })
+            .collect()
     }
 }
 
@@ -155,7 +204,8 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         let mark = match pin.map(str::to_lowercase).as_deref() {
             Some("opens" | "open") => Mark::Opens,
             Some("closes" | "close" | "closed") => Mark::Closes,
-            _ => Mark::Tag,
+            Some(pin) => feeling(pin).map_or(Mark::Tag, Mark::Feels),
+            None => Mark::Tag,
         };
         let i = match resolve(inner).and_then(|id| profiles.iter().find(|p| p.id == id)) {
             Some(p) => line_for(&p.id, &p.title, &p.item, &mut lines),
@@ -183,6 +233,7 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         let kind = profiles.iter().find(|p| p.id == line.id).map(|p| p.kind.as_str());
         line.thread = kind == Some(THREADS) || line.hits.iter().any(|h| matches!(h.mark, Mark::Opens | Mark::Closes));
         line.issues = issues(line, kind, words, quiet);
+        line.issues.extend(feeling_issues(&line.feelings(), words));
     }
     // Rows by kind (in the profiles' order), tags naming nothing last;
     // within a kind, by where each first turns up.
@@ -231,6 +282,38 @@ pub fn threads_at(text: &str, at: usize, threads: &[String]) -> (Vec<String>, Ve
         }
     }
     (seen, open)
+}
+
+/// A swing this far (or further)…
+const SWING: i8 = 6;
+/// …within this share of the story, or this many words if that's more.
+const SWING_WITHIN_SHARE: usize = 20;
+const SWING_WITHIN_WORDS: usize = 150;
+
+/// What wants looking at in someone's feelings. Two marks aren't a
+/// journey yet, so most checks wait for three.
+fn feeling_issues(feelings: &[Feeling], words: usize) -> Vec<Issue> {
+    let mut out = Vec::new();
+    let (Some(first), Some(last)) = (feelings.first(), feelings.last()) else { return out };
+    if feelings.len() >= 2 && feelings.iter().all(|f| f.value == first.value) {
+        out.push(Issue::NeverMoves(first.value));
+        return out;
+    }
+    if feelings.len() >= 3 {
+        let steps: Vec<i8> = feelings.windows(2).map(|w| w[1].value - w[0].value).collect();
+        if steps.iter().all(|&d| d >= 0) || steps.iter().all(|&d| d <= 0) {
+            out.push(Issue::NoTurn { rising: last.value > first.value, from: first.value, to: last.value });
+        } else if first.value == last.value {
+            out.push(Issue::EndsWhereItBegan(first.value));
+        }
+    }
+    let within = (words / SWING_WITHIN_SHARE).max(SWING_WITHIN_WORDS);
+    for w in feelings.windows(2) {
+        if (w[1].value - w[0].value).abs() >= SWING && w[1].word - w[0].word <= within {
+            out.push(Issue::Swing { word: w[1].word, from: w[0].value, to: w[1].value });
+        }
+    }
+    out
 }
 
 fn issues(line: &Line, kind: Option<&str>, words: usize, quiet: usize) -> Vec<Issue> {
@@ -380,6 +463,44 @@ mod tests {
         assert_eq!(open, ["The debt", "The tide"]);
         assert_eq!(threads_at(text, at("C."), &threads).1, ["The tide"]);
         assert!(threads_at(text, 0, &threads).1.is_empty());
+    }
+
+    #[test]
+    fn numbers_are_feelings() {
+        assert_eq!(feeling("-3"), Some(-3));
+        assert_eq!(feeling("+2"), Some(2));
+        assert_eq!(feeling("0"), Some(0));
+        assert_eq!(feeling(" feels \u{2212}4 "), Some(-4));
+        assert_eq!(feeling("Feeling +1"), Some(1));
+        assert_eq!(feeling("9"), Some(5), "held to the scale");
+        assert_eq!(feeling("p. 47"), None);
+        assert_eq!(feeling("opens"), None);
+
+        let ps = [profile("m", "Mara", CHARACTERS, &["Mara"])];
+        let m = map("Mara woke. [[Mara|+2]] The letter. [[Mara|-3]] Mara slept.", &ps, resolver(&ps));
+        let mara = &m.lines[0];
+        assert_eq!(mara.hits.iter().map(|h| h.mark).collect::<Vec<_>>(), [Mark::Mention, Mark::Feels(2), Mark::Feels(-3), Mark::Mention]);
+        let f = mara.feelings();
+        assert_eq!(f.iter().map(|f| (f.word, f.value)).collect::<Vec<_>>(), [(2, 2), (4, -3)]);
+        assert!(!mara.thread, "a feeling doesn't make a thread");
+    }
+
+    #[test]
+    fn a_journey_that_never_moves_never_turns_or_comes_back() {
+        let ps = [profile("m", "Mara", CHARACTERS, &[])];
+        let issues = |text: &str| map(text, &ps, resolver(&ps)).lines[0].issues.clone();
+        let filler = "word ".repeat(200);
+        let at = |values: &[&str]| values.iter().map(|v| format!("[[Mara|{v}]] {filler}")).collect::<String>();
+        assert_eq!(issues(&at(&["-1", "-1"])), [Issue::NeverMoves(-1)]);
+        assert_eq!(issues(&at(&["-2", "0", "3"])), [Issue::NoTurn { rising: true, from: -2, to: 3 }]);
+        assert_eq!(issues(&at(&["1", "-4", "1"])), [Issue::EndsWhereItBegan(1)]);
+        assert!(issues(&at(&["1", "-4", "3"])).is_empty(), "a real journey");
+        assert!(issues(&at(&["2"])).is_empty(), "one mark isn't a journey");
+        // Down six in a few words.
+        assert_eq!(
+            issues("[[Mara|3]] word word [[Mara|-3]] word word [[Mara|0]]"),
+            [Issue::Swing { word: 2, from: 3, to: -3 }]
+        );
     }
 
     #[test]

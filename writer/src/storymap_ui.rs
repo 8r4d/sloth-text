@@ -1,7 +1,9 @@
 //! The Story Map of a document (⌘4 on a document; see storymap.rs): a row
 //! for each profile that turns up in it, along the document from its
 //! first word to its last, with threads' open stretches and what wants
-//! looking at. Click a mark to go to it in the text.
+//! looking at. Click a mark to go to it in the text. Under the rows, the
+//! Feelings: each one's numbers (`[[Mara|-3]]`) as a line along the same
+//! story, their emotional journey.
 //!
 //! Also Track This (right-click on selected words): the words become a
 //! profile, with them under Also known as, so the Story Map and the
@@ -13,7 +15,7 @@ use super::WriterApp;
 use crate::character::{Section, Sheet};
 use crate::presence;
 use crate::project::{CHARACTERS, Place, THREADS};
-use crate::storymap::{self, Issue, Line, Map, Mark};
+use crate::storymap::{self, FEELING_MAX, Issue, Line, Map, Mark};
 
 /// Seconds a worked-out map is kept (the text changes as you write).
 const REFRESH: f64 = 2.0;
@@ -26,6 +28,25 @@ const ROW: f32 = 34.0;
 const ISSUE: f32 = 16.0;
 /// What wants looking at.
 const AMBER: Color32 = Color32::from_rgb(0xc9, 0x8a, 0x22);
+/// The Feelings chart: the height of one step of the scale.
+const FEELING_STEP: f32 = 13.0;
+
+/// A line's colour in the Feelings chart (and its dot by its row's name):
+/// the first label colours, taken so neighbours differ most (red, blue,
+/// yellow, purple, green, orange, teal, pink).
+fn feeling_color(n: usize) -> Color32 {
+    const ORDER: [u8; 8] = [0, 5, 2, 6, 3, 1, 4, 7];
+    crate::app::inspector::label_color(ORDER[n % ORDER.len()])
+}
+
+/// A feeling as it's written: +2, −3, 0.
+pub(super) fn signed(value: i8) -> String {
+    match value {
+        v if v > 0 => format!("+{v}"),
+        v if v < 0 => format!("\u{2212}{}", -v),
+        _ => "0".to_owned(),
+    }
+}
 
 /// A map worked out, for a document, when.
 pub(super) struct Cached {
@@ -70,6 +91,54 @@ impl WriterApp {
             }
         }
         (!open.is_empty() || !others.is_empty()).then_some(sloth_core::editor::ThreadMenu { open, others })
+    }
+
+    /// The right-click menu's Feeling submenu for document `doc`, with the
+    /// cursor at `cursor` (characters): the characters its In This Scene
+    /// has (linked by hand, then tagged in the text, as the inspector
+    /// lists them), each with the last feeling marked for them before the
+    /// cursor. A feeling tagged for a name with no profile is offered too.
+    /// Empty (the menu then says how to add some) when there are none.
+    pub(super) fn feeling_menu(&self, doc: &str, text: &str, cursor: usize) -> Option<sloth_core::editor::FeelingMenu> {
+        let project = self.project.as_ref()?;
+        project.profile_kind(CHARACTERS)?;
+        let at = text.char_indices().nth(cursor).map_or(text.len(), |(i, _)| i);
+        let who = |name: &str| crate::references::resolve(project, name).filter(|t| !t.is_document());
+        let mut characters: Vec<(String, Option<i8>)> = Vec::new();
+        let add = |title: String, characters: &mut Vec<(String, Option<i8>)>| -> usize {
+            match characters.iter().position(|(t, _)| t.eq_ignore_ascii_case(&title)) {
+                Some(i) => i,
+                None => {
+                    characters.push((title, None));
+                    characters.len() - 1
+                }
+            }
+        };
+        // Linked by hand, as the Characters folder has them.
+        let linked = project.node(doc).and_then(|n| n.meta.links.get(CHARACTERS).cloned()).unwrap_or_default();
+        for node in project.profile_items(CHARACTERS).into_iter().filter(|n| linked.contains(&n.id)) {
+            add(node.title.clone(), &mut characters);
+        }
+        // Tagged in the text, with their feelings so far.
+        for (range, inner) in sloth_core::markdown::references(text) {
+            let (name, pin) = crate::references::split(inner);
+            let feeling = pin.and_then(storymap::feeling);
+            let title = match who(inner) {
+                Some(t) if t.kind == CHARACTERS => project.node(&t.id).map_or_else(|| name.to_owned(), |n| n.title.clone()),
+                // Another kind of profile: not a character.
+                Some(_) => continue,
+                // No profile of this name: only if it's given a feeling.
+                None if feeling.is_some() => name.to_owned(),
+                None => continue,
+            };
+            let i = add(title, &mut characters);
+            if let Some(value) = feeling
+                && range.start < at
+            {
+                characters[i].1 = Some(value);
+            }
+        }
+        Some(sloth_core::editor::FeelingMenu { characters })
     }
 
     /// Whether `id` is a document that can have a Story Map: not a folder,
@@ -139,7 +208,7 @@ impl WriterApp {
         ui.add_space(8.0);
 
         if map.lines.is_empty() {
-            let hint = "Tag a thread where it starts with [[The debt|opens]], where it moves along with [[The debt]], and where it's answered with [[The debt|closes]]. Characters show wherever their names are. Or select words in the text, right-click and choose Track This\u{2026}";
+            let hint = "Tag a thread where it starts with [[The debt|opens]], where it moves along with [[The debt]], and where it's answered with [[The debt|closes]]. Characters show wherever their names are, and how things stand for them with a number, \u{2212}5 to +5: [[Mara|-3]]. Or select words in the text, right-click and choose Track This\u{2026} or Feeling.";
             self.empty_state(ui, super::sloth_ui::Pose::Reading, "Nothing to map yet", hint);
             if back {
                 self.toggle_story_map();
@@ -148,7 +217,13 @@ impl WriterApp {
         }
 
         let mut jump = None;
+        let mut toggled: Option<String> = None;
+        let hidden = &self.feelings_hidden;
         let map = &self.story_map_cache.as_ref().expect("worked out above").map;
+        // Those with feelings, each with its colour.
+        let feeling_lines: Vec<(usize, Color32)> =
+            map.lines.iter().enumerate().filter(|(_, l)| l.hits.iter().any(|h| matches!(h.mark, Mark::Feels(_)))).enumerate().map(|(n, (i, _))| (i, feeling_color(n))).collect();
+        let color_of = |i: usize| feeling_lines.iter().find(|(j, _)| *j == i).map(|(_, c)| *c);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let full = ui.available_width();
             let (ruler, _) = ui.allocate_exact_size(Vec2::new(full, RULER), Sense::hover());
@@ -161,11 +236,24 @@ impl WriterApp {
                 if i % 2 == 1 {
                     ui.painter().rect_filled(row, 2.0, ui.visuals().faint_bg_color);
                 }
-                if let Some(at) = draw_line(ui, row, line, map, &text, i, x0, x1, &x_of) {
+                if let Some(at) = draw_line(ui, row, line, map, &text, i, color_of(i), x0, x1, &x_of) {
                     jump = Some(at);
                 }
             }
+            if !feeling_lines.is_empty() {
+                ui.add_space(14.0);
+                let (at, toggle) = draw_feelings(ui, map, &feeling_lines, hidden, &text, full, x0, x1, &x_of);
+                if at.is_some() {
+                    jump = at;
+                }
+                toggled = toggle;
+            }
         });
+        if let Some(key) = toggled
+            && !self.feelings_hidden.remove(&key)
+        {
+            self.feelings_hidden.insert(key);
+        }
 
         if back {
             self.toggle_story_map();
@@ -310,8 +398,9 @@ fn legend(ui: &mut egui::Ui) {
     let (accent, weak) = (ui.visuals().hyperlink_color, ui.visuals().weak_text_color());
     ui.horizontal_wrapped(|ui| {
         let text = |s: &str| RichText::new(s).small().weak();
-        for (mark, label) in [(Some(Mark::Mention), "named in the text"), (Some(Mark::Tag), "[[tagged]]"), (Some(Mark::Opens), "|opens"), (Some(Mark::Closes), "|closes"), (None, "open")] {
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(18.0, 14.0), Sense::hover());
+        for (mark, label) in [(Some(Mark::Mention), "named in the text"), (Some(Mark::Tag), "[[tagged]]"), (Some(Mark::Opens), "|opens"), (Some(Mark::Closes), "|closes"), (None, "open"), (Some(Mark::Feels(-3)), "a feeling, \u{2212}5 to +5")] {
+            let width = if matches!(mark, Some(Mark::Feels(_))) { 24.0 } else { 18.0 };
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 14.0), Sense::hover());
             match mark {
                 Some(mark) => draw_mark(ui.painter(), rect.center(), mark, accent, weak),
                 None => {
@@ -343,6 +432,15 @@ fn draw_mark(painter: &egui::Painter, c: Pos2, mark: Mark, accent: Color32, weak
             let points = vec![Pos2::new(c.x, c.y - r), Pos2::new(c.x + r, c.y), Pos2::new(c.x, c.y + r), Pos2::new(c.x - r, c.y)];
             painter.add(egui::Shape::convex_polygon(points, accent, Stroke::NONE));
         }
+        // The number, in a small badge.
+        Mark::Feels(value) => {
+            let font = egui::FontId::proportional(10.0);
+            let text = signed(value);
+            let galley = painter.layout_no_wrap(text, font, Color32::WHITE);
+            let rect = Rect::from_center_size(c, galley.size() + Vec2::new(6.0, 2.0));
+            painter.rect_filled(rect, 3.0, accent);
+            painter.galley(rect.center() - galley.size() / 2.0, galley, Color32::WHITE);
+        }
     }
 }
 
@@ -368,14 +466,19 @@ fn draw_ruler(ui: &egui::Ui, rect: Rect, map: &Map, x0: f32, x1: f32, x_of: &imp
 /// One row: its name, its issues, its open stretches and its marks.
 /// Returns the place clicked, if one was.
 #[allow(clippy::too_many_arguments)]
-fn draw_line(ui: &mut egui::Ui, row: Rect, line: &Line, map: &Map, text: &str, index: usize, x0: f32, x1: f32, x_of: &impl Fn(usize) -> f32) -> Option<std::ops::Range<usize>> {
+/// `feels`: the colour of its line in the Feelings chart, if it has one.
+fn draw_line(ui: &mut egui::Ui, row: Rect, line: &Line, map: &Map, text: &str, index: usize, feels: Option<Color32>, x0: f32, x1: f32, x_of: &impl Fn(usize) -> f32) -> Option<std::ops::Range<usize>> {
     let visuals = ui.visuals().clone();
     let accent = visuals.hyperlink_color;
     let weak = visuals.weak_text_color();
     let y = row.top() + 14.0;
 
     // The name, and what kind it is.
-    let names = Rect::from_min_size(Pos2::new(row.left() + 4.0, row.top() + 3.0), Vec2::new(NAMES - 16.0, ROW - 4.0));
+    let indent = if feels.is_some() { 14.0 } else { 0.0 };
+    if let Some(color) = feels {
+        ui.painter().circle_filled(Pos2::new(row.left() + 9.0, row.top() + 11.0), 4.0, color);
+    }
+    let names = Rect::from_min_size(Pos2::new(row.left() + 4.0 + indent, row.top() + 3.0), Vec2::new(NAMES - 16.0 - indent, ROW - 4.0));
     ui.scope_builder(egui::UiBuilder::new().max_rect(names), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add(egui::Label::new(RichText::new(&line.title).strong()).truncate());
@@ -455,5 +558,106 @@ fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
         Issue::NeverOpened => format!("Never opened: tag where it starts [[{}|opens]]", line.title),
         Issue::Quiet { from, words } => format!("Quiet for {} words while open, from {}", crate::stats::thousands(*words as u32), how_far(*from, map)),
         Issue::Once => "Turns up only once: set up and never paid off?".to_owned(),
+        Issue::NeverMoves(v) => format!("Feels {} all the way through: does nothing change for them?", signed(*v)),
+        Issue::NoTurn { rising: true, from, to } => format!("Only rises, {} to {}: no setback on the way?", signed(*from), signed(*to)),
+        Issue::NoTurn { rising: false, from, to } => format!("Only falls, {} to {}: no relief on the way?", signed(*from), signed(*to)),
+        Issue::EndsWhereItBegan(v) => format!("Ends at {}, where it began: has anything changed for them?", signed(*v)),
+        Issue::Swing { word, from, to } => format!("From {} to {} in a few words, {}: meant?", signed(*from), signed(*to), how_far(*word, map)),
     }
+}
+
+/// The Feelings chart: each line's numbers along the story, stepping where
+/// a new one's marked (a feeling holds until the next), on a scale from −5
+/// to +5. Names on the left, ticked to show. Returns a place clicked, and
+/// the name (lower case) of one ticked or unticked.
+#[allow(clippy::too_many_arguments)]
+fn draw_feelings(
+    ui: &mut egui::Ui,
+    map: &Map,
+    lines: &[(usize, Color32)],
+    hidden: &std::collections::HashSet<String>,
+    text: &str,
+    full: f32,
+    x0: f32,
+    x1: f32,
+    x_of: &impl Fn(usize) -> f32,
+) -> (Option<std::ops::Range<usize>>, Option<String>) {
+    let visuals = ui.visuals().clone();
+    let weak = visuals.weak_text_color();
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Feelings").strong());
+        ui.label(RichText::new("How things stand for each, \u{2212}5 to +5: tag [[Mara|-3]], or right-click and choose Feeling").small().weak());
+    });
+    let steps = f32::from(FEELING_MAX) * 2.0;
+    let height = (steps * FEELING_STEP + 24.0).max(lines.len() as f32 * 22.0 + 8.0);
+    let (area, _) = ui.allocate_exact_size(Vec2::new(full, height), Sense::hover());
+    let mid = area.top() + 12.0 + f32::from(FEELING_MAX) * FEELING_STEP;
+    let y_of = |v: i8| mid - f32::from(v) * FEELING_STEP;
+    let painter = ui.painter().clone();
+    let font = egui::FontId::proportional(10.0);
+
+    // The scale.
+    for v in [FEELING_MAX, 0, -FEELING_MAX] {
+        let stroke = if v == 0 { Stroke::new(1.0, weak.gamma_multiply(0.6)) } else { Stroke::new(1.0, weak.gamma_multiply(0.25)) };
+        painter.line_segment([Pos2::new(x0, y_of(v)), Pos2::new(x1, y_of(v))], stroke);
+        painter.text(Pos2::new(x0 - 6.0, y_of(v)), egui::Align2::RIGHT_CENTER, signed(v), font.clone(), weak);
+    }
+    for tick in &map.ticks {
+        let x = x_of(tick.word);
+        painter.line_segment([Pos2::new(x, y_of(FEELING_MAX)), Pos2::new(x, y_of(-FEELING_MAX))], Stroke::new(1.0, weak.gamma_multiply(0.15)));
+    }
+
+    // The names, to show or hide.
+    let mut toggled = None;
+    let names = Rect::from_min_size(Pos2::new(area.left() + 4.0, area.top() + 4.0), Vec2::new(NAMES - 40.0, height - 8.0));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(names), |ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for &(i, color) in lines {
+            let line = &map.lines[i];
+            let key = line.title.to_lowercase();
+            let mut shown = !hidden.contains(&key);
+            ui.horizontal(|ui| {
+                let (dot, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+                ui.painter().circle_filled(dot.center(), 4.0, if shown { color } else { weak.gamma_multiply(0.4) });
+                if ui.checkbox(&mut shown, RichText::new(&line.title)).on_hover_text("Show or hide their line").changed() {
+                    toggled = Some(key.clone());
+                }
+            });
+        }
+    });
+
+    // The lines, then their points (on top), each a place to go.
+    let mut clicked = None;
+    for &(i, color) in lines {
+        let line = &map.lines[i];
+        if hidden.contains(&line.title.to_lowercase()) {
+            continue;
+        }
+        let feelings = line.feelings();
+        let stroke = Stroke::new(2.0, color);
+        for w in feelings.windows(2) {
+            let (a, b) = (&w[0], &w[1]);
+            let (xa, xb) = (x_of(a.word), x_of(b.word));
+            painter.line_segment([Pos2::new(xa, y_of(a.value)), Pos2::new(xb, y_of(a.value))], stroke);
+            painter.line_segment([Pos2::new(xb, y_of(a.value)), Pos2::new(xb, y_of(b.value))], stroke);
+        }
+        // After the last, it holds to the end, faintly.
+        if let Some(last) = feelings.last() {
+            painter.line_segment([Pos2::new(x_of(last.word), y_of(last.value)), Pos2::new(x1, y_of(last.value))], Stroke::new(2.0, color.gamma_multiply(0.35)));
+        }
+        for (j, f) in feelings.iter().enumerate() {
+            let c = Pos2::new(x_of(f.word), y_of(f.value));
+            painter.circle_filled(c, 4.0, color);
+            let hot = Rect::from_center_size(c, Vec2::splat(12.0));
+            let response = ui.interact(hot, ui.scope_id().with(("story-map-feeling", i, j)), Sense::click());
+            if response.clicked() {
+                clicked = Some(f.at.clone());
+            }
+            let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+            if response.hovered() {
+                response.on_hover_text(format!("{} {}: {}", line.title, signed(f.value), snippet(text, &f.at)));
+            }
+        }
+    }
+    (clicked, toggled)
 }

@@ -23,6 +23,15 @@ pub struct ThreadMenu {
     pub others: Vec<String>,
 }
 
+/// The characters the right-click menu's Feeling submenu offers (see
+/// `EditorSettings::feelings`): each with how things stand for them where
+/// the menu opens, if a feeling's been marked for them before it. With
+/// none, the submenu says how to add some.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FeelingMenu {
+    pub characters: Vec<(String, Option<i8>)>,
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct EditorSettings {
@@ -71,6 +80,10 @@ pub struct EditorSettings {
     /// by the app for where the cursor is; not a setting to keep.
     #[serde(skip)]
     pub threads: Option<ThreadMenu>,
+    /// The characters, for the Feeling submenu, which puts in a feeling
+    /// tag (`[[Mara|-3]]`). Worked out by the app, like `threads`.
+    #[serde(skip)]
+    pub feelings: Option<FeelingMenu>,
     /// Typewriter scrolling: keep the line being typed in the middle of
     /// the editor (with room below the text to let the last line get there).
     pub typewriter: bool,
@@ -84,6 +97,11 @@ pub struct EditorSettings {
     /// With `markdown`, hide the markers (`**`, `*`, `#`, `>`) except in
     /// the paragraph being edited (Sloth Writer; off in Sloth).
     pub hide_markers: bool,
+    /// With `markdown`, hide `<!-- notes -->` and `[[tags]]` except in the
+    /// paragraph being edited, to read the prose alone (Sloth Writer's
+    /// Slothenings). Set by the app for the view; not a setting to keep.
+    #[serde(skip)]
+    pub hide_asides: bool,
     /// With `markdown`, copy and cut put formatted text on the clipboard
     /// (bold, italics, headings) rather than Markdown; see
     /// `markdown::formatted` (Sloth Writer; off in Sloth).
@@ -133,10 +151,12 @@ impl Default for EditorSettings {
             glossary_menu: false,
             track_menu: false,
             threads: None,
+            feelings: None,
             typewriter: false,
             paragraph_spacing: 0.0,
             first_line_indent: 0.0,
             hide_markers: false,
+            hide_asides: false,
             copy_formatted: false,
             focus_paragraph: false,
             comments: false,
@@ -741,13 +761,16 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                 picked = Some(MenuChoice::Comment);
             }
         }
-        if settings.markdown
-            && let Some(threads) = settings.threads.as_ref().filter(|t| !t.open.is_empty() || !t.others.is_empty())
-        {
-            if !settings.comments {
-                ui.separator();
-            }
+        let threads = settings.threads.as_ref().filter(|t| settings.markdown && (!t.open.is_empty() || !t.others.is_empty()));
+        let feelings = settings.feelings.as_ref().filter(|_| settings.markdown);
+        if (threads.is_some() || feelings.is_some()) && !(settings.comments && settings.markdown) {
+            ui.separator();
+        }
+        if let Some(threads) = threads {
             ui.menu_button("Thread", |ui| thread_menu(ui, threads, &mut picked));
+        }
+        if let Some(feelings) = feelings {
+            ui.menu_button("Feeling", |ui| feeling_menu(ui, feelings, &mut picked));
         }
         if settings.glossary_menu {
             ui.separator();
@@ -900,6 +923,49 @@ fn thread_menu(ui: &mut egui::Ui, threads: &ThreadMenu, picked: &mut Option<Menu
     }
 }
 
+/// A feeling as the menu shows it: +2, −3, 0.
+fn signed(value: i8) -> String {
+    match value {
+        v if v > 0 => format!("+{v}"),
+        v if v < 0 => format!("\u{2212}{}", -v),
+        _ => "0".to_owned(),
+    }
+}
+
+/// The Feeling submenu: each character, then how things stand for them
+/// here, +5 down to −5 (where they stand now picked out). The tag's
+/// written with a plain hyphen, which is easier to type over.
+fn feeling_menu(ui: &mut egui::Ui, feelings: &FeelingMenu, picked: &mut Option<MenuChoice>) {
+    if feelings.characters.is_empty() {
+        ui.label(egui::RichText::new("No characters in this scene yet: add them in the inspector, under In This Scene").small().weak());
+        return;
+    }
+    ui.label(egui::RichText::new("How things stand for them here").small().weak());
+    for (name, now) in &feelings.characters {
+        let title = match now {
+            Some(v) => format!("{name}  ({})", signed(*v)),
+            None => name.clone(),
+        };
+        ui.menu_button(title, |ui| {
+            for value in (-5..=5).rev() {
+                let tag = match value {
+                    v if v > 0 => format!("[[{name}|+{v}]]"),
+                    v => format!("[[{name}|{v}]]"),
+                };
+                let label = match value {
+                    5 => "+5  As good as it gets".to_owned(),
+                    0 => "0  Even".to_owned(),
+                    -5 => "\u{2212}5  As bad as it gets".to_owned(),
+                    v => signed(v),
+                };
+                if ui.add(egui::Button::selectable(*now == Some(value), label)).on_hover_text(&tag).clicked() {
+                    *picked = Some(MenuChoice::Tag(tag));
+                }
+            }
+        });
+    }
+}
+
 /// The font the editor's text is set in: the fixed-width editor font, or
 /// for prose the prose family (egui's own proportional font if no prose
 /// family was installed).
@@ -991,6 +1057,13 @@ pub fn show(
                         .flatten()
                         .map_or(usize::MAX..usize::MAX, |chars| lines_around(text, chars))
                 });
+                // Notes and tags likewise, when asked to hide them.
+                let asides_shown = (settings.markdown && settings.hide_asides).then(|| {
+                    ui.memory(|m| m.has_focus(editor_id(tab)))
+                        .then(|| selection(ui.ctx(), tab))
+                        .flatten()
+                        .map_or(usize::MAX..usize::MAX, |chars| lines_around(text, chars))
+                });
                 // For the cards beside them: where the anchors are.
                 let anchors = highlights.anchors;
                 // Paragraph focus: which lines are lit, and how far the
@@ -1045,6 +1118,7 @@ pub fn show(
                             faces.as_ref(),
                             hide_markers.as_ref(),
                             comments_shown.as_ref(),
+                            asides_shown.as_ref(),
                         );
                         job.wrap.max_width = if wrap { wrap_width } else { f32::INFINITY };
                         let job = indent_paragraphs(job, indent);
@@ -1501,6 +1575,8 @@ fn paste_markdown_back(ctx: &egui::Context) {
 }
 
 /// `hide_markers`: hide Markdown markers, except within this byte range.
+/// `comments_shown`, `asides_shown`: likewise for comments, and for notes
+/// and `[[tags]]`.
 #[allow(clippy::too_many_arguments)]
 fn build_layout(
     text: &str,
@@ -1513,6 +1589,7 @@ fn build_layout(
     faces: Option<&Faces>,
     hide_markers: Option<&Range<usize>>,
     comments_shown: Option<&Range<usize>>,
+    asides_shown: Option<&Range<usize>>,
 ) -> LayoutJob {
     let plain = TextFormat { line_height, ..TextFormat::simple(font.clone(), color) };
     if spans.is_empty() && highlights.all.is_empty() && highlights.marks.is_empty() && styles.is_empty() {
@@ -1579,7 +1656,8 @@ fn build_layout(
             let marker = style & markdown::MARKER != 0 && style & markdown::BREAK == 0;
             let away = |shown: &Range<usize>| !(shown.start <= a && b <= shown.end);
             let hidden_comment = style & markdown::COMMENT != 0 && comments_shown.is_some_and(away);
-            if (marker && hide_markers.is_some_and(away)) || hidden_comment {
+            let hidden_aside = style & (markdown::NOTE | markdown::REFERENCE) != 0 && asides_shown.is_some_and(away);
+            if (marker && hide_markers.is_some_and(away)) || hidden_comment || hidden_aside {
                 // Still there (the cursor steps over it), but too small to see.
                 format.font_id.size = HIDDEN_SIZE;
                 format.color = Color32::TRANSPARENT;
@@ -1804,7 +1882,7 @@ mod tests {
         let spans = [Span { range: 0..3, color: red, italic: false }]; // "let"
         let found: Vec<Range<usize>> = std::iter::once(2..5).collect(); // "t x": overlaps the end of "let"
         let highlights = Highlights { all: &found, current: None, ..Default::default() };
-        let job = build_layout(text, &font, None, Color32::WHITE, &spans, &highlights, &[], None, None, None);
+        let job = build_layout(text, &font, None, Color32::WHITE, &spans, &highlights, &[], None, None, None, None);
 
         let pieces: Vec<(&str, Color32, bool)> = job
             .sections
@@ -1920,7 +1998,7 @@ mod tests {
         // No bold or italic faces installed: italics are slanted.
         let faces = Faces { size: 14.0, bold: None, italic: None, bold_italic: None };
         let font = FontId::proportional(14.0);
-        let job = build_layout(text, &font, None, Color32::WHITE, &[], &Highlights::default(), &styles, Some(&faces), None, None);
+        let job = build_layout(text, &font, None, Color32::WHITE, &[], &Highlights::default(), &styles, Some(&faces), None, None, None);
         let pieces: Vec<(&str, bool, bool)> = job
             .sections
             .iter()
@@ -2038,7 +2116,7 @@ mod tests {
         let font = FontId::proportional(14.0);
         let ctx = egui::Context::default();
         let lay = |hide: Option<&Range<usize>>| {
-            let job = build_layout(text, &font, None, Color32::WHITE, &[], &Highlights::default(), &styles, Some(&faces), hide, None);
+            let job = build_layout(text, &font, None, Color32::WHITE, &[], &Highlights::default(), &styles, Some(&faces), hide, None, None);
             let mut galley = None;
             let mut output = ctx.run_ui(Default::default(), |ui| galley = Some(ui.fonts_mut(|f| f.layout_job(job.clone()))));
             output.textures_delta.clear();
@@ -2049,7 +2127,7 @@ mod tests {
         let last_line = text.rfind('\n').unwrap() + 1..text.len();
         let (shown, hidden) = (lay(None), lay(Some(&last_line)));
         let plain = {
-            let job = build_layout("a b c", &font, None, Color32::WHITE, &[], &Highlights::default(), &[], None, None, None);
+            let job = build_layout("a b c", &font, None, Color32::WHITE, &[], &Highlights::default(), &[], None, None, None, None);
             let mut galley = None;
             let mut output = ctx.run_ui(Default::default(), |ui| galley = Some(ui.fonts_mut(|f| f.layout_job(job.clone()))));
             output.textures_delta.clear();
@@ -2061,5 +2139,29 @@ mod tests {
         assert!((width(&hidden, 3) - width(&shown, 3)).abs() < 0.01, "the cursor's line keeps its markers");
         // Rows keep their height.
         assert!((hidden.rows[0].row.size.y - shown.rows[0].row.size.y).abs() < 0.01);
+    }
+
+    #[test]
+    fn hidden_notes_and_tags_take_no_room_except_where_the_cursor_is() {
+        let text = "a [[Mara|-3]] b <!-- note --> c\na [[Mara|-3]] b <!-- note --> c";
+        let styles = markdown::styles(text);
+        let faces = Faces { size: 14.0, bold: None, italic: None, bold_italic: None };
+        let font = FontId::proportional(14.0);
+        let ctx = egui::Context::default();
+        let lay = |text: &str, styles: &[(Range<usize>, markdown::Style)], asides: Option<&Range<usize>>| {
+            let job = build_layout(text, &font, None, Color32::WHITE, &[], &Highlights::default(), styles, Some(&faces), None, None, asides);
+            let mut galley = None;
+            let mut output = ctx.run_ui(Default::default(), |ui| galley = Some(ui.fonts_mut(|f| f.layout_job(job.clone()))));
+            output.textures_delta.clear();
+            galley.unwrap()
+        };
+        let last_line = text.find('\n').unwrap() + 1..text.len();
+        let hidden = lay(text, &styles, Some(&last_line));
+        let shown = lay(text, &styles, None);
+        let plain = lay("a  b  c", &[], None);
+        let width = |g: &egui::Galley, row: usize| g.rows[row].row.size.x;
+        assert!((width(&hidden, 0) - width(&plain, 0)).abs() < 1.0, "only the prose takes room");
+        assert!((width(&hidden, 1) - width(&shown, 1)).abs() < 0.01, "the cursor's line keeps them");
+        assert_eq!(hidden.text(), text, "still in the text");
     }
 }

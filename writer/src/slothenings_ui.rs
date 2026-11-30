@@ -2,7 +2,8 @@
 //! edit through (⌘1, or Slothenings above the corkboard). Each document
 //! keeps its own editor, file and undo, one after another on a page,
 //! divided by a thin rule with its title; the arrow keys run on across the
-//! joins. Click a title to open that document on its own.
+//! joins. Click a title to open that document on its own. Notes and
+//! `[[tags]]` are out of sight, except in the paragraph being edited.
 
 use eframe::egui::{self, Key, Modifiers, Sense, Stroke, Vec2};
 use sloth_core::editor::{self, Highlights};
@@ -55,6 +56,8 @@ impl WriterApp {
         settings.embedded = true;
         settings.typewriter = false;
         settings.focus_paragraph = false;
+        // To read the prose: notes and [[tags]] only where you're editing.
+        settings.hide_asides = true;
         let column = settings.max_text_width.unwrap_or(f32::INFINITY);
         let mut open_alone = None;
         let crossing = self.crossing.take();
