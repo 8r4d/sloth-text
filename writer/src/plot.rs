@@ -432,6 +432,23 @@ pub const GUIDES: &[Guide] = &[
             ],
         }],
     },
+    Guide {
+        name: "Ticking Clock Method",
+        group: "Short stories",
+        from: "Randy Ingermanson",
+        suits: "Short stories, for planners who like to start small",
+        about: "The protagonist has a limited amount of time to accomplish something.",
+        parts: &[Part {
+            name: None,
+            steps: &[
+                step("Deadline", "Establish the deadline.", "What's the time limit, and what happens if they fail?"),
+                step("Urgent Problem", "Introduce an urgent problem.", "What is the problem, and why must it be solved now?"),
+                step("Increase Stakes", "Increase the stakes as time runs out.", "What happens if they fail, and how does it get worse?"),
+                step("Difficult Decision", "Force the protagonist to make a difficult decision.", "How does the decision affect the outcome, and what are the consequences?"),
+                step("Outcome", "End with success, failure, or an unexpected outcome.", "What is the final result, and how does it resolve the story?"),
+            ],
+        }],
+    },
 ];
 
 #[cfg(test)]

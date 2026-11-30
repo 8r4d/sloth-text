@@ -33,8 +33,12 @@ enum Kind {
 pub const LADDER: &[Reward] = &[
     Reward { key: "streak-3", title: "Three days running", prize: crate::icons::LEAF, line: "A leaf, for keeping at it.", kind: Kind::Streak, at: 3 },
     Reward { key: "streak-7", title: "A week of writing", prize: crate::icons::FLOWER, line: "A hibiscus: seven days in a row.", kind: Kind::Streak, at: 7 },
+    Reward { key: "streak-10", title: "Decimals", prize: crate::icons::MEDAL, line: "Count your fingers. Ten days of writing.", kind: Kind::Streak, at: 10 },
     Reward { key: "streak-14", title: "Two weeks running", prize: crate::icons::TEA, line: "A cup of tea, and fourteen days.", kind: Kind::Streak, at: 14 },
     Reward { key: "streak-30", title: "Thirty days", prize: crate::icons::MEDAL, line: "A medal. Hang it somewhere slow.", kind: Kind::Streak, at: 30 },
+    Reward { key: "streak-42", title: "Forty-two babbelfish!", prize: crate::icons::MEDAL, line: "Douglas would be proud.", kind: Kind::Streak, at: 42 },
+    Reward { key: "streak-50", title: "Fifty days", prize: crate::icons::MEDAL, line: "Fifty days of writing. You're a pro.", kind: Kind::Streak, at: 50 },
+    Reward { key: "streak-100", title: "Hundred days", prize: crate::icons::MEDAL, line: "A hundred days of writing. You're a legend.", kind: Kind::Streak, at: 100 },
     Reward { key: "manuscript-25", title: "A quarter of the way", prize: crate::icons::SEEDLING, line: "The manuscript is a quarter written.", kind: Kind::Manuscript, at: 25 },
     Reward { key: "manuscript-50", title: "Halfway", prize: crate::icons::SPRIG, line: "The manuscript is half written.", kind: Kind::Manuscript, at: 50 },
     Reward { key: "manuscript-75", title: "Three quarters", prize: crate::icons::TREE, line: "Three quarters written. The end is in sight.", kind: Kind::Manuscript, at: 75 },

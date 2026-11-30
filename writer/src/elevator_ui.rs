@@ -13,7 +13,7 @@ use sloth_core::motion;
 
 use super::WriterApp;
 
-const SECONDS: f64 = 0.45;
+const SECONDS: f64 = 1.45;
 
 /// A ride under way: since when (from its first frame), and the floor's
 /// name.
