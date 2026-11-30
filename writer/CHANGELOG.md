@@ -2,6 +2,32 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.21.0
+
+The Story Map: one document, start to end, and the threads running through it.
+
+- ⌘4 on a document (or More → Story Map) shows its Story Map in place of the text: a row for each character, thread or tracked thing that turns up in it, along the document from its first word to its last. Made for a story written in one document with no scene breaks; headings and breaks show as ticks if there are any.
+- Tag a thread where it's raised with `[[The debt|opens]]`, where it moves along with `[[The debt]]`, and where it's answered with `[[The debt|closes]]`. Characters show wherever their names are, as in the Tracker.
+- It says what wants looking at: a thread left open, closed when it wasn't open, never opened, or quiet for a long stretch while open, and anything else that turns up only once (set up and never paid off?).
+- Hover a mark for the words around it; click it to go there in the text.
+- Right-click → Thread puts the tags in for you: the threads open where the cursor is come first (Moves Along, Closes Here), then the rest (Opens Here, Mentioned).
+- Select words, right-click and choose Track This… to follow them: they become a profile (a Thread, unless you choose another kind) with the words under Also known as, so the Story Map and the Tracker find them. The Tracker now finds threads by their Also known as too.
+- ⌘4 on a folder is still the Tracker.
+
+Comments that keep their place, and their history.
+
+- Resolving a comment keeps it with its document: the inspector lists them under Resolved Comments, newest first, with Reopen (on its words if they're still there, otherwise at the cursor) and Remove. They sync, and ones resolved on two computers are all kept.
+- The status bar shows how many comments a document has; click it to put the cards away for more room (the passages stay tinted), and again to bring them back.
+- Adding the first comment to a document, or resolving the last, no longer jumps back to the top.
+- A comment card's right edge is no longer cut off, and the card for a comment on the last lines moves up to stay on screen.
+
+And:
+
+- A project opens again where you were: the same document, with the cursor where you left it. Each computer remembers its own place.
+- Character, thread and other profile pages use the font size from Settings.
+- The Stronger Verbs window has proper columns: the verbs get the room, wrapping rather than squeezing.
+- Insert Scene Break and Stronger Verbs… are gone from the More menu: ⇧⌘↩ and the right-click menu still put in a scene break, and Stronger Verbs… is under Adverbs in the Style window.
+
 ## 2.20.0
 
 Stronger verbs for adverbs, with your own list kept on this computer (no AI).
