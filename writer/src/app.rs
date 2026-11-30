@@ -113,6 +113,12 @@ pub struct WriterApp {
     editor: EditorSettings,
     renaming: Option<Renaming>,
     error: Option<String>,
+    /// Something done that's worth saying (not a problem), shown where
+    /// errors are until dismissed.
+    notice: Option<String>,
+    /// The other recent projects (title, folder), for Copy to Project:
+    /// read when a project opens.
+    other_projects: Vec<(String, PathBuf)>,
     confirm_empty_trash: bool,
     last_autosave: f64,
     last_disk_check: f64,
@@ -390,6 +396,8 @@ impl WriterApp {
             sync_failed: 0,
             renaming: None,
             error: None,
+            notice: None,
+            other_projects: Vec::new(),
             confirm_empty_trash: false,
             last_autosave: 0.0,
             last_disk_check: 0.0,
@@ -592,6 +600,10 @@ impl WriterApp {
         // Sync as soon as it's open.
         self.last_sync = None;
         projects_ui::remember(&mut self.recent, &project.root);
+        self.other_projects = self.recent[1..]
+            .iter()
+            .filter_map(|root| Some((projects_ui::title_of(root)?.0, root.clone())))
+            .collect();
         let first = first_document(&project.manifest.binder[0]);
         let back = self.place_in(&project);
         self.stats = crate::stats::Stats::load(&project.root);
@@ -617,6 +629,7 @@ impl WriterApp {
     }
 
     fn close_project(&mut self) {
+        self.notice = None;
         self.save_all();
         self.keep_unsaved_if_taken();
         self.auto_backup(crate::backup::When::Closing);
@@ -1151,6 +1164,17 @@ impl WriterApp {
             BinderAction::BreakUp(id) => self.start_break_up(&id),
             BinderAction::Combine(id) => self.start_combine(&id, false),
             BinderAction::CombineWithNext(id) => self.start_combine(&id, true),
+            BinderAction::CopyToProject { id, root } => self.copy_to_project(&id, &root),
+            BinderAction::ReplicateStructure(id) => {
+                let Some(project) = self.project.as_mut() else { return };
+                match project.replicate_structure(&id) {
+                    Ok(new) => {
+                        self.select(new.clone());
+                        self.start_rename(&new);
+                    }
+                    Err(e) => self.error = Some(e.to_string()),
+                }
+            }
             BinderAction::StatusInside { id, status, deep } => self.set_inside(&id, deep, |meta, _| meta.status = status),
             BinderAction::LabelInside { id, label, deep } => self.set_inside(&id, deep, |meta, _| meta.label = label),
             // Documents only: a folder's target is its own business.
@@ -1245,6 +1269,28 @@ impl WriterApp {
             }
             Some(false) => self.new_profile_folder = None,
             None => {}
+        }
+    }
+
+    /// Copy to Project: the item into the other project's Research folder.
+    /// Not while that project's open in another copy of Writer, which
+    /// would save its own binder over the change.
+    fn copy_to_project(&mut self, id: &str, root: &Path) {
+        // Save first, so the copy has the latest words.
+        self.save_all();
+        let Some(project) = &self.project else { return };
+        let title = projects_ui::title_of(root).map_or_else(|| root.display().to_string(), |(t, _)| t);
+        if let crate::lock::Holder::Other(lock) = crate::lock::holder(root) {
+            self.error = Some(format!("{title} is open on {}. Close it there, then copy again.", lock.host));
+            return;
+        }
+        let copied = Project::open(root).and_then(|mut dest| project.copy_to(id, &mut dest));
+        match copied {
+            Ok(_) => {
+                let name = project.node(id).map_or("It", |n| n.title.as_str());
+                self.notice = Some(format!("Copied {name} to {title}, in its Research folder."));
+            }
+            Err(e) => self.error = Some(format!("Couldn't copy to {title}: {e}")),
         }
     }
 
@@ -1432,6 +1478,18 @@ impl WriterApp {
     }
 
     fn error_bar(&mut self, ui: &mut egui::Ui) {
+        if self.error.is_none()
+            && let Some(message) = self.notice.clone()
+        {
+            egui::Panel::top(egui::Id::unique("notice")).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(message);
+                    if ui.button("Dismiss").clicked() {
+                        self.notice = None;
+                    }
+                });
+            });
+        }
         let Some(message) = self.error.clone() else { return };
         egui::Panel::top(egui::Id::unique("error")).show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -1949,7 +2007,7 @@ impl WriterApp {
                             essay: project.tools_on(ToolSet::Essay),
                             tracker: project.shows_tracker(),
                         };
-                        actions = binder::show(ui, &project.manifest, shown, selected, notepad, &mut self.renaming);
+                        actions = binder::show(ui, &project.manifest, shown, selected, notepad, &mut self.renaming, &self.other_projects);
                     }
                 });
             });

@@ -1313,6 +1313,91 @@ impl Project {
         Ok(changes)
     }
 
+    /// Replicate Structure: a copy of an item's folders, at every level,
+    /// just after it, with no documents in it, to start (say) a new year
+    /// with. A document that holds other items stays, as a folder. Each
+    /// folder keeps what describes it (synopsis, notes, label, keywords,
+    /// target), not what's about its scenes (status, links, threads). A
+    /// year in the titles moves on one ("Essays 2026" becomes "Essays
+    /// 2027"); with none, the copy's title ends in "copy". Returns its id.
+    pub fn replicate_structure(&mut self, id: &str) -> io::Result<String> {
+        let node = self.node(id).ok_or_else(|| invalid("That item no longer exists."))?;
+        if node.role.is_some() {
+            return Err(invalid("The top-level folders can't be replicated."));
+        }
+        if !node.children.iter().any(|c| !c.children.is_empty() || c.is_folder()) {
+            return Err(invalid("There are no folders in it to replicate."));
+        }
+        let bump = title_has_year(&node.title);
+        let mut used: HashSet<String> = self.all_nodes().into_iter().map(|n| n.id.clone()).collect();
+        let mut copy = shape_of(node, bump, &mut used).expect("it has folders, so it's kept");
+        if !bump {
+            copy.title = format!("{} copy", copy.title);
+        }
+        let new = copy.id.clone();
+        insert(&mut self.manifest.binder, &Place::After(id.to_owned()), copy).expect("it's in the binder");
+        self.save()?;
+        Ok(new)
+    }
+
+    /// Copy to Project: an item, with everything under it (documents,
+    /// folders, research files), copied to the end of another project's
+    /// Research folder. Each keeps its synopsis, notes, keywords and
+    /// resolved comments; a status or label goes across if the other
+    /// project has one of the same name. What ties it to this project
+    /// (profile links, threads, targets) stays behind. Returns its id there.
+    pub fn copy_to(&self, id: &str, dest: &mut Project) -> io::Result<String> {
+        let node = self.node(id).ok_or_else(|| invalid("That item no longer exists."))?;
+        if node.role.is_some() {
+            return Err(invalid("The top-level folders can't be copied."));
+        }
+        if dest.root == self.root {
+            return Err(invalid("That's this project."));
+        }
+        // Check first, so a missing file can't leave half a copy behind.
+        if let Some(missing) = node.subtree().into_iter().find(|n| n.file.as_ref().is_some_and(|rel| !self.root.join(rel).is_file())) {
+            return Err(invalid(&format!("{} isn't on this computer, so it can't be copied.", missing.title)));
+        }
+        self.copy_node(node, dest, &Place::Into(Role::Research.folder().into()))
+    }
+
+    fn copy_node(&self, node: &Node, dest: &mut Project, place: &Place) -> io::Result<String> {
+        let new = if let Some(rel) = &node.file {
+            dest.add_file(place, &self.root.join(rel), &node.title)?
+        } else if let Some(rel) = &node.path {
+            let text = read_text(&self.root.join(rel))?;
+            let new = dest.add_document(place, &node.title)?;
+            let path = dest.file_path(&new).expect("just made");
+            write_atomically(&path, text.as_bytes())?;
+            new
+        } else {
+            dest.add_folder(place, &node.title)?
+        };
+        let m = &node.meta;
+        let same = |names: &[String], index: Option<usize>, there: &[String]| {
+            let name = names.get(index?)?;
+            there.iter().position(|t| t == name)
+        };
+        let labels = |p: &Project| p.manifest.labels.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+        let meta = Meta {
+            synopsis: m.synopsis.clone(),
+            keywords: m.keywords.clone(),
+            notes: m.notes.clone(),
+            url: m.url.clone(),
+            resolved: m.resolved.clone(),
+            exclude_from_compile: m.exclude_from_compile,
+            status: same(&self.manifest.statuses, m.status, &dest.manifest.statuses),
+            label: same(&labels(self), m.label, &labels(dest)),
+            ..Meta::default()
+        };
+        dest.set_meta(&new, meta);
+        for child in &node.children {
+            self.copy_node(child, dest, &Place::Into(new.clone()))?;
+        }
+        dest.save()?;
+        Ok(new)
+    }
+
     pub fn trash(&mut self, id: &str) -> io::Result<Vec<PathChange>> {
         self.move_node(id, &Place::Into(Role::Trash.folder().into()))
     }
@@ -1836,6 +1921,61 @@ fn find_mut<'a>(nodes: &'a mut [Node], id: &str) -> Option<&'a mut Node> {
     None
 }
 
+/// Replicate Structure's copy of `node` and its folders, with new ids
+/// (unused, and added to `used`): `None` for a document or file with
+/// nothing under it. `bump`: move years in the titles on by one.
+fn shape_of(node: &Node, bump: bool, used: &mut HashSet<String>) -> Option<Node> {
+    if node.children.is_empty() && !node.is_folder() {
+        return None;
+    }
+    let id = loop {
+        let id = random_id(6);
+        if used.insert(id.clone()) {
+            break id;
+        }
+    };
+    let m = &node.meta;
+    let meta = Meta {
+        synopsis: m.synopsis.clone(),
+        label: m.label,
+        keywords: m.keywords.clone(),
+        target_words: m.target_words,
+        exclude_from_compile: m.exclude_from_compile,
+        notes: m.notes.clone(),
+        on_ipad: m.on_ipad,
+        ..Meta::default()
+    };
+    let title = if bump { next_year(&node.title) } else { node.title.clone() };
+    let children = node.children.iter().filter_map(|c| shape_of(c, bump, used)).collect();
+    Some(Node { id, title, role: None, path: None, file: None, children, meta })
+}
+
+/// The years (1900 to 2099, standing alone) in a title.
+fn years(title: &str) -> Vec<(usize, u32)> {
+    let bytes = title.as_bytes();
+    let digit = |i: usize| bytes.get(i).is_some_and(u8::is_ascii_digit);
+    (0..bytes.len().saturating_sub(3))
+        .filter(|&i| (i == 0 || !digit(i - 1)) && (0..4).all(|k| digit(i + k)) && !digit(i + 4))
+        .filter_map(|i| {
+            let year: u32 = title[i..i + 4].parse().ok()?;
+            (1900..2100).contains(&year).then_some((i, year))
+        })
+        .collect()
+}
+
+fn title_has_year(title: &str) -> bool {
+    !years(title).is_empty()
+}
+
+/// Each year in a title, one on: "Essays 2026" is "Essays 2027".
+fn next_year(title: &str) -> String {
+    let mut out = title.to_owned();
+    for (i, year) in years(title).into_iter().rev() {
+        out.replace_range(i..i + 4, &(year + 1).to_string());
+    }
+    out
+}
+
 /// Remove a node (with its children) from wherever it is.
 fn take(nodes: &mut Vec<Node>, id: &str) -> Option<Node> {
     if let Some(i) = nodes.iter().position(|n| n.id == id) {
@@ -1902,6 +2042,88 @@ mod tests {
 
     fn titles(nodes: &[Node]) -> Vec<&str> {
         nodes.iter().map(|n| n.title.as_str()).collect()
+    }
+
+    #[test]
+    fn copy_to_puts_it_in_the_other_projects_research() {
+        let (here_dir, there_dir) = (TempDir::new("copy-from"), TempDir::new("copy-to"));
+        let mut here = Project::create(&here_dir.0, "Novel").unwrap();
+        let mut there = Project::create(&there_dir.0, "Essays").unwrap();
+        let idea_here = here.add_label("Seed", 2);
+        there.add_label("Other", 1);
+        let idea_there = there.add_label("Seed", 3);
+        let part = here.add_document(&manuscript(), "Harbour").unwrap();
+        fs::write(here.file_path(&part).unwrap(), "The boats came in.").unwrap();
+        let scene = here.add_document(&Place::Into(part.clone()), "Night").unwrap();
+        fs::write(here.file_path(&scene).unwrap(), "Lamps.").unwrap();
+        let pdf = here_dir.0.join("tide.pdf");
+        fs::write(&pdf, "%PDF").unwrap();
+        here.add_file(&Place::Into(part.clone()), &pdf, "Tides").unwrap();
+        let mut meta = here.node(&part).unwrap().meta.clone();
+        meta.synopsis = "Arrival".into();
+        meta.label = Some(idea_here);
+        meta.status = Some(2);
+        meta.links.insert("characters".into(), vec!["abc123".into()]);
+        here.set_meta(&part, meta);
+        here.save().unwrap();
+
+        let new = here.copy_to(&part, &mut there).unwrap();
+        let there = Project::open(&there_dir.0).unwrap();
+        assert_eq!(there.top_of(&new).unwrap().role, Some(Role::Research));
+        let copy = there.node(&new).unwrap();
+        assert_eq!(copy.title, "Harbour");
+        assert_eq!(read_text(&there.file_path(&new).unwrap()).unwrap(), "The boats came in.");
+        assert_eq!(titles(&copy.children), ["Night", "Tides"]);
+        assert_eq!(read_text(&there.file_path(&copy.children[0].id).unwrap()).unwrap(), "Lamps.");
+        assert!(there.research_file(&copy.children[1].id).unwrap().is_file());
+        assert_eq!(copy.meta.synopsis, "Arrival");
+        assert_eq!(copy.meta.label, Some(idea_there), "matched by name");
+        assert_eq!(copy.meta.status, Some(2));
+        assert!(copy.meta.links.is_empty());
+        // The original stays where it was.
+        assert_eq!(here.documents_under(&part).len(), 2);
+        assert!(here.copy_to("manuscript", &mut Project::open(&there_dir.0).unwrap()).is_err());
+    }
+
+    #[test]
+    fn replicate_structure_copies_the_folders_only() {
+        let dir = TempDir::new("replicate");
+        let mut p = Project::create(&dir.0, "Essays").unwrap();
+        let year = p.add_folder(&manuscript(), "Essays 2026").unwrap();
+        let jan = p.add_folder(&Place::Into(year.clone()), "January 2026").unwrap();
+        p.add_document(&Place::Into(jan.clone()), "On Ferries").unwrap();
+        let part = p.add_document(&Place::Into(year.clone()), "Part One").unwrap();
+        p.add_document(&Place::Into(part.clone()), "Chapter").unwrap();
+        p.add_document(&Place::Into(year.clone()), "Loose Essay").unwrap();
+        let mut meta = p.node(&jan).unwrap().meta.clone();
+        meta.notes = "Monthly theme".into();
+        meta.status = Some(1);
+        p.set_meta(&jan, meta);
+        let files_before = fs::read_dir(dir.0.join("manuscript")).unwrap().count();
+
+        let copy = p.replicate_structure(&year).unwrap();
+        let ms = &p.manifest.binder[0];
+        assert_eq!(titles(&ms.children), ["Untitled", "Essays 2026", "Essays 2027"]);
+        let new = p.node(&copy).unwrap();
+        assert!(new.is_folder());
+        assert_eq!(titles(&new.children), ["January 2027", "Part One"]);
+        assert!(new.children.iter().all(|c| c.is_folder() && c.children.is_empty()));
+        assert_eq!(new.children[0].meta.notes, "Monthly theme");
+        assert_eq!(new.children[0].meta.status, None);
+        assert_eq!(fs::read_dir(dir.0.join("manuscript")).unwrap().count(), files_before, "no files made");
+        // The original is untouched, and the copy is saved.
+        assert_eq!(p.documents_under(&year).len(), 4);
+        assert!(Project::open(&dir.0).unwrap().node(&copy).is_some());
+
+        let plain = p.add_folder(&manuscript(), "Poems").unwrap();
+        p.add_folder(&Place::Into(plain.clone()), "Sonnets").unwrap();
+        let copy = p.replicate_structure(&plain).unwrap();
+        assert_eq!(p.node(&copy).unwrap().title, "Poems copy");
+
+        assert!(p.replicate_structure("manuscript").is_err());
+        assert!(p.replicate_structure(&jan).is_err(), "no folders in it");
+        assert_eq!(next_year("2026-2027 Season"), "2027-2028 Season");
+        assert_eq!(next_year("Room 12026"), "Room 12026");
     }
 
     #[test]

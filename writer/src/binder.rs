@@ -39,6 +39,11 @@ pub enum BinderAction {
     Combine(String),
     /// Combine with Next…: this document and the one after it as one.
     CombineWithNext(String),
+    /// Replicate Structure: a copy of the folders in it, with no documents.
+    ReplicateStructure(String),
+    /// Copy to Project: this item (and what's in it) into another
+    /// project's Research folder.
+    CopyToProject { id: String, root: std::path::PathBuf },
     /// What's in an item gets this status (an index, or none): what's
     /// directly in it, or (`deep`) what's in its subfolders too.
     StatusInside { id: String, status: Option<usize>, deep: bool },
@@ -77,6 +82,7 @@ pub fn show(
     selected: Option<&str>,
     notepad: Option<&str>,
     renaming: &mut Option<Renaming>,
+    others: &[(String, std::path::PathBuf)],
 ) -> Vec<BinderAction> {
     let mut actions = Vec::new();
     let dragging = egui::DragAndDrop::payload::<Dragged>(ui.ctx()).map(|d| d.0.clone());
@@ -89,6 +95,7 @@ pub fn show(
         selected,
         notepad,
         renaming,
+        others,
         dragging: dragging.as_deref(),
         actions: &mut actions,
     };
@@ -111,6 +118,8 @@ struct Tree<'a> {
     /// The mobile notepad, shown with its own icon.
     notepad: Option<&'a str>,
     renaming: &'a mut Option<Renaming>,
+    /// The other recent projects (title, folder), for Copy to Project.
+    others: &'a [(String, std::path::PathBuf)],
     /// The item being dragged, if any.
     dragging: Option<&'a str>,
     actions: &'a mut Vec<BinderAction>,
@@ -225,6 +234,7 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
     }
     let kinds = tree.kinds;
     let shown = tree.shown;
+    let others = tree.others;
     let (statuses, labels) = (tree.statuses, tree.labels);
     // Targets are for the manuscript's documents.
     let default_target = (top == Some(Role::Manuscript)).then_some(tree.default_target);
@@ -329,6 +339,17 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
                 actions.push(BinderAction::StartRename(node.id.clone()));
                 ui.close();
             }
+            if !others.is_empty() {
+                ui.menu_button("Copy to Project", |ui| {
+                    ui.label(egui::RichText::new("Into its Research folder").small().weak());
+                    for (title, root) in others {
+                        if ui.button(title).on_hover_text(root.display().to_string()).clicked() {
+                            actions.push(BinderAction::CopyToProject { id: node.id.clone(), root: root.clone() });
+                            ui.close();
+                        }
+                    }
+                });
+            }
             ui.separator();
             if node.is_document()
                 && ui.button("Break Up\u{2026}").on_hover_text("Make each part (from a heading or a scene break) a document of its own").clicked()
@@ -338,6 +359,15 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
             }
             if !node.children.is_empty() {
                 inside_menus(ui, node, statuses, labels, default_target, actions);
+            }
+            if node.children.iter().any(|c| !c.children.is_empty() || c.is_folder())
+                && ui
+                    .button("Replicate Structure")
+                    .on_hover_text("A copy of the folders in it, at every level, with no documents: to start a new year, say. A year in the names moves on one.")
+                    .clicked()
+            {
+                actions.push(BinderAction::ReplicateStructure(node.id.clone()));
+                ui.close();
             }
             if !node.children.is_empty()
                 && ui.button("Combine into One Document\u{2026}").on_hover_text("Everything in it as one document").clicked()
