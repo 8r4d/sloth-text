@@ -1761,6 +1761,13 @@ impl WriterApp {
     fn editor_area(&mut self, ui: &mut egui::Ui) {
         let mut settings = self.editor.clone();
         settings.track_menu = self.shows_story_map();
+        // The Thread submenu, for where the cursor is.
+        if settings.track_menu
+            && let Some(tab) = self.selected.as_ref().and_then(|id| self.open.get(id)).and_then(|&t| self.docs.get(t))
+        {
+            let cursor = editor::selection(ui.ctx(), tab.id).map_or(0, |s| s.end);
+            settings.threads = self.thread_menu(&tab.doc.text, cursor);
+        }
         // A folder shows its items (corkboard or outline) instead of text.
         let folder = match self.selected.as_deref().and_then(|id| self.project.as_ref()?.node(id)) {
             Some(node) if node.is_folder() => Some(node.id.clone()),

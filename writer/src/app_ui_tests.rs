@@ -4431,3 +4431,45 @@ fn copying_from_the_notepad_in_split_leaves_the_main_editor_clickable() {
     assert!(harness.ctx.memory(|m| m.has_focus(sloth_core::editor::editor_id(main))));
     assert!(sloth_core::editor::selection(&harness.ctx, main).is_some());
 }
+
+#[test]
+fn the_right_click_menu_tags_threads_open_where_the_cursor_is() {
+    use crate::project::THREADS;
+    let dir = TempDir::new("thread-menu");
+    let text = "[[The debt|opens]] She paid. Then she slept.";
+    let mut harness = harness(project(&dir, text));
+    let doc = harness.state().selected.clone().unwrap();
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        let preset = crate::project::profile_presets().into_iter().map(|(k, _)| k).find(|k| k.id == THREADS).unwrap();
+        project.add_profile_folder(preset).unwrap();
+        project.add_document(&Place::Into(THREADS.into()), "The lamp").unwrap();
+        project.save().unwrap();
+    }
+    harness.state_mut().select(doc);
+    harness.run_steps(3);
+    let tab = harness.state_mut().current().unwrap().id;
+    // The cursor after "She paid."
+    let after = text.find("paid.").unwrap() + "paid.".len();
+    sloth_core::editor::set_selection(&harness.ctx, tab, after..after);
+    harness.run_steps(2);
+
+    harness.get_by_label("Document text").click_secondary();
+    harness.run_steps(2);
+    harness.get_by_label("Thread").click();
+    harness.run_steps(2);
+    // The debt is open here; the lamp isn't yet.
+    harness.get_by_label("Open here");
+    harness.get_by_label("Not open");
+    harness.get_by_label("The debt").click();
+    harness.run_steps(2);
+    harness.get_by_label("Closes Here").click();
+    harness.run_steps(3);
+    assert_eq!(current_text(&mut harness).as_deref(), Some("[[The debt|opens]] She paid. [[The debt|closes]] Then she slept."));
+
+    // Now closed: offered to open again, with the lamp.
+    let now = current_text(&mut harness).unwrap();
+    let menu = harness.state().thread_menu(&now, now.chars().count()).unwrap();
+    assert!(menu.open.is_empty());
+    assert_eq!(menu.others, ["The lamp", "The debt"]);
+}

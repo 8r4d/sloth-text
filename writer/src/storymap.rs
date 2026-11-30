@@ -203,6 +203,36 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
     Map { words, ticks: ticks(text, &word_at), lines }
 }
 
+/// The threads tagged in `text` (by name, as first written, in order),
+/// and of those, which are open at byte `at`: opened before it and not
+/// closed since. A thread is anything tagged `|opens` or `|closes`, or
+/// named in `threads` (the Threads folder's profiles).
+pub fn threads_at(text: &str, at: usize, threads: &[String]) -> (Vec<String>, Vec<String>) {
+    let mut seen: Vec<String> = Vec::new();
+    let mut open: Vec<String> = Vec::new();
+    let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
+    for (range, inner) in sloth_core::markdown::references(text) {
+        let (name, pin) = crate::references::split(inner);
+        let pin = pin.map(str::to_lowercase);
+        let marked = matches!(pin.as_deref(), Some("opens" | "open" | "closes" | "close" | "closed"));
+        if !marked && !threads.iter().any(|t| same(t, name)) {
+            continue;
+        }
+        if !seen.iter().any(|s| same(s, name)) {
+            seen.push(name.to_owned());
+        }
+        if range.start >= at {
+            continue;
+        }
+        match pin.as_deref() {
+            Some("opens" | "open") if !open.iter().any(|o| same(o, name)) => open.push(name.to_owned()),
+            Some("closes" | "close" | "closed") => open.retain(|o| !same(o, name)),
+            _ => {}
+        }
+    }
+    (seen, open)
+}
+
 fn issues(line: &Line, kind: Option<&str>, words: usize, quiet: usize) -> Vec<Issue> {
     let mut out = Vec::new();
     if !line.thread {
@@ -338,6 +368,18 @@ mod tests {
         let m = map("[[The tide|opens]] rose. <!-- Mara here? --> [[the tide|closes]]", &ps, resolver(&ps));
         assert_eq!(m.lines.len(), 1, "Mara only in a note");
         assert_eq!((m.lines[0].id.as_str(), m.lines[0].title.as_str(), m.lines[0].hits.len()), ("", "The tide", 2));
+    }
+
+    #[test]
+    fn which_threads_are_open_at_a_place() {
+        let text = "[[The debt|opens]] A. [[The tide|opens]] B. [[the debt|closes]] C. [[The lamp]] [[Mara]]";
+        let threads = ["The lamp".to_owned()];
+        let at = |s: &str| text.find(s).unwrap();
+        let (seen, open) = threads_at(text, at("B."), &threads);
+        assert_eq!(seen, ["The debt", "The tide", "The lamp"], "Mara's no thread");
+        assert_eq!(open, ["The debt", "The tide"]);
+        assert_eq!(threads_at(text, at("C."), &threads).1, ["The tide"]);
+        assert!(threads_at(text, 0, &threads).1.is_empty());
     }
 
     #[test]

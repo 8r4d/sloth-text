@@ -52,6 +52,26 @@ impl WriterApp {
             && (self.shows_tracker() || self.tools_on(crate::project::ToolSet::ShortStory))
     }
 
+    /// The right-click menu's Thread submenu for a document, with the
+    /// cursor at `cursor` (characters): the threads open there, then the
+    /// rest (the Threads folder's, and any tagged in the text).
+    pub(super) fn thread_menu(&self, text: &str, cursor: usize) -> Option<sloth_core::editor::ThreadMenu> {
+        let project = self.project.as_ref()?;
+        let profiles: Vec<String> = project.profile_items(THREADS).into_iter().map(|n| n.title.clone()).collect();
+        let at = text.char_indices().nth(cursor).map_or(text.len(), |(i, _)| i);
+        let (tagged, open_here) = storymap::threads_at(text, at, &profiles);
+        // A profile's own name where there is one.
+        let canonical = |name: &String| profiles.iter().find(|p| p.eq_ignore_ascii_case(name)).cloned().unwrap_or_else(|| name.clone());
+        let open: Vec<String> = open_here.iter().map(canonical).collect();
+        let mut others: Vec<String> = Vec::new();
+        for name in profiles.iter().cloned().chain(tagged.iter().map(canonical)) {
+            if !open.iter().chain(&others).any(|o| o.eq_ignore_ascii_case(&name)) {
+                others.push(name);
+            }
+        }
+        (!open.is_empty() || !others.is_empty()).then_some(sloth_core::editor::ThreadMenu { open, others })
+    }
+
     /// Whether `id` is a document that can have a Story Map: not a folder,
     /// a profile or a research file.
     fn mappable(&self, id: &str) -> bool {

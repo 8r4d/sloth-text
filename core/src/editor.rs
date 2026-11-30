@@ -15,6 +15,14 @@ use crate::spell;
 use crate::syntax::{HighlightCache, Span, SyntaxColors};
 use crate::tabs::TabId;
 
+/// The threads the right-click menu offers to tag (see
+/// `EditorSettings::threads`): those open where the cursor is, and the rest.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ThreadMenu {
+    pub open: Vec<String>,
+    pub others: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct EditorSettings {
@@ -58,6 +66,11 @@ pub struct EditorSettings {
     /// Offer Track This for selected words in the right-click menu (the
     /// app makes a profile of them; see `CursorInfo::track_this`).
     pub track_menu: bool,
+    /// The story's threads, for the right-click menu's Thread submenu,
+    /// which puts in a ready-made tag (`[[The debt|closes]]`). Worked out
+    /// by the app for where the cursor is; not a setting to keep.
+    #[serde(skip)]
+    pub threads: Option<ThreadMenu>,
     /// Typewriter scrolling: keep the line being typed in the middle of
     /// the editor (with room below the text to let the last line get there).
     pub typewriter: bool,
@@ -119,6 +132,7 @@ impl Default for EditorSettings {
             split_menu: false,
             glossary_menu: false,
             track_menu: false,
+            threads: None,
             typewriter: false,
             paragraph_spacing: 0.0,
             first_line_indent: 0.0,
@@ -599,6 +613,8 @@ enum MenuChoice {
     Comment,
     Glossary,
     Track,
+    /// Put in this tag, after the words the menu was opened on.
+    Tag(String),
 }
 
 /// Right-click in the editor: spelling suggestions for a misspelled word
@@ -725,6 +741,14 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                 picked = Some(MenuChoice::Comment);
             }
         }
+        if settings.markdown
+            && let Some(threads) = settings.threads.as_ref().filter(|t| !t.open.is_empty() || !t.others.is_empty())
+        {
+            if !settings.comments {
+                ui.separator();
+            }
+            ui.menu_button("Thread", |ui| thread_menu(ui, threads, &mut picked));
+        }
         if settings.glossary_menu {
             ui.separator();
             let words = ui.ctx().data(|d| d.get_temp::<Range<usize>>(opened_on)).filter(|r| !r.is_empty());
@@ -810,6 +834,12 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                     let range = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)).unwrap_or(0..0);
                     asks.split_at = Some(range.start);
                 }
+                MenuChoice::Tag(tag) => {
+                    if let Some(range) = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)) {
+                        set_selection(ctx, tab, range);
+                    }
+                    apply_edit(ctx, tab, text, |t, s| editing::insert_tag(t, s, &tag));
+                }
                 MenuChoice::Glossary | MenuChoice::Track => {
                     if let Some(range) = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)) {
                         let words: String = text.chars().skip(range.start).take(range.len()).collect();
@@ -830,6 +860,44 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
         }
     });
     asks
+}
+
+/// The Thread submenu: the threads open where the menu was opened, then
+/// the rest, each with the tags that make sense for it.
+fn thread_menu(ui: &mut egui::Ui, threads: &ThreadMenu, picked: &mut Option<MenuChoice>) {
+    let heading = |ui: &mut egui::Ui, s: &str| {
+        ui.label(egui::RichText::new(s).small().weak());
+    };
+    let tag = |name: &str, pin: &str| if pin.is_empty() { format!("[[{name}]]") } else { format!("[[{name}|{pin}]]") };
+    if !threads.open.is_empty() {
+        heading(ui, "Open here");
+        for name in &threads.open {
+            ui.menu_button(name, |ui| {
+                if ui.button("Moves Along").on_hover_text(tag(name, "")).clicked() {
+                    *picked = Some(MenuChoice::Tag(tag(name, "")));
+                }
+                if ui.button("Closes Here").on_hover_text(tag(name, "closes")).clicked() {
+                    *picked = Some(MenuChoice::Tag(tag(name, "closes")));
+                }
+            });
+        }
+    }
+    if !threads.others.is_empty() {
+        if !threads.open.is_empty() {
+            ui.separator();
+        }
+        heading(ui, "Not open");
+        for name in &threads.others {
+            ui.menu_button(name, |ui| {
+                if ui.button("Opens Here").on_hover_text(tag(name, "opens")).clicked() {
+                    *picked = Some(MenuChoice::Tag(tag(name, "opens")));
+                }
+                if ui.button("Mentioned").on_hover_text(tag(name, "")).clicked() {
+                    *picked = Some(MenuChoice::Tag(tag(name, "")));
+                }
+            });
+        }
+    }
 }
 
 /// The font the editor's text is set in: the fixed-width editor font, or

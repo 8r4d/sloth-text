@@ -303,6 +303,21 @@ pub fn toggle_line_prefix(text: &str, selection: Range<usize>, prefix: &str) -> 
     Edit { selection: s..s + new_block.chars().count(), text: out }
 }
 
+/// A tag (`[[The debt|opens]]`) after the selected words, or at the
+/// cursor, set off by a space on each side where there isn't one already
+/// (none before closing punctuation). The cursor goes after it.
+pub fn insert_tag(text: &str, selection: Range<usize>, tag: &str) -> Edit {
+    let at = char_to_byte(text, selection.end);
+    let (before, after) = (text[..at].chars().next_back(), text[at..].chars().next());
+    let space_before = before.is_some_and(|c| !c.is_whitespace());
+    let space_after = after.is_some_and(|c| !c.is_whitespace() && !".,;:!?)\u{201d}\u{2019}\"'".contains(c));
+    let insert = format!("{}{tag}{}", if space_before { " " } else { "" }, if space_after { " " } else { "" });
+    let mut edit = replace(text, selection.end..selection.end, &insert);
+    let cursor = selection.end + insert.chars().count() - usize::from(space_after);
+    edit.selection = cursor..cursor;
+    edit
+}
+
 /// A scene break on a line of its own, at the cursor: `#`, or the
 /// project's own (see `markdown::set_scene_break`).
 pub fn scene_break(text: &str, selection: Range<usize>) -> Edit {
@@ -634,6 +649,16 @@ mod tests {
         assert_eq!(quote("[> one\n> two]"), "[one\ntwo]", "all quoted: unquote");
         let heading = |m: &str| show(&{ let (t, s) = parse(m); toggle_line_prefix(&t, s, "# ") });
         assert_eq!(heading("Part |Two"), "[# Part Two]");
+    }
+
+    #[test]
+    fn a_tag_goes_in_with_space_around_it() {
+        let tag = |m: &str| show(&{ let (t, s) = parse(m); insert_tag(&t, s, "[[The debt]]") });
+        assert_eq!(tag("She paid.| Then"), "She paid. [[The debt]]| Then");
+        assert_eq!(tag("She |paid."), "She [[The debt]]| paid.");
+        assert_eq!(tag("She paid|."), "She paid [[The debt]]|.");
+        assert_eq!(tag("She [paid] it."), "She paid [[The debt]]| it.", "after the selected words");
+        assert_eq!(tag("|"), "[[The debt]]|");
     }
 
     #[test]
