@@ -1777,14 +1777,17 @@ impl WriterApp {
                         let column = (!anchors.is_empty()).then(|| {
                             egui::Rect::from_min_max(egui::pos2(full.right() - comments_ui::COLUMN, full.top()), full.max)
                         });
-                        let info = match column {
-                            Some(column) => {
-                                let text_rect = egui::Rect::from_min_max(full.min, egui::pos2(column.left() - comments_ui::GAP, full.bottom()));
-                                let mut left = ui.new_child(egui::UiBuilder::new().max_rect(text_rect).layout(egui::Layout::top_down(egui::Align::Min)));
-                                editor::show(&mut left, tab.id, &mut tab.doc.text, &settings, highlights, reveal, None)
-                            }
-                            None => editor::show(ui, tab.id, &mut tab.doc.text, &settings, highlights, reveal, None),
+                        // Always in the same child, comments or not: the
+                        // scroll position is kept by the Ui's id, so adding
+                        // the first comment (or resolving the last) would
+                        // otherwise jump back to the top.
+                        let text_rect = match column {
+                            Some(column) => egui::Rect::from_min_max(full.min, egui::pos2(column.left() - comments_ui::GAP, full.bottom())),
+                            None => full,
                         };
+                        let mut left = ui.new_child(egui::UiBuilder::new().id_salt("editor-text").max_rect(text_rect).layout(egui::Layout::top_down(egui::Align::Min)));
+                        let info = editor::show(&mut left, tab.id, &mut tab.doc.text, &settings, highlights, reveal, None);
+                        ui.advance_cursor_after_rect(left.min_rect());
                         split = info.split_at;
                         self.glossary_tooltip(ui, &info);
                         self.style_tooltip(ui, &info);

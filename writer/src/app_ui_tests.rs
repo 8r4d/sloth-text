@@ -2776,6 +2776,29 @@ fn a_comment_on_a_passage_is_written_in_the_margin_and_resolved() {
     assert_eq!(current_text(&mut harness).as_deref(), Some("She left the lamp on."));
 }
 
+#[test]
+fn the_first_comment_near_the_end_keeps_the_place() {
+    let dir = TempDir::new("comment-place");
+    let text: String = (1..=80).map(|i| format!("Paragraph {i} goes on for a while about the harbour.\n\n")).collect::<String>() + "The lamp stayed on.";
+    let mut harness = harness(project(&dir, &text));
+    harness.state_mut().show_inspector = false;
+    harness.run_steps(2);
+    let tab = harness.state_mut().current().unwrap().id;
+    // "lamp", in the last paragraph, scrolled to.
+    let start = text.chars().count() - "lamp stayed on.".len();
+    sloth_core::editor::set_selection(&harness.ctx, tab, start..start + 4);
+    harness.state_mut().reveal = Some(start);
+    harness.run_steps(10);
+    harness.key_press_modifiers(sloth_core::keys::OPT_CMD, egui::Key::K);
+    harness.run_steps(10);
+    assert!(current_text(&mut harness).unwrap().ends_with("The {==lamp==}{>><<} stayed on."));
+    // Its card is only drawn while its passage is in view: still there.
+    harness.get_by_label("Resolve");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/comment.png")).unwrap();
+    }
+}
+
 // ----- slothenings ------------------------------------------------------------------------
 
 /// A chapter of three scenes with words in, and a subfolder with a fourth.

@@ -55,10 +55,14 @@ impl WriterApp {
             return;
         }
         let mut action = None;
-        let mut below = column.top();
         let clip = column.intersect(ui.clip_rect());
+        // Each card's height, as last drawn (a guess the first time).
+        let heights_id = egui::Id::unique(("comment-heights", tab_id));
+        let mut heights: Vec<f32> = ctx.data(|d| d.get_temp(heights_id)).unwrap_or_default();
+        heights.resize(list.len(), 80.0);
+        let ys = card_tops(tops, &heights, column.top(), clip.bottom());
         for (i, c) in list.iter().enumerate() {
-            let y = tops[i].max(below);
+            let y = ys[i];
             if y > column.bottom() {
                 break;
             }
@@ -73,8 +77,12 @@ impl WriterApp {
                 self.comment_focus = None;
             }
             let shown = comment_card(&mut card, &text, c, i, focus, &mut action);
-            below = shown.bottom() + 8.0;
+            if (shown.height() - heights[i]).abs() > 0.5 {
+                heights[i] = shown.height();
+                ctx.request_repaint();
+            }
         }
+        ctx.data_mut(|d| d.insert_temp(heights_id, heights));
         let Some(action) = action else { return };
         let Some(tab) = self.current() else { return };
         match action {
@@ -99,6 +107,33 @@ impl WriterApp {
     }
 }
 
+/// Space between cards.
+const BETWEEN: f32 = 8.0;
+
+/// Where each card goes: level with its passage (`tops`), pushed down
+/// where it would overlap the one above, and pulled up where it would run
+/// past `bottom` (a comment on the last lines), but never above `top`.
+fn card_tops(tops: &[f32], heights: &[f32], top: f32, bottom: f32) -> Vec<f32> {
+    let mut ys = Vec::with_capacity(tops.len());
+    let mut below = top;
+    for (&t, &h) in tops.iter().zip(heights) {
+        let y = t.max(below);
+        ys.push(y);
+        below = y + h + BETWEEN;
+    }
+    // From the bottom up: only cards level with something in view move, so
+    // a card for a passage scrolled far below stays out of sight.
+    let mut limit = bottom;
+    for i in (0..ys.len()).rev() {
+        if tops[i] > bottom {
+            continue;
+        }
+        ys[i] = ys[i].min(limit - heights[i]).max(top);
+        limit = ys[i] - BETWEEN;
+    }
+    ys
+}
+
 /// One card. Returns where it was drawn.
 fn comment_card(ui: &mut egui::Ui, text: &str, c: &Comment, i: usize, focus: bool, action: &mut Option<CardAction>) -> Rect {
     let visuals = ui.visuals().clone();
@@ -109,7 +144,8 @@ fn comment_card(ui: &mut egui::Ui, text: &str, c: &Comment, i: usize, focus: boo
         .corner_radius(6)
         .inner_margin(egui::Margin::symmetric(10, 8))
         .show(ui, |ui| {
-            ui.set_width(COLUMN - 20.0);
+            // Inside the margins (10 a side) and the border (1 a side).
+            ui.set_width(COLUMN - 22.0);
             if let Some(p) = &c.passage {
                 let quoted: String = text[p.clone()].chars().take(QUOTE).collect();
                 let more = if text[p.clone()].chars().count() > QUOTE { "\u{2026}" } else { "" };
@@ -148,4 +184,23 @@ fn comment_card(ui: &mut egui::Ui, text: &str, c: &Comment, i: usize, focus: boo
         })
         .response
         .rect
+}
+
+#[cfg(test)]
+mod tests {
+    use super::card_tops;
+
+    #[test]
+    fn cards_stay_level_pushed_down_and_pulled_up_at_the_bottom() {
+        // Level with their passages, the second pushed below the first.
+        assert_eq!(card_tops(&[0.0, 50.0], &[80.0, 80.0], 0.0, 1000.0), [0.0, 88.0]);
+        // The last line's card fits above the bottom.
+        assert_eq!(card_tops(&[950.0], &[80.0], 0.0, 1000.0), [920.0]);
+        // And takes the one above it up with it.
+        assert_eq!(card_tops(&[850.0, 950.0], &[80.0, 80.0], 0.0, 1000.0), [832.0, 920.0]);
+        // Never above the top, even if it can't all fit.
+        assert_eq!(card_tops(&[10.0], &[2000.0], 0.0, 1000.0), [0.0]);
+        // A passage below the view: its card isn't pulled into it.
+        assert_eq!(card_tops(&[1200.0], &[80.0], 0.0, 1000.0), [1200.0]);
+    }
 }
