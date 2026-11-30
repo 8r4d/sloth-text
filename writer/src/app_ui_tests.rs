@@ -4392,3 +4392,42 @@ fn a_story_map_follows_threads_and_tracked_words_through_one_document() {
     let chosen: String = current_text(&mut harness).unwrap().chars().skip(picked.start).take(picked.len()).collect();
     assert_eq!(chosen, "brass lamp");
 }
+
+#[test]
+fn copying_from_the_notepad_in_split_leaves_the_main_editor_clickable() {
+    let dir = TempDir::new("cursor-notepad");
+    let mut harness = harness(project(&dir, "The main story goes here."));
+    let main = harness.state_mut().current().unwrap().id;
+    harness.state_mut().open_notepad();
+    harness.run_steps(5);
+    let pad = harness.state().project.as_ref().unwrap().notepad().unwrap().id.clone();
+    let pad_tab = harness.state_mut().tab_of(&pad).unwrap().id;
+    harness.state_mut().tab_of(&pad).unwrap().doc.text = "A line to copy from the bus.".into();
+    harness.run_steps(3);
+    // In the notepad: select, copy, and a right-click whose release never arrives.
+    harness.ctx.memory_mut(|m| m.request_focus(sloth_core::editor::editor_id(pad_tab)));
+    harness.run_steps(2);
+    sloth_core::editor::set_selection(&harness.ctx, pad_tab, 2..6);
+    harness.run_steps(2);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::C);
+    harness.event(egui::Event::Copy);
+    harness.run_steps(3);
+    let editors = |h: &Harness<'static, WriterApp>| h.query_all_by_label("Document text").map(|n| n.rect()).collect::<Vec<_>>();
+    let pad_rect = editors(&harness).into_iter().max_by(|a, b| a.left().total_cmp(&b.left())).unwrap();
+    harness.hover_at(pad_rect.center());
+    harness.event(egui::Event::PointerButton { pos: pad_rect.center(), button: egui::PointerButton::Secondary, pressed: true, modifiers: Default::default() });
+    harness.run_steps(3);
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    // A click in the main editor: it has the keyboard again.
+    let main_rect = editors(&harness).into_iter().min_by(|a, b| a.left().total_cmp(&b.left())).unwrap();
+    harness.hover_at(main_rect.center());
+    harness.run_steps(1);
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton { pos: main_rect.center(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+        harness.run_steps(1);
+    }
+    harness.run_steps(2);
+    assert!(harness.ctx.memory(|m| m.has_focus(sloth_core::editor::editor_id(main))));
+    assert!(sloth_core::editor::selection(&harness.ctx, main).is_some());
+}
