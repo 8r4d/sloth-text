@@ -1,7 +1,7 @@
 //! Sloth Writer's window: a start screen when no project is open; otherwise
 //! a toolbar, the binder on the left and the selected document's editor.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -180,6 +180,10 @@ pub struct WriterApp {
 
     /// Projects opened lately, newest first (see projects_ui.rs).
     recent: Vec<PathBuf>,
+    /// Where you were in each of them, to open there again.
+    places: BTreeMap<PathBuf, projects_ui::LastPlace>,
+    /// A cursor to put back once the document it's in is showing.
+    restore_cursor: Option<usize>,
     /// What each recent project's tile shows, once worked out.
     tile_facts: HashMap<PathBuf, Option<projects_ui::TileFacts>>,
     /// The start screen's facts (made when it's first shown), and how many
@@ -414,6 +418,8 @@ impl WriterApp {
             comparing: None,
             confirm_delete_snapshot: None,
             recent: cc.storage.and_then(|s| eframe::get_value(s, projects_ui::RECENT_KEY)).unwrap_or_default(),
+            places: cc.storage.and_then(|s| eframe::get_value(s, projects_ui::PLACES_KEY)).unwrap_or_default(),
+            restore_cursor: None,
             renaming_project: None,
             tile_facts: HashMap::new(),
             card_file: Default::default(),
@@ -577,6 +583,7 @@ impl WriterApp {
         self.last_sync = None;
         projects_ui::remember(&mut self.recent, &project.root);
         let first = first_document(&project.manifest.binder[0]);
+        let back = self.place_in(&project);
         self.stats = crate::stats::Stats::load(&project.root);
         if let Err(e) = crate::lock::take(&project.root) {
             self.error = Some(format!("Couldn't mark the project as open here: {e}"));
@@ -585,8 +592,17 @@ impl WriterApp {
         self.project = Some(project);
         self.count_all_words();
         self.ignore_glossary_spellings();
-        if let Some(id) = first {
-            self.select(id);
+        // Where you were last time, or the first document.
+        match back {
+            Some(place) => {
+                self.select(place.item);
+                self.restore_cursor = place.cursor;
+            }
+            None => {
+                if let Some(id) = first {
+                    self.select(id);
+                }
+            }
         }
     }
 
@@ -600,6 +616,7 @@ impl WriterApp {
         self.lock_lost = None;
         self.project = None;
         self.selected = None;
+        self.restore_cursor = None;
         self.docs = Tabs::new();
         self.open.clear();
         self.renaming = None;
@@ -2018,6 +2035,8 @@ impl eframe::App for WriterApp {
         sloth_core::markdown::set_scene_break(self.project.as_ref().and_then(|p| p.manifest.scene_break.as_deref()));
         self.shortcuts(&ctx);
         self.motion_style(&ctx);
+        self.put_cursor_back(&ctx);
+        self.remember_place(&ctx);
 
         // Look for outside changes when the window comes to the front, and
         // every couple of seconds while it's there. Before autosave below,
@@ -2115,6 +2134,9 @@ impl eframe::App for WriterApp {
         let root = self.project.as_ref().map(|p| p.root.clone());
         eframe::set_value(storage, LAST_PROJECT_KEY, &root);
         eframe::set_value(storage, projects_ui::RECENT_KEY, &self.recent);
+        let recent = &self.recent;
+        self.places.retain(|root, _| recent.contains(root));
+        eframe::set_value(storage, projects_ui::PLACES_KEY, &self.places);
         eframe::set_value(storage, settings_ui::SETTINGS_KEY, &self.settings);
     }
 }

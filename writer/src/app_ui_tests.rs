@@ -4298,3 +4298,33 @@ fn about_credits_its_maker_and_the_work_it_stands_on() {
         harness.render().unwrap().save(format!("{dir}/acknowledgements.png")).unwrap();
     }
 }
+
+// ----- reopening a project ---------------------------------------------------------------
+
+#[test]
+fn a_project_opens_again_where_you_were() {
+    let dir = TempDir::new("last-place");
+    let (p, _, scenes) = chapter_project(&dir);
+    fs::write(p.file_path(&scenes[1]).unwrap(), "Dear Mara, the ferry left without you.").unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().select(scenes[1].clone());
+    harness.run_steps(3);
+    let tab = harness.state_mut().current().unwrap().id;
+    sloth_core::editor::set_selection(&harness.ctx, tab, 11..11);
+    harness.run_steps(3);
+
+    // Closed and opened again: the letter, the cursor after "Dear Mara, ".
+    harness.state_mut().set_project(Project::open(&dir.0).unwrap());
+    harness.run_steps(3);
+    assert_eq!(harness.state().selected.as_deref(), Some(scenes[1].as_str()));
+    let tab = harness.state_mut().current().unwrap().id;
+    assert_eq!(sloth_core::editor::selection(&harness.ctx, tab), Some(11..11));
+
+    // Gone to the Trash since: the first document, as before.
+    let mut p = Project::open(&dir.0).unwrap();
+    p.trash(&scenes[1]).unwrap();
+    harness.state_mut().set_project(p);
+    harness.run_steps(3);
+    assert_ne!(harness.state().selected.as_deref(), Some(scenes[1].as_str()));
+    assert!(harness.state_mut().current().is_some(), "a document's open");
+}

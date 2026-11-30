@@ -16,6 +16,46 @@ use crate::stats::{self, Stats};
 pub(super) const RECENT_KEY: &str = "recent_projects";
 /// How many the start screen lists.
 const RECENT_MAX: usize = 10;
+/// Where you were in each recent project, remembered on this computer.
+pub(super) const PLACES_KEY: &str = "project_places";
+
+/// Where you were in a project, to go back to when it opens again: the
+/// item that was selected, and in a document, the cursor (a character
+/// index).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(super) struct LastPlace {
+    pub item: String,
+    pub cursor: Option<usize>,
+}
+
+impl WriterApp {
+    /// Note where you are in the open project (each frame: it's cheap).
+    pub(super) fn remember_place(&mut self, ctx: &egui::Context) {
+        let Some(project) = &self.project else { return };
+        let Some(item) = self.selected.clone() else { return };
+        let tab = self.open.get(&item).and_then(|&t| self.docs.get(t)).map(|t| t.id);
+        let cursor = tab.and_then(|t| sloth_core::editor::selection(ctx, t)).map(|r| r.start);
+        let place = LastPlace { item, cursor };
+        if self.places.get(&project.root) != Some(&place) {
+            self.places.insert(project.root.clone(), place);
+        }
+    }
+
+    /// Where to go in a project as it opens: where you were, if that's
+    /// still there (and not in the Trash).
+    pub(super) fn place_in(&self, project: &crate::project::Project) -> Option<LastPlace> {
+        self.places.get(&project.root).filter(|p| project.node(&p.item).is_some() && project.role_of(&p.item) != Some(Role::Trash)).cloned()
+    }
+
+    /// Put the cursor back where it was, once the document's open.
+    pub(super) fn put_cursor_back(&mut self, ctx: &egui::Context) {
+        let Some(at) = self.restore_cursor.take() else { return };
+        let Some(tab) = self.current() else { return };
+        let at = at.min(tab.doc.text.chars().count());
+        sloth_core::editor::set_selection(ctx, tab.id, at..at);
+        self.reveal = Some(at);
+    }
+}
 
 /// The Rename Project window's state.
 pub(super) struct Renaming {
