@@ -157,6 +157,9 @@ pub struct WriterApp {
     // Another copy of Writer and this one (see lock.rs).
     /// A project another copy has open, waiting for Open Anyway or Cancel.
     pending_open: Option<(PathBuf, crate::lock::Lock)>,
+    /// A deadline's document to go to in Focus mode once `pending_open`
+    /// is opened anyway.
+    focus_after_open: Option<String>,
     /// Another copy opened this project meanwhile: nothing is saved here.
     lock_lost: Option<crate::lock::Lock>,
     last_lock_beat: f64,
@@ -422,6 +425,7 @@ impl WriterApp {
             was_fullscreen: false,
             last_backup_check: 0.0,
             pending_open: None,
+            focus_after_open: None,
             lock_lost: None,
             last_lock_beat: 0.0,
             inspector_buffers: None,
@@ -1068,8 +1072,16 @@ impl WriterApp {
             Some(true) => {
                 self.pending_open = None;
                 self.open_project_anyway(&root);
+                if let Some(id) = self.focus_after_open.take()
+                    && self.project.as_ref().is_some_and(|p| p.root == root)
+                {
+                    self.focus_on_due(ctx, id);
+                }
             }
-            Some(false) => self.pending_open = None,
+            Some(false) => {
+                self.pending_open = None;
+                self.focus_after_open = None;
+            }
             None => {}
         }
     }

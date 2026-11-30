@@ -59,6 +59,10 @@ pub(super) struct Buffers {
     id: String,
     title: String,
     keywords: String,
+    /// The deadline as typed, read when the field's left.
+    deadline: String,
+    /// What was typed couldn't be read as a date.
+    deadline_unread: bool,
 }
 
 /// Word counts of documents that aren't open, by file, remembered until
@@ -218,6 +222,11 @@ pub fn opening(text: &str) -> String {
     out
 }
 
+/// A deadline as the inspector shows it: "Tue 15 Dec", or nothing.
+fn deadline_shown(deadline: Option<&str>) -> String {
+    deadline.and_then(crate::stats::parse_date).map(|d| crate::deadline::written(d, crate::stats::today())).unwrap_or_default()
+}
+
 /// Words as targets and compile count them: inline notes (`<!-- … -->`)
 /// and references (`[[…]]`) aren't part of the manuscript, so they don't
 /// count.
@@ -332,6 +341,8 @@ impl WriterApp {
                 id: id.clone(),
                 title: title.clone(),
                 keywords: meta.keywords.join(", "),
+                deadline: deadline_shown(meta.deadline.as_deref()),
+                deadline_unread: false,
             });
         }
 
@@ -503,6 +514,45 @@ impl WriterApp {
                             .collect();
                     }
                     ui.end_row();
+
+                    // When it's due (rare): its own tile on the start screen.
+                    if is_document && !is_profile && file.is_none() {
+                        ui.label("Deadline").on_hover_text("When it\u{2019}s due. A document with a deadline gets its own tile on the start screen (and card in the Card File), which opens it in Focus mode.");
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let today = crate::stats::today();
+                            let date = meta.deadline.as_deref().and_then(crate::stats::parse_date);
+                            if buffers.deadline_unread {
+                                ui.label(RichText::new("?").color(ui.visuals().warn_fg_color)).on_hover_text("Couldn\u{2019}t read that as a date. Try Dec 15, 2026-12-15, friday or in 2 weeks.");
+                            } else if let Some(date) = date {
+                                ui.weak(crate::deadline::how_soon(date, today));
+                            }
+                            let field = ui.add(
+                                egui::TextEdit::singleline(&mut buffers.deadline)
+                                    .hint_text("None (e.g. Dec 15)")
+                                    .desired_width(ui.available_width()),
+                            );
+                            if field.lost_focus() {
+                                let typed = buffers.deadline.trim();
+                                if typed.is_empty() {
+                                    meta.deadline = None;
+                                    buffers.deadline_unread = false;
+                                } else if let Some(d) = crate::deadline::parse(typed, today) {
+                                    meta.deadline = Some(d.format("%Y-%m-%d").to_string());
+                                    buffers.deadline = deadline_shown(meta.deadline.as_deref());
+                                    buffers.deadline_unread = false;
+                                } else {
+                                    buffers.deadline_unread = true;
+                                }
+                            } else if !field.has_focus() && !buffers.deadline_unread {
+                                // Changed elsewhere (cleared from the start screen, synced).
+                                let shown = deadline_shown(meta.deadline.as_deref());
+                                if buffers.deadline != shown {
+                                    buffers.deadline = shown;
+                                }
+                            }
+                        });
+                        ui.end_row();
+                    }
 
                     // Where it's published, say, with a button to go there.
                     if show_url {

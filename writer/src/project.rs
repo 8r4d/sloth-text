@@ -155,6 +155,10 @@ pub struct Meta {
     /// text, kept here to look back on or reopen.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub resolved: Vec<ResolvedComment>,
+    /// When a document is due (`2026-12-15`), rarely set. It then has its
+    /// own tile and card on the start screen, opening into Focus mode.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<String>,
 }
 
 /// A comment that was resolved: what it said, on what, and when.
@@ -2460,6 +2464,7 @@ mod tests {
             url: "https://example.com/the-harbour".into(),
             on_ipad: true,
             resolved: vec![ResolvedComment { passage: "too late".into(), words: "Earlier?".into(), on: "2026-11-30".into() }],
+            deadline: Some("2026-12-15".into()),
         };
         assert!(p.set_meta(&id, meta.clone()));
         assert!(!p.set_meta(&id, meta.clone()), "no change the second time");

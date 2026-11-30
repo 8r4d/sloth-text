@@ -14,7 +14,7 @@ use eframe::egui::{self, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use sloth_core::motion;
 
 use super::WriterApp;
-use super::projects_ui::{TileChoice, ago, facts_of, kind_color, project_menu, short_place, title_of};
+use super::projects_ui::{DueTile, TileChoice, ago, due_color, due_detail, due_menu, facts_of, kind_color, paint_calendar, project_menu, short_place, title_of};
 use crate::project::Kind;
 use crate::stats;
 
@@ -31,6 +31,19 @@ struct Card {
     title: String,
     kind: Kind,
     available: bool,
+    /// A document that's due, not a project: these come first, soonest
+    /// first, their tabs showing the day.
+    due: Option<DueTile>,
+}
+
+impl Card {
+    /// What's on its tab: the letter, or a deadline's day of the month.
+    fn tab(&self) -> String {
+        match &self.due {
+            Some(d) => chrono::Datelike::day(&d.due.date).to_string(),
+            None => letter(&self.title).to_string(),
+        }
+    }
 }
 
 const CARD: Vec2 = vec2(400.0, 176.0);
@@ -55,8 +68,12 @@ fn letter(title: &str) -> char {
 
 /// Where along the top edge a card's tab sits: by its letter, A at the
 /// left and Z at the right, as dividers in a card file are staggered.
-fn tab_x(card: Rect, title: &str) -> f32 {
-    let c = letter(title);
+/// (Deadlines, before A, at the left.)
+fn tab_x(card: Rect, of: &Card) -> f32 {
+    if of.due.is_some() {
+        return card.left() + 18.0;
+    }
+    let c = letter(&of.title);
     let at = if c.is_ascii_alphabetic() { (c as u8 - b'A') as f32 / 25.0 } else { 0.0 };
     card.left() + 18.0 + (card.width() - 36.0 - TAB.x) * at
 }
@@ -71,10 +88,17 @@ impl WriterApp {
                 let found = title_of(root);
                 let available = found.is_some();
                 let (title, kind) = found.unwrap_or_else(|| (root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), Kind::default()));
-                Card { root: root.clone(), title, kind, available }
+                Card { root: root.clone(), title, kind, available, due: None }
             })
             .collect();
         cards.sort_by_key(|c| c.title.to_lowercase());
+        // Documents that are due, in front of the A to Z.
+        let dues: Vec<Card> = self
+            .due_tiles()
+            .into_iter()
+            .map(|d| Card { root: d.root.clone(), title: d.due.title.clone(), kind: d.kind, available: true, due: Some(d) })
+            .collect();
+        cards.splice(0..0, dues);
         let count = cards.len();
         let state = &mut self.card_file;
         state.front = state.front.min(count - 1);
@@ -100,7 +124,7 @@ impl WriterApp {
                     egui::Event::Text(text) => {
                         if let Some(typed) = text.chars().next().filter(|c| c.is_alphanumeric()) {
                             let typed = typed.to_uppercase().next().unwrap_or(typed);
-                            state.front = cards.iter().position(|c| letter(&c.title) >= typed).unwrap_or(count - 1);
+                            state.front = cards.iter().position(|c| c.due.is_none() && letter(&c.title) >= typed).unwrap_or(count - 1);
                         }
                     }
                     _ => {}
@@ -162,9 +186,9 @@ impl WriterApp {
         let draw_back = |rect: Rect, card: Option<&Card>, back: f32| {
             let (fill, line) = (fill_for(back + 0.5), line_for(back));
             if let Some(card) = card {
-                let tab = Rect::from_min_size(pos2(tab_x(rect, &card.title), rect.bottom() - 1.0), TAB);
+                let tab = Rect::from_min_size(pos2(tab_x(rect, card), rect.bottom() - 1.0), TAB);
                 painter.rect(tab, egui::CornerRadius { nw: 0, ne: 0, sw: 5, se: 5 }, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
-                painter.text(tab.center() - vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, letter(&card.title), FontId::proportional(12.0), visuals.weak_text_color());
+                painter.text(tab.center() - vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, card.tab(), FontId::proportional(12.0), visuals.weak_text_color());
             }
             painter.rect(rect, 6.0, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
         };
@@ -228,17 +252,25 @@ impl WriterApp {
             }
             let rect = place(offset);
             let (fill, line) = (fill_for(offset), line_for(offset));
-            let accent = kind_color(card.kind).gamma_multiply(if card.available { 1.0 } else { 0.4 });
+            let accent = match &card.due {
+                Some(d) => due_color(&visuals, d.kind, d.due.date),
+                None => kind_color(card.kind).gamma_multiply(if card.available { 1.0 } else { 0.4 }),
+            };
 
-            // Its tab, with the letter.
-            let tab = Rect::from_min_size(pos2(tab_x(rect, &card.title), rect.top() - TAB.y + 1.0), TAB);
+            // Its tab, with the letter (a deadline's: the day).
+            let tab = Rect::from_min_size(pos2(tab_x(rect, card), rect.top() - TAB.y + 1.0), TAB);
             painter.rect(tab, egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
             painter.line_segment([tab.left_top() + vec2(5.0, 2.5), tab.right_top() + vec2(-5.0, 2.5)], Stroke::new(2.0, accent));
-            painter.text(tab.center() + vec2(0.0, 1.5), egui::Align2::CENTER_CENTER, letter(&card.title), FontId::proportional(12.0), visuals.strong_text_color());
+            painter.text(tab.center() + vec2(0.0, 1.5), egui::Align2::CENTER_CENTER, card.tab(), FontId::proportional(12.0), visuals.strong_text_color());
             // The card.
             painter.rect(rect, 6.0, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
 
-            if offset < 0.5 {
+            if offset < 0.5
+                && let Some(due) = &card.due
+            {
+                let fade = 1.0 - 2.0 * offset;
+                choice = due_card(ui, &painter, rect, response.id.with(("front", i)), due, accent, fade).map(|c| (card.root.clone(), c));
+            } else if offset < 0.5 {
                 let facts = self.tile_facts.entry(card.root.clone()).or_insert_with(|| facts_of(&card.root)).clone();
                 // Coming forward: its face shows as it arrives.
                 let fade = 1.0 - 2.0 * offset;
@@ -264,7 +296,11 @@ impl WriterApp {
             self.card_file.front = i;
         }
         if open_front && cards[front].available {
-            return Some((cards[front].root.clone(), TileChoice::Open));
+            let open = match &cards[front].due {
+                Some(d) => TileChoice::Focus(d.due.id.clone()),
+                None => TileChoice::Open,
+            };
+            return Some((cards[front].root.clone(), open));
         }
         choice
     }
@@ -333,5 +369,58 @@ fn front_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::
         choice = Some(TileChoice::Open);
     }
     response.context_menu(|ui| project_menu(ui, card.available, card.kind, &mut choice));
+    choice
+}
+
+/// A document that's due, as the front card: a calendar page for its date,
+/// the document's title, its project, how soon. A red line across the top,
+/// as on an index card, in the deadline's colour. Click to write in it.
+fn due_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::Id, tile: &DueTile, accent: Color32, fade: f32) -> Option<TileChoice> {
+    let due = &tile.due;
+    let visuals = ui.visuals().clone();
+    let strong = visuals.strong_text_color().gamma_multiply(fade);
+    let weak = visuals.weak_text_color().gamma_multiply(fade);
+    let inner = rect.shrink2(vec2(22.0, 16.0));
+
+    let response = ui.interact(rect, id, egui::Sense::click());
+    let when = crate::deadline::written(due.date, stats::today());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{}, due {when}, in {}", due.title, tile.project)));
+    let response = response.on_hover_text(format!("Due {when}: open it in Focus mode"));
+    let mut choice = None;
+    if response.clicked() {
+        choice = Some(TileChoice::Focus(due.id.clone()));
+    }
+    response.context_menu(|ui| due_menu(ui, &due.id, &mut choice));
+    if response.hovered() {
+        painter.rect_stroke(rect, 6.0, Stroke::new(1.5, accent.gamma_multiply(0.8 * fade)), egui::StrokeKind::Inside);
+    }
+
+    // The index card's ruled line under the heading.
+    let rule = rect.top() + 58.0;
+    painter.line_segment([pos2(rect.left() + 1.0, rule), pos2(rect.right() - 1.0, rule)], Stroke::new(1.0, accent.gamma_multiply(0.7 * fade)));
+    paint_calendar(ui, painter, Rect::from_min_size(inner.left_top(), vec2(36.0, 40.0)), due.date, accent, fade);
+
+    let fit = |text: &str, size: f32, c: Color32, width: f32| {
+        let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), FontId::proportional(size), c);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+        ui.fonts_mut(|f| f.layout_job(job))
+    };
+    let heading = fit(&format!("Due {when}"), 15.0, strong, inner.width() - 50.0);
+    painter.galley(pos2(inner.left() + 48.0, inner.top() + 2.0), heading, strong);
+    let project = fit(&format!("{} {}", tile.kind.icon(), tile.project), 11.5, weak, inner.width() - 50.0);
+    painter.galley(pos2(inner.left() + 48.0, inner.top() + 22.0), project, weak);
+
+    let title = fit(&due.title, 24.0, strong, inner.width());
+    painter.galley(pos2(inner.center().x - title.size().x / 2.0, rule + 18.0), title, strong);
+    let soon = if crate::deadline::urgency(due.date, stats::today()) == crate::deadline::Urgency::Later { weak } else { accent.gamma_multiply(fade) };
+    let detail = fit(&due_detail(due), 12.5, soon, inner.width());
+    let y = rule + 58.0;
+    painter.galley(pos2(inner.center().x - detail.size().x / 2.0, y), detail, soon);
+    if let Some(target) = due.target {
+        let bar = Rect::from_min_size(pos2(inner.left() + 60.0, y + 24.0), vec2(inner.width() - 120.0, 2.0));
+        painter.rect_filled(bar, 1.0, accent.gamma_multiply(0.2 * fade));
+        let done = (due.words as f32 / target as f32).clamp(0.0, 1.0);
+        painter.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * done, bar.height())), 1.0, accent.gamma_multiply(fade));
+    }
     choice
 }

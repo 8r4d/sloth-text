@@ -2620,6 +2620,59 @@ fn the_start_screen_greets_and_tiles_show_progress() {
     assert_eq!(facts, super::projects_ui::TileFacts::for_test(250, Some(1000), Some(crate::stats::today()), 3));
 }
 
+#[test]
+fn a_document_with_a_deadline_has_its_own_tile_and_opens_in_focus() {
+    let dir = TempDir::new("deadline");
+    let mut p = project(&dir, "The ferry was late again.");
+    let manuscript = p.manifest.binder[0].id.clone();
+    let id = p.add_document(&crate::project::Place::Into(manuscript), "Contest Entry").unwrap();
+    fs::write(p.file_path(&id).unwrap(), "Snow on the ferry deck.").unwrap();
+    let due = crate::stats::today() + chrono::Days::new(5);
+    let mut meta = p.node(&id).unwrap().meta.clone();
+    meta.deadline = Some(due.format("%Y-%m-%d").to_string());
+    meta.target_words = Some(1500);
+    p.set_meta(&id, meta);
+    p.save().unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().close_project();
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/deadline-tiles.png")).unwrap();
+    }
+
+    // Its own tile, before the project's: click it to write in it, in Focus mode.
+    harness.get_by_label_contains("Contest Entry, due").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().selected.as_deref(), Some(id.as_str()));
+    assert!(harness.state().focus_mode);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().set_focus_mode(&ctx, false);
+
+    // In the Card File, it's in front of the projects; Return opens it.
+    harness.state_mut().settings.start_view = crate::app::settings_ui::StartView::CardFile;
+    harness.state_mut().close_project();
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/deadline-card.png")).unwrap();
+    }
+    harness.get_by_label_contains("Contest Entry, due");
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert_eq!(harness.state().selected.as_deref(), Some(id.as_str()));
+    assert!(harness.state().focus_mode);
+    harness.state_mut().set_focus_mode(&ctx, false);
+
+    // Done: Clear Deadline takes it off the document and the screen.
+    harness.state_mut().close_project();
+    harness.run_steps(3);
+    let root = dir.0.clone();
+    harness.state_mut().act_on(&ctx, Some((root.clone(), super::projects_ui::TileChoice::ClearDeadline(id.clone()))));
+    harness.run_steps(3);
+    assert!(harness.query_by_label_contains("Contest Entry, due").is_none());
+    let reopened = Project::open(&root).unwrap();
+    assert_eq!(reopened.node(&id).unwrap().meta.deadline, None);
+}
+
 // ----- writing sprints -------------------------------------------------------------------
 
 #[test]

@@ -10,6 +10,7 @@ use eframe::egui::{self, RichText};
 use super::WriterApp;
 use super::settings_ui::StartView;
 use crate::project::{Kind, MANIFEST_FILE, Manifest, Role};
+use crate::deadline::{self, Due, Urgency};
 use crate::stats::{self, Stats};
 
 /// Where the recent projects are remembered between launches.
@@ -88,12 +89,14 @@ pub(super) struct TileFacts {
     pub(super) target: Option<u32>,
     pub(super) last: Option<chrono::NaiveDate>,
     pub(super) streak: u32,
+    /// Its documents with deadlines, soonest first.
+    pub(super) due: Vec<Due>,
 }
 
 impl TileFacts {
     #[cfg(test)]
     pub(super) fn for_test(words: u32, target: Option<u32>, last: Option<chrono::NaiveDate>, streak: u32) -> Self {
-        Self { words, target, last, streak }
+        Self { words, target, last, streak, due: Vec::new() }
     }
 }
 
@@ -109,7 +112,8 @@ pub(super) fn facts_of(root: &Path) -> Option<TileFacts> {
         .sum();
     let log = Stats::load(root);
     let last = log.days.iter().rev().find(|(_, w)| **w > 0).and_then(|(day, _)| stats::parse_date(day));
-    Some(TileFacts { words, target: manifest.goals.total.filter(|&t| t > 0), last, streak: log.streak(stats::today(), manifest.goals.daily) })
+    let due = crate::deadline::due_in(root, &manifest);
+    Some(TileFacts { words, target: manifest.goals.total.filter(|&t| t > 0), last, streak: log.streak(stats::today(), manifest.goals.daily), due })
 }
 
 /// "today", "yesterday", "3 days ago", "2 weeks ago", "5 months ago".
@@ -160,6 +164,127 @@ pub(super) enum TileChoice {
     Open,
     Forget,
     Kind(Kind),
+    /// A document that's due: open the project at it, in Focus mode.
+    Focus(String),
+    /// Take a document's deadline off (it's done).
+    ClearDeadline(String),
+}
+
+/// A document that's due, from one of the recent projects.
+pub(super) struct DueTile {
+    pub(super) root: PathBuf,
+    pub(super) project: String,
+    pub(super) kind: Kind,
+    pub(super) due: Due,
+}
+
+/// The colour a deadline is drawn in: the project's, until it's close
+/// (amber) or past (red).
+pub(super) fn due_color(visuals: &egui::Visuals, kind: Kind, date: chrono::NaiveDate) -> egui::Color32 {
+    match deadline::urgency(date, stats::today()) {
+        Urgency::Overdue => visuals.error_fg_color,
+        Urgency::Soon => visuals.warn_fg_color,
+        Urgency::Later => kind_color(kind),
+    }
+}
+
+/// A page torn from a calendar: the month on a band in `accent`, the day
+/// big beneath it.
+pub(super) fn paint_calendar(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, date: chrono::NaiveDate, accent: egui::Color32, fade: f32) {
+    let visuals = ui.visuals();
+    let line = visuals.widgets.noninteractive.bg_stroke.color.gamma_multiply(fade);
+    painter.rect(rect, 4.0, visuals.extreme_bg_color, egui::Stroke::new(1.0, line), egui::StrokeKind::Inside);
+    let band = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), rect.height() * 0.32));
+    painter.rect_filled(band, egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, accent.gamma_multiply(fade));
+    let month = date.format("%b").to_string().to_uppercase();
+    painter.text(band.center(), egui::Align2::CENTER_CENTER, month, egui::FontId::proportional(band.height() * 0.62), visuals.extreme_bg_color);
+    let below = egui::Rect::from_min_max(egui::pos2(rect.left(), band.bottom()), rect.max);
+    painter.text(below.center(), egui::Align2::CENTER_CENTER, chrono::Datelike::day(&date).to_string(), egui::FontId::proportional(below.height() * 0.62), visuals.strong_text_color().gamma_multiply(fade));
+}
+
+/// A deadline's right-click menu.
+pub(super) fn due_menu(ui: &mut egui::Ui, id: &str, choice: &mut Option<TileChoice>) {
+    if ui.button("Open in Focus Mode").clicked() {
+        *choice = Some(TileChoice::Focus(id.to_owned()));
+        ui.close();
+    }
+    if ui.button("Open Project").clicked() {
+        *choice = Some(TileChoice::Open);
+        ui.close();
+    }
+    ui.separator();
+    if ui.button("Clear Deadline").on_hover_text("It\u{2019}s done (or off): take the deadline off the document, and its tile off this screen").clicked() {
+        *choice = Some(TileChoice::ClearDeadline(id.to_owned()));
+        ui.close();
+    }
+}
+
+/// What a deadline's tile and card say under the title: how soon, and the
+/// words against its target if it has one.
+pub(super) fn due_detail(due: &Due) -> String {
+    let soon = deadline::how_soon(due.date, stats::today());
+    match due.target {
+        Some(t) => format!("{soon} \u{b7} {} of {}", stats::thousands(due.words), stats::thousands(t)),
+        None if due.words > 0 => format!("{soon} \u{b7} {} words", stats::thousands(due.words)),
+        None => soon,
+    }
+}
+
+/// A document that's due, as a tile: a calendar page for its date, the
+/// document's title and project, and how soon. Click to write in it.
+fn due_tile(ui: &mut egui::Ui, tile: &DueTile) -> Option<TileChoice> {
+    let due = &tile.due;
+    let (rect, response) = ui.allocate_exact_size(TILE, egui::Sense::click());
+    let when = deadline::written(due.date, stats::today());
+    let summary = format!("{}, due {when}, in {}", due.title, tile.project);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &summary));
+    let response = response.on_hover_text(format!("Due {when}: open it in Focus mode\n{}", tile.root.display()));
+    let mut choice = None;
+    if response.clicked() {
+        choice = Some(TileChoice::Focus(due.id.clone()));
+    }
+    response.context_menu(|ui| due_menu(ui, &due.id, &mut choice));
+
+    if ui.is_rect_visible(rect) {
+        let hovered = response.hovered();
+        let accent = due_color(ui.visuals(), tile.kind, due.date);
+        let painter = ui.painter_at(rect.expand(2.0));
+        // Paper rather than the project's tint: it's a document, not a project.
+        let line = if hovered { accent.gamma_multiply(0.9) } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
+        painter.rect(rect, 10.0, ui.visuals().extreme_bg_color, egui::Stroke::new(if hovered { 1.5 } else { 1.0 }, line), egui::StrokeKind::Inside);
+        // The accent: a strip down the left edge.
+        let strip = egui::Rect::from_min_max(rect.left_top() + egui::vec2(0.0, 10.0), egui::pos2(rect.left() + 3.0, rect.bottom() - 10.0));
+        painter.rect_filled(strip, 1.5, accent);
+
+        let inner = rect.shrink2(egui::vec2(14.0, 12.0));
+        paint_calendar(ui, &painter, egui::Rect::from_min_size(inner.left_top(), egui::vec2(34.0, 38.0)), due.date, accent, 1.0);
+        let line = |text: &str, size: f32, text_color: egui::Color32| {
+            let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), egui::FontId::proportional(size), text_color);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(inner.width());
+            ui.fonts_mut(|f| f.layout_job(job))
+        };
+        let strong = ui.visuals().strong_text_color();
+        let weak = ui.visuals().weak_text_color();
+        // The project, by the calendar.
+        let mut job = egui::text::LayoutJob::simple_singleline(format!("{} {}", tile.kind.icon(), tile.project), egui::FontId::proportional(10.5), weak);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(inner.width() - 44.0);
+        let project = ui.fonts_mut(|f| f.layout_job(job));
+        painter.galley(egui::pos2(inner.left() + 44.0, inner.top() + 2.0), project, weak);
+
+        let title = line(&due.title, 15.0, strong);
+        let soon_color = if deadline::urgency(due.date, stats::today()) == Urgency::Later { weak } else { accent };
+        let detail = line(&due_detail(due), 11.0, soon_color);
+        let detail_top = inner.bottom() - detail.size().y;
+        painter.galley(egui::pos2(inner.left(), detail_top - 2.0 - title.size().y), title, strong);
+        painter.galley(egui::pos2(inner.left(), detail_top), detail, soon_color);
+        if let Some(target) = due.target {
+            let bar = egui::Rect::from_min_max(egui::pos2(rect.left() + 10.0, rect.bottom() - 5.0), egui::pos2(rect.right() - 10.0, rect.bottom() - 3.0));
+            painter.rect_filled(bar, 1.0, accent.gamma_multiply(0.18));
+            let done = (due.words as f32 / target as f32).clamp(0.0, 1.0);
+            painter.rect_filled(egui::Rect::from_min_size(bar.min, egui::vec2(bar.width() * done, bar.height())), 1.0, accent.gamma_multiply(0.85));
+        }
+    }
+    choice
 }
 
 /// One recent project as a tile: its icon in its kind's colour, title,
@@ -302,13 +427,33 @@ impl WriterApp {
         ui.add_space(6.0);
         if self.settings.start_view == StartView::CardFile {
             let choice = self.card_file(ui);
-            self.act_on(choice);
+            self.act_on(ui.ctx(), choice);
             return;
         }
         let mut open = None;
         let mut forget = None;
         let mut new_kind = None;
         let gap = 10.0;
+        // Documents that are due first, soonest first, as their own tiles.
+        let dues = self.due_tiles();
+        let mut due_choice = None;
+        if !dues.is_empty() {
+            let columns = (((ui.available_width() + gap) / (TILE.x + gap)) as usize).clamp(1, 4).min(dues.len());
+            for row in dues.chunks(columns) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    let width = row.len() as f32 * (TILE.x + gap) - gap;
+                    ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                    for tile in row {
+                        if let Some(c) = due_tile(ui, tile) {
+                            due_choice = Some((tile.root.clone(), c));
+                        }
+                    }
+                });
+                ui.add_space(gap - ui.spacing().item_spacing.y);
+            }
+            ui.add_space(gap);
+        }
         let columns = (((ui.available_width() + gap) / (TILE.x + gap)) as usize).clamp(1, 4).min(self.recent.len());
         for row in self.recent.chunks(columns) {
             ui.horizontal(|ui| {
@@ -321,7 +466,7 @@ impl WriterApp {
                         Some(TileChoice::Open) => open = Some(root.clone()),
                         Some(TileChoice::Forget) => forget = Some(root.clone()),
                         Some(TileChoice::Kind(kind)) => new_kind = Some((root.clone(), kind)),
-                        None => {}
+                        Some(TileChoice::Focus(_) | TileChoice::ClearDeadline(_)) | None => {}
                     }
                 }
             });
@@ -331,14 +476,60 @@ impl WriterApp {
             (Some(root), _, _) => Some((root, TileChoice::Open)),
             (_, Some(root), _) => Some((root, TileChoice::Forget)),
             (_, _, Some((root, kind))) => Some((root, TileChoice::Kind(kind))),
-            _ => None,
+            _ => due_choice,
         };
-        self.act_on(choice);
+        self.act_on(ui.ctx(), choice);
+    }
+
+    /// The documents due in the recent projects, soonest first.
+    pub(super) fn due_tiles(&mut self) -> Vec<DueTile> {
+        let mut out = Vec::new();
+        for root in &self.recent {
+            let facts = self.tile_facts.entry(root.clone()).or_insert_with(|| facts_of(root));
+            let Some(facts) = facts.as_ref().filter(|f| !f.due.is_empty()) else { continue };
+            let Some((project, kind)) = title_of(root) else { continue };
+            for due in &facts.due {
+                out.push(DueTile { root: root.clone(), project: project.clone(), kind, due: due.clone() });
+            }
+        }
+        out.sort_by(|a, b| a.due.date.cmp(&b.due.date));
+        out
+    }
+
+    /// After opening a project from a deadline: its document, in Focus
+    /// mode (at the end of the text, unless you were somewhere in it).
+    pub(super) fn focus_on_due(&mut self, ctx: &egui::Context, id: String) {
+        let Some(project) = &self.project else { return };
+        if project.node(&id).is_none() {
+            return;
+        }
+        if self.selected.as_deref() != Some(id.as_str()) {
+            self.select(id);
+            self.restore_cursor = Some(usize::MAX);
+        }
+        self.set_focus_mode(ctx, true);
     }
 
     /// Do what was chosen on a recent project's tile or card.
-    fn act_on(&mut self, choice: Option<(PathBuf, TileChoice)>) {
+    pub(super) fn act_on(&mut self, ctx: &egui::Context, choice: Option<(PathBuf, TileChoice)>) {
         match choice {
+            Some((root, TileChoice::Focus(id))) => {
+                self.open_project(&root);
+                if self.pending_open.is_some() {
+                    // Open in another copy of Writer: once it's opened anyway.
+                    self.focus_after_open = Some(id);
+                } else if self.project.as_ref().is_some_and(|p| p.root == root) {
+                    self.focus_on_due(ctx, id);
+                }
+            }
+            Some((root, TileChoice::ClearDeadline(id))) => {
+                if let crate::lock::Holder::Other(lock) = crate::lock::holder(&root) {
+                    self.error = Some(format!("That project is open on {}: clear the deadline there (in the inspector).", lock.host));
+                } else if let Err(e) = deadline::clear_in(&root, &id) {
+                    self.error = Some(format!("Couldn't clear the deadline: {e}"));
+                }
+                self.tile_facts.remove(&root);
+            }
             Some((root, TileChoice::Kind(kind))) => {
                 if let Err(e) = crate::project::set_kind_of(&root, kind) {
                     self.error = Some(format!("Couldn't change the project's icon: {e}"));

@@ -19,6 +19,7 @@ mod glossary;
 mod grammar;
 mod guide;
 mod crash_log;
+mod deadline;
 mod essay;
 mod facts;
 mod icons;
