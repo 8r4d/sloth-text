@@ -2814,8 +2814,12 @@ fn the_first_comment_near_the_end_keeps_the_place() {
     harness.key_press_modifiers(sloth_core::keys::OPT_CMD, egui::Key::K);
     harness.run_steps(10);
     assert!(current_text(&mut harness).unwrap().ends_with("The {==lamp==}{>><<} stayed on."));
-    // Its card is only drawn while its passage is in view: still there.
-    harness.get_by_label("Resolve");
+    // Still scrolled down to it: the text's top is far above the window.
+    // (Not by looking for its card: where the last line lands, right at
+    // the bottom edge or just inside it, depends on the fonts each
+    // system has.)
+    let top = harness.get_by_label("Document text").rect().top();
+    assert!(top < -500.0, "the text starts at {top}: scrolled back to the top");
     if let Ok(dir) = std::env::var("SHOT_DIR") {
         harness.render().unwrap().save(format!("{dir}/comment.png")).unwrap();
     }
