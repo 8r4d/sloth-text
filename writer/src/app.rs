@@ -1654,6 +1654,7 @@ impl WriterApp {
         let status = self.status.as_ref().map(|(message, _)| message.clone());
         let today = self.today_summary();
         let (written, goal) = self.today_goal();
+        let comments = self.current().map_or(0, |t| sloth_core::markdown::comments(&t.doc.text).len());
         egui::Panel::bottom(egui::Id::unique("status")).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let plural = |n: usize| if n == 1 { "word" } else { "words" };
@@ -1678,6 +1679,16 @@ impl WriterApp {
                     let chip = egui::Button::new(egui::RichText::new("Style shown").small()).frame(false);
                     if ui.add(chip).on_hover_text(sloth_core::keys::shown("Clich\u{e9}s, wordy phrases, tense slips and more are underlined; hover one to see why. Click (or \u{2325}\u{2318}Y) to hide them. More \u{2192} Style\u{2026} chooses what to look for.")).clicked() {
                         self.toggle_style();
+                    }
+                }
+                if comments > 0 {
+                    ui.separator();
+                    let hidden = self.settings.hide_comments;
+                    let label = format!("{comments} comment{}{}", if comments == 1 { "" } else { "s" }, if hidden { " hidden" } else { "" });
+                    let chip = egui::Button::new(egui::RichText::new(label).small()).frame(false);
+                    let hint = if hidden { "Show the comment cards beside the text" } else { "Put the comment cards away, for more room (their passages stay tinted)" };
+                    if ui.add(chip).on_hover_text(hint).clicked() {
+                        self.settings.hide_comments = !hidden;
                     }
                 }
                 if self.settings.show_repetition {
@@ -1748,6 +1759,7 @@ impl WriterApp {
         let highlights = Highlights { all: &matches, current: self.find.current.clone(), marks: &marks, anchors: &anchors, fixes: &fixes };
         let reveal = self.reveal.take();
         let mut split = None;
+        let show_cards = !self.settings.hide_comments;
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(ui.visuals().extreme_bg_color).inner_margin(egui::Margin::symmetric(24, 16)))
             .show(ui, |ui| {
@@ -1774,7 +1786,7 @@ impl WriterApp {
                         }
                         // With comments, the text leaves room for their column.
                         let full = ui.available_rect_before_wrap();
-                        let column = (!anchors.is_empty()).then(|| {
+                        let column = (show_cards && !anchors.is_empty()).then(|| {
                             egui::Rect::from_min_max(egui::pos2(full.right() - comments_ui::COLUMN, full.top()), full.max)
                         });
                         // Always in the same child, comments or not: the

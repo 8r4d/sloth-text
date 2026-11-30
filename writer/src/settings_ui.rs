@@ -66,6 +66,9 @@ pub struct WriterSettings {
     pub hide_markdown: bool,
     /// Copy and cut as formatted text (bold, italics) rather than Markdown.
     pub copy_formatted: bool,
+    /// Comment cards out of the way (the passages stay tinted); the
+    /// status bar's comments chip brings them back.
+    pub hide_comments: bool,
     /// Underline misspelled words (the Mac's spell checker).
     pub spell_check: bool,
     /// When to keep the line being typed in the middle of the screen.
@@ -136,6 +139,7 @@ impl Default for WriterSettings {
             show_markdown: true,
             hide_markdown: false,
             copy_formatted: false,
+            hide_comments: false,
             spell_check: true,
             typewriter: Typewriter::FocusMode,
             notes_height: 140.0,

@@ -2771,9 +2771,31 @@ fn a_comment_on_a_passage_is_written_in_the_margin_and_resolved() {
     // Not words of the document.
     assert_eq!(crate::app::inspector::count_words(&current_text(&mut harness).unwrap()), 5);
 
+    // The status bar's chip puts the cards away and brings them back.
+    harness.get_by_label("1 comment").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Resolve").is_none(), "cards away");
+    harness.get_by_label("1 comment hidden").click();
+    harness.run_steps(3);
+
     harness.get_by_label("Resolve").click();
     harness.run_steps(3);
     assert_eq!(current_text(&mut harness).as_deref(), Some("She left the lamp on."));
+
+    // Kept with the document, and reopened from the inspector.
+    let doc = harness.state().selected.clone().unwrap();
+    let resolved = harness.state().project.as_ref().unwrap().node(&doc).unwrap().meta.resolved.clone();
+    assert_eq!((resolved[0].passage.as_str(), resolved[0].words.as_str()), ("left the lamp", "Why would she?"));
+    harness.get_by_label("Resolved Comments (1)").click();
+    harness.run_steps(3);
+    harness.get_by_label("Why would she?");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/resolved.png")).unwrap();
+    }
+    harness.get_by_label("Reopen").click();
+    harness.run_steps(3);
+    assert_eq!(current_text(&mut harness).as_deref(), Some("She {==left the lamp==}{>>Why would she?<<} on."));
+    assert!(harness.state().project.as_ref().unwrap().node(&doc).unwrap().meta.resolved.is_empty());
 }
 
 #[test]

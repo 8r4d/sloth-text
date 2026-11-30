@@ -151,6 +151,21 @@ pub struct Meta {
     /// Synced to the helper for editing in a web browser (a folder: everything in it).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub on_ipad: bool,
+    /// Comments resolved in a document, oldest first: taken out of the
+    /// text, kept here to look back on or reopen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub resolved: Vec<ResolvedComment>,
+}
+
+/// A comment that was resolved: what it said, on what, and when.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResolvedComment {
+    /// The words it was on (empty for a comment at a point).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub passage: String,
+    pub words: String,
+    /// When, as 2026-11-30.
+    pub on: String,
 }
 
 impl Meta {
@@ -2222,6 +2237,7 @@ mod tests {
             tracker: TrackRules { away: Some(5), open_on_purpose: true, ..TrackRules::default() },
             url: "https://example.com/the-harbour".into(),
             on_ipad: true,
+            resolved: vec![ResolvedComment { passage: "too late".into(), words: "Earlier?".into(), on: "2026-11-30".into() }],
         };
         assert!(p.set_meta(&id, meta.clone()));
         assert!(!p.set_meta(&id, meta.clone()), "no change the second time");

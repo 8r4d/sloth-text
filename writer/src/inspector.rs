@@ -595,6 +595,46 @@ impl WriterApp {
                 .flatten();
         }
 
+        // Comments resolved here, newest first, to look back on or reopen.
+        if is_document && !meta.resolved.is_empty() {
+            let (mut reopen, mut forget) = (None, None);
+            let title = format!("Resolved Comments ({})", meta.resolved.len());
+            section(ui, &title, "resolved-comments", false, |ui| {
+                for (i, r) in meta.resolved.iter().enumerate().rev() {
+                    ui.add_space(4.0);
+                    if !r.passage.is_empty() {
+                        let quoted: String = r.passage.chars().take(70).collect();
+                        let more = if r.passage.chars().count() > 70 { "\u{2026}" } else { "" };
+                        ui.add(egui::Label::new(RichText::new(format!("\u{201c}{quoted}{more}\u{201d}")).small().italics().weak()).wrap());
+                    }
+                    ui.add(egui::Label::new(&r.words).wrap());
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(&r.on).small().weak());
+                        if ui.small_button("Reopen").on_hover_text("Put it back in the text: on its words if they're still there, otherwise at the cursor").clicked() {
+                            reopen = Some(i);
+                        }
+                        if ui.small_button("Remove").on_hover_text("Forget it for good").clicked() {
+                            forget = Some(i);
+                        }
+                    });
+                }
+            });
+            if let Some(i) = forget {
+                meta.resolved.remove(i);
+            }
+            let ctx = ui.ctx().clone();
+            if let Some(i) = reopen
+                && let Some(tab) = self.tab_of(&id)
+            {
+                let r = meta.resolved.remove(i);
+                let cursor = sloth_core::editor::selection(&ctx, tab.id).map_or(tab.doc.text.len(), |s| {
+                    tab.doc.text.char_indices().nth(s.start).map_or(tab.doc.text.len(), |(at, _)| at)
+                });
+                tab.doc.text = super::comments_ui::reopen(&tab.doc.text, &r, cursor);
+                self.settings.hide_comments = false;
+            }
+        }
+
         if let Some(project) = self.project.as_mut()
             && project.set_meta(&id, meta)
         {

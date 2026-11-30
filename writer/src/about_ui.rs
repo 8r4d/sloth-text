@@ -126,7 +126,7 @@ const TIPS: &[&str] = &[
     "Give documents keywords in the inspector, then filter a folder's corkboard or outline by one (the menu beside Outline) to see everything that has it, across chapters. A globe on a card means it has a web address: click it to open the post.",
     "Wrote several pieces in one document? Right-click it in the binder and choose Break Up\u{2026}: each part, from a heading or a scene break, becomes a document of its own. Combine into One Document\u{2026} (on a folder) and Combine with Next\u{2026} put them back together. For essays, tick Documents \u{2192} Their titles as headings in Compile.",
     "\u{2318}1 shows a folder (or the one the open document is in) as Slothenings: all its documents as one text to read and write through. \u{2318}2 is the corkboard, \u{2318}3 the outline.",
-    "Comment on a passage: select it and press \u{2325}\u{2318}K. The comment goes in the margin beside it; Resolve takes it away and leaves the words.",
+    "Comment on a passage: select it and press \u{2325}\u{2318}K. The comment goes in the margin beside it; Resolve takes it out of the text and keeps it under Resolved Comments in the inspector, to reopen. Short of room? Click the comments count in the status bar to put the cards away.",
     "\u{2325}\u{2318}R highlights repeated words: echoes close together are tinted, and the words on your watch list (App Settings \u{2192} Writing) underlined.",
     "For a burst of writing, click Sprint in the status bar and pick a time. The words you write in it are counted, and Statistics keeps the week's sprints.",
     "In Focus mode (\u{2325}\u{2318}F), the paragraph you're writing stays bright and the rest fade back. Turn that off in App Settings \u{2192} Writing.",

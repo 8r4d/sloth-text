@@ -298,6 +298,17 @@ fn merge_meta(base: Option<&Meta>, ours: &Meta, theirs: &Meta, there: &str) -> (
                 if key == "notes" {
                     let (m, th) = (mine.as_str().unwrap_or(""), other.as_str().unwrap_or(""));
                     Value::String(format!("{m}\n\n[From {there}]\n{th}"))
+                } else if key == "resolved" {
+                    // Resolved comments too: each side's, once.
+                    let (was, m, th) = (was.as_ref().and_then(Value::as_array), mine.as_array(), other.as_array());
+                    let gone = |v: &Value, side: Option<&Vec<Value>>| was.is_some_and(|w| w.contains(v)) && !side.is_some_and(|s| s.contains(v));
+                    let mut all: Vec<Value> = m.into_iter().flatten().filter(|v| !gone(v, th)).cloned().collect();
+                    for v in th.into_iter().flatten() {
+                        if !all.contains(v) && !gone(v, m) {
+                            all.push(v.clone());
+                        }
+                    }
+                    if all.is_empty() { Value::Null } else { Value::Array(all) }
                 } else {
                     notes.push(format!("Its {} was changed on both computers: kept this one's; {there} had {}.", field_name(key), describe(&other)));
                     mine
@@ -452,6 +463,25 @@ mod tests {
         let m = run(&p.manifest, &ours, &theirs);
         let notes = &node(&m.manifest, &a).meta.notes;
         assert!(notes.contains("Check the tide tables.") && notes.contains("Mara's coat is blue."), "{notes}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn comments_resolved_on_both_are_all_kept() {
+        let (p, dir) = base();
+        let a = id_of(&p.manifest, "A");
+        let r = |words: &str| crate::project::ResolvedComment { passage: "the lamp".into(), words: words.into(), on: "2026-11-30".into() };
+        let p = { let mut p = p.clone_for_test(); p.node_mut_for_test(&a).meta.resolved = vec![r("Old one"), r("Forgotten there")]; p };
+        let ours = side(&p, |p| p.node_mut_for_test(&a).meta.resolved.push(r("Why?")));
+        let theirs = side(&p, |p| {
+            let m = &mut p.node_mut_for_test(&a).meta.resolved;
+            m.retain(|c| c.words != "Forgotten there");
+            m.push(r("Too dark."));
+        });
+        let m = run(&p.manifest, &ours, &theirs);
+        let words: Vec<&str> = node(&m.manifest, &a).meta.resolved.iter().map(|c| c.words.as_str()).collect();
+        assert_eq!(words, ["Old one", "Why?", "Too dark."], "both added, the one removed there stays gone");
+        assert!(m.clashes.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 

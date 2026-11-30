@@ -5,14 +5,17 @@
 //! passage and keeps the marks out of sight except in the paragraph you're
 //! writing; here each comment gets a card in a column beside the text,
 //! level with its passage: the passage quoted (click to go to it), the
-//! comment to read and write, and Resolve, which takes the comment away
-//! and leaves the words.
+//! comment to read and write, and Resolve, which takes the comment out of
+//! the text (the words stay) and keeps it in the document's `Meta`, where
+//! the inspector lists it to reopen. The status bar's count of comments
+//! puts the cards away and brings them back.
 
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, UiBuilder, Vec2};
 use sloth_core::editor;
 use sloth_core::markdown::{self, Comment};
 
 use super::WriterApp;
+use crate::project::ResolvedComment;
 
 /// The comments column's width, and the gap before it.
 pub(super) const COLUMN: f32 = 230.0;
@@ -36,6 +39,8 @@ impl WriterApp {
         let Some(tab) = self.current() else { return };
         let id = tab.id;
         editor::add_comment(ctx, id, &mut tab.doc.text);
+        // Its card is where it's written.
+        self.settings.hide_comments = false;
     }
 
     /// The cards, in `column`, each level with its passage (`tops`, as the
@@ -95,6 +100,20 @@ impl WriterApp {
                 let c = &list[i];
                 let keep = c.passage.as_ref().map_or("", |p| &text[p.clone()]);
                 tab.doc.text.replace_range(c.whole.clone(), keep);
+                // Kept with the document, to look back on or reopen (an
+                // empty one isn't worth keeping).
+                let words = text[c.words.clone()].trim();
+                if !words.is_empty()
+                    && let Some(doc) = self.selected.clone()
+                    && let Some(project) = self.project.as_mut()
+                    && let Some(node) = project.node(&doc)
+                {
+                    let mut meta = node.meta.clone();
+                    meta.resolved.push(ResolvedComment { passage: keep.to_owned(), words: words.to_owned(), on: crate::stats::today().to_string() });
+                    if project.set_meta(&doc, meta) {
+                        self.manifest_dirty = true;
+                    }
+                }
             }
             CardAction::Show(i) => {
                 let p = list[i].passage.clone().unwrap_or(list[i].whole.clone());
@@ -105,6 +124,27 @@ impl WriterApp {
             }
         }
     }
+}
+
+/// `text` with a resolved comment back in: on the first place its words
+/// are (and not already commented on), or else at `cursor` (a byte
+/// offset), on its own.
+pub(super) fn reopen(text: &str, r: &ResolvedComment, cursor: usize) -> String {
+    let words = r.words.replace("<<}", "<< }");
+    let taken = markdown::comments(text);
+    let free = |at: usize| !taken.iter().any(|c| c.whole.start < at + r.passage.len() && at < c.whole.end);
+    let mut out = text.to_owned();
+    match text.match_indices(r.passage.as_str()).map(|(at, _)| at).find(|&at| !r.passage.is_empty() && free(at)) {
+        Some(at) => out.replace_range(at..at + r.passage.len(), &format!("{{=={}==}}{{>>{words}<<}}", r.passage)),
+        None => {
+            let mut at = cursor.min(text.len());
+            while !text.is_char_boundary(at) {
+                at -= 1;
+            }
+            out.insert_str(at, &format!("{{>>{words}<<}}"));
+        }
+    }
+    out
 }
 
 /// Space between cards.
@@ -171,7 +211,7 @@ fn comment_card(ui: &mut egui::Ui, text: &str, c: &Comment, i: usize, focus: boo
             }
             ui.horizontal(|ui| {
                 let resolve = egui::Button::new(RichText::new("Resolve").small()).frame(false);
-                if ui.add(resolve).on_hover_text("Take the comment away (the words stay)").clicked() {
+                if ui.add(resolve).on_hover_text("Take it out of the text (the words stay); it's kept under Resolved Comments in the inspector").clicked() {
                     *action = Some(CardAction::Resolve(i));
                 }
                 if c.passage.is_none() {
@@ -188,7 +228,19 @@ fn comment_card(ui: &mut egui::Ui, text: &str, c: &Comment, i: usize, focus: boo
 
 #[cfg(test)]
 mod tests {
-    use super::card_tops;
+    use super::{card_tops, reopen};
+    use crate::project::ResolvedComment;
+
+    #[test]
+    fn a_resolved_comment_reopens_on_its_words_or_at_the_cursor() {
+        let r = |passage: &str| ResolvedComment { passage: passage.into(), words: "Why?".into(), on: "2026-11-30".into() };
+        let text = "The {==lamp==}{>>On?<<} and the lamp.";
+        // The first lamp has a comment already: the second.
+        assert_eq!(reopen(text, &r("lamp"), 0), "The {==lamp==}{>>On?<<} and the {==lamp==}{>>Why?<<}.");
+        // Words that are gone, or none: at the cursor.
+        assert_eq!(reopen("Rain.", &r("the lamp"), 4), "Rain{>>Why?<<}.");
+        assert_eq!(reopen("Rain.", &r(""), 99), "Rain.{>>Why?<<}");
+    }
 
     #[test]
     fn cards_stay_level_pushed_down_and_pulled_up_at_the_bottom() {
