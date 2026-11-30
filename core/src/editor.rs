@@ -475,7 +475,8 @@ fn space_paragraphs(galley: std::sync::Arc<egui::Galley>, gap: f32) -> std::sync
     let mut offset = 0.0;
     for row in &mut spaced.rows {
         row.pos.y += offset;
-        if row.ends_with_newline && !row.row.glyphs.is_empty() {
+        // Not after a row hidden away (a line of notes and tags).
+        if row.ends_with_newline && !row.row.glyphs.is_empty() && row.row.size.y >= 1.0 {
             offset += gap;
         }
     }
@@ -1630,12 +1631,17 @@ fn build_layout(
     for m in &marks {
         cuts.extend([m.range.start, m.range.end]);
     }
+    // Notes and tags to hide, with the spaces and line breaks they'd leave.
+    let asides = if asides_shown.is_some() { markdown::aside_ranges(text) } else { Vec::new() };
+    for r in &asides {
+        cuts.extend([r.start, r.end]);
+    }
     cuts.retain(|&c| c <= text.len() && text.is_char_boundary(c));
     cuts.sort_unstable();
     cuts.dedup();
 
     let mut job = LayoutJob::default();
-    let (mut si, mut bi, mut mi, mut ki) = (0, 0, 0, 0);
+    let (mut si, mut bi, mut mi, mut ki, mut ai) = (0, 0, 0, 0, 0);
     for pair in cuts.windows(2) {
         let (a, b) = (pair[0], pair[1]);
         while si < spans.len() && spans[si].range.end <= a {
@@ -1650,18 +1656,28 @@ fn build_layout(
         while ki < marks.len() && marks[ki].range.end <= a {
             ki += 1;
         }
+        while ai < asides.len() && asides[ai].end <= a {
+            ai += 1;
+        }
         let mut format = plain.clone();
         if let (Some((_, style)), Some(faces)) = (styles.get(mi).filter(|(r, _)| r.start <= a), faces) {
             faces.style(&mut format, *style, color);
             let marker = style & markdown::MARKER != 0 && style & markdown::BREAK == 0;
             let away = |shown: &Range<usize>| !(shown.start <= a && b <= shown.end);
             let hidden_comment = style & markdown::COMMENT != 0 && comments_shown.is_some_and(away);
-            let hidden_aside = style & (markdown::NOTE | markdown::REFERENCE) != 0 && asides_shown.is_some_and(away);
-            if (marker && hide_markers.is_some_and(away)) || hidden_comment || hidden_aside {
+            if (marker && hide_markers.is_some_and(away)) || hidden_comment {
                 // Still there (the cursor steps over it), but too small to see.
                 format.font_id.size = HIDDEN_SIZE;
                 format.color = Color32::TRANSPARENT;
             }
+        }
+        let away = |shown: &Range<usize>| !(shown.start <= a && b <= shown.end);
+        if asides.get(ai).is_some_and(|r| r.start <= a && b <= r.end) && asides_shown.is_some_and(away) {
+            // As markers are hidden, and with no line height of its own, so a
+            // line of nothing else takes next to no room.
+            format.font_id.size = HIDDEN_SIZE;
+            format.color = Color32::TRANSPARENT;
+            format.line_height = None;
         }
         if let Some(span) = spans.get(si).filter(|s| s.range.start <= a) {
             format.color = span.color;
@@ -2158,10 +2174,30 @@ mod tests {
         let last_line = text.find('\n').unwrap() + 1..text.len();
         let hidden = lay(text, &styles, Some(&last_line));
         let shown = lay(text, &styles, None);
-        let plain = lay("a  b  c", &[], None);
+        let plain = lay("a b c", &[], None);
         let width = |g: &egui::Galley, row: usize| g.rows[row].row.size.x;
-        assert!((width(&hidden, 0) - width(&plain, 0)).abs() < 1.0, "only the prose takes room");
+        assert!((width(&hidden, 0) - width(&plain, 0)).abs() < 1.0, "only the prose takes room, one space apart");
         assert!((width(&hidden, 1) - width(&shown, 1)).abs() < 0.01, "the cursor's line keeps them");
         assert_eq!(hidden.text(), text, "still in the text");
+    }
+
+    #[test]
+    fn a_hidden_line_of_notes_leaves_no_gap() {
+        let faces = Faces { size: 14.0, bold: None, italic: None, bold_italic: None };
+        let font = FontId::proportional(14.0);
+        let ctx = egui::Context::default();
+        let height = |text: &str, hide: bool| {
+            let styles = markdown::styles(text);
+            let nowhere = usize::MAX..usize::MAX;
+            let shown = hide.then_some(&nowhere);
+            let job = build_layout(text, &font, Some(20.0), Color32::WHITE, &[], &Highlights::default(), &styles, Some(&faces), None, None, shown);
+            let mut galley = None;
+            let mut output = ctx.run_ui(Default::default(), |ui| galley = Some(ui.fonts_mut(|f| f.layout_job(job.clone()))));
+            output.textures_delta.clear();
+            space_paragraphs(galley.unwrap(), 6.0).rect.height()
+        };
+        let with = height("One.\n\n<!-- a note -->\n[[Mara|-3]]\n\nTwo.", true);
+        let without = height("One.\n\nTwo.", false);
+        assert!((with - without).abs() < 1.0, "{with} vs {without}");
     }
 }

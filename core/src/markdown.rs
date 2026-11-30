@@ -97,6 +97,72 @@ pub fn note_ranges(text: &str) -> Vec<Range<usize>> {
     notes
 }
 
+/// What to hide to read the prose alone: the `<!-- notes -->` and
+/// `[[tags]]` in `text`, as byte ranges in order, taking with them what
+/// would otherwise be left behind. A line of nothing else goes whole, with
+/// its line break, and so does a blank line after it when there's one
+/// before it too, so the paragraphs either side keep one blank line
+/// between them, as without it. One within a line takes a space beside it,
+/// so its neighbours keep one space between them, not two.
+pub fn aside_ranges(text: &str) -> Vec<Range<usize>> {
+    let mut asides: Vec<Range<usize>> = note_ranges(text).into_iter().chain(references(text).into_iter().map(|(r, _)| r)).collect();
+    asides.sort_by_key(|r| r.start);
+    let bytes = text.as_bytes();
+    let blank = |line: &str| line.trim().is_empty();
+    let lines: Vec<(usize, &str)> = {
+        let mut at = 0;
+        text.split_inclusive('\n')
+            .map(|l| {
+                let start = at;
+                at += l.len();
+                (start, l)
+            })
+            .collect()
+    };
+    let mut out = Vec::new();
+    let mut skip_next = false;
+    // Whether the last line left showing was blank (or there's none yet).
+    let mut blank_before = true;
+    for (i, &(start, line)) in lines.iter().enumerate() {
+        if std::mem::take(&mut skip_next) {
+            continue;
+        }
+        let content = line.strip_suffix('\n').unwrap_or(line);
+        let end = start + content.len();
+        let here: Vec<Range<usize>> = asides.iter().filter(|r| r.start < end && r.end > start).map(|r| r.start.max(start)..r.end.min(end)).collect();
+        if here.is_empty() {
+            blank_before = blank(content);
+            continue;
+        }
+        let covered = |at: usize| here.iter().any(|r| r.start <= at && at < r.end);
+        let only_asides = content.char_indices().all(|(j, c)| c.is_whitespace() || covered(start + j));
+        if only_asides && !blank(content) {
+            let mut to = start + line.len();
+            if blank_before && let Some(&(next_start, next)) = lines.get(i + 1).filter(|(_, l)| blank(l)) {
+                to = next_start + next.len();
+                skip_next = true;
+            }
+            out.push(start..to);
+            continue;
+        }
+        for r in here {
+            let before = (r.start > start).then(|| bytes[r.start - 1]);
+            let after = (r.end < end).then(|| bytes[r.end]);
+            let range = match (before, after) {
+                // "woke [[A]] early", "woke [[A]].", "woke [[A]]" at the end: the space before.
+                (Some(b' '), None) => r.start - 1..r.end,
+                (Some(b' '), Some(a)) if a == b' ' || a.is_ascii_punctuation() => r.start - 1..r.end,
+                // "[[A]] Mara woke" at the start: the space after.
+                (None, Some(b' ')) => r.start..r.end + 1,
+                _ => r,
+            };
+            out.push(range);
+        }
+        blank_before = false;
+    }
+    out
+}
+
 /// The references in `text`: each `[[…]]` within one line and outside
 /// notes, as its byte range (brackets and all) and what's inside, trimmed.
 pub fn references(text: &str) -> Vec<(Range<usize>, &str)> {
@@ -440,6 +506,27 @@ mod tests {
         );
         assert_eq!(strip_references("[[A]] Starts here."), "Starts here.");
         assert_eq!(strip_references("Ends here [[A]]"), "Ends here");
+    }
+
+    #[test]
+    fn asides_take_what_they_would_leave_behind() {
+        let hidden = |text: &str| {
+            let mut out = text.to_owned();
+            for r in aside_ranges(text).into_iter().rev() {
+                out.replace_range(r, "");
+            }
+            out
+        };
+        assert_eq!(hidden("Mara woke [[Mara|-3]] early."), "Mara woke early.");
+        assert_eq!(hidden("Mara woke early [[Mara|-3]]."), "Mara woke early.");
+        assert_eq!(hidden("Mara woke early. [[Mara|-3]]"), "Mara woke early.");
+        assert_eq!(hidden("[[Mara|-3]] Mara woke."), "Mara woke.");
+        assert_eq!(hidden("One.\n\n<!-- a note -->\n\nTwo."), "One.\n\nTwo.");
+        assert_eq!(hidden("One.\n<!-- a note -->\nTwo."), "One.\nTwo.");
+        assert_eq!(hidden("<!-- a note -->\n\nOne."), "One.");
+        assert_eq!(hidden("One.\n\n<!-- a\nlong note -->\n\nTwo."), "One.\n\nTwo.");
+        assert_eq!(hidden("One.\n\n[[The debt|opens]] [[Mara|-2]]\n\nTwo."), "One.\n\nTwo.");
+        assert_eq!(hidden("Mara <!-- why? --> woke."), "Mara woke.");
         // Styled: the whole reference, its brackets as markers.
         let styled = show("a [[B]] c");
         assert_eq!(styled, [("[[", REFERENCE | MARKER), ("B", REFERENCE), ("]]", REFERENCE | MARKER)]);

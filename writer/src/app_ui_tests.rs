@@ -4573,3 +4573,20 @@ fn story_map_feelings_picture() {
     harness.run_steps(4);
     harness.render().unwrap().save(format!("{shots}/feelings.png")).unwrap();
 }
+
+/// A picture of Slothenings with its notes and tags hidden, when SHOT_DIR
+/// says where.
+#[test]
+fn slothenings_without_asides_picture() {
+    let Ok(shots) = std::env::var("SHOT_DIR") else { return };
+    let dir = TempDir::new("slothenings-picture");
+    let (p, chapter, scenes) = chapter_project(&dir);
+    fs::write(p.file_path(&scenes[0]).unwrap(), "Mara woke early [[Mara|+1]] and the ferry had gone.\n\n<!-- Plant the letter here? -->\n\n[[The debt|opens]] [[Mara|-2]]\n\nThe letter was under the door. She read it twice.").unwrap();
+    fs::write(p.file_path(&scenes[1]).unwrap(), "[[Tom|0]] Tom laughed at the harbour wall.\n\nShe didn't.").unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().show_inspector = false;
+    harness.state_mut().folder_views.insert(chapter.clone(), super::views::FolderView::Slothenings);
+    harness.state_mut().select(chapter);
+    harness.run_steps(4);
+    harness.render().unwrap().save(format!("{shots}/slothenings.png")).unwrap();
+}
