@@ -154,8 +154,9 @@ impl WriterApp {
         egui::Window::new("Stronger Verbs")
             .id(egui::Id::unique("verbs-window"))
             .open(&mut open)
-            .default_width(460.0)
-            .default_height(520.0)
+            .default_width(600.0)
+            .default_height(560.0)
+            .min_width(420.0)
             .resizable(true)
             .show(ctx, |ui| {
                 ui.add(
@@ -222,25 +223,16 @@ impl WriterApp {
                         if yours.is_empty() {
                             ui.weak("None yet: save a pair above, keep one looked up, or choose a looked-up verb in the text.");
                         }
-                        egui::Grid::new("verbs-yours").num_columns(3).striped(true).spacing([10.0, 4.0]).show(ui, |ui| {
-                            for e in &yours {
-                                ui.label(RichText::new(e.key()).strong());
-                                if e.options.is_empty() {
-                                    ui.weak("left alone");
-                                } else {
-                                    ui.add(egui::Label::new(e.options.join(", ")).wrap());
+                        for (i, e) in yours.iter().enumerate() {
+                            pair_row(ui, i, RichText::new(e.key()).strong(), &e.options, "left alone", 2, |ui| {
+                                if ui.small_button("Remove").clicked() {
+                                    remove = Some((e.verb.clone(), e.adverb.clone()));
                                 }
-                                ui.horizontal(|ui| {
-                                    if ui.small_button("Edit").clicked() {
-                                        edit = Some((e.verb.clone(), e.adverb.clone()));
-                                    }
-                                    if ui.small_button("Remove").clicked() {
-                                        remove = Some((e.verb.clone(), e.adverb.clone()));
-                                    }
-                                });
-                                ui.end_row();
-                            }
-                        });
+                                if ui.small_button("Edit").clicked() {
+                                    edit = Some((e.verb.clone(), e.adverb.clone()));
+                                }
+                            });
+                        }
                     });
                     let looked: Vec<verbs::Entry> = state.store.looked_up.entries().filter(shown).cloned().collect();
                     egui::CollapsingHeader::new(format!("Looked up ({})", state.store.looked_up.len())).default_open(true).show(ui, |ui| {
@@ -249,28 +241,19 @@ impl WriterApp {
                         } else if looked.iter().any(|e| !e.options.is_empty()) && ui.small_button("Keep All").on_hover_text("Make every pair shown here yours").clicked() {
                             keep_all = true;
                         }
-                        egui::Grid::new("verbs-looked").num_columns(3).striped(true).spacing([10.0, 4.0]).show(ui, |ui| {
-                            for e in &looked {
-                                ui.label(e.key());
-                                if e.options.is_empty() {
-                                    ui.weak("nothing found");
-                                } else {
-                                    ui.add(egui::Label::new(e.options.join(", ")).wrap());
+                        for (i, e) in looked.iter().enumerate() {
+                            pair_row(ui, i, RichText::new(e.key()), &e.options, "nothing found", 3, |ui| {
+                                if ui.small_button("Forget").on_hover_text("Take it out (it may be looked up again)").clicked() {
+                                    forget = Some((e.verb.clone(), e.adverb.clone()));
                                 }
-                                ui.horizontal(|ui| {
-                                    if !e.options.is_empty() && ui.small_button("Keep").on_hover_text("Make it yours").clicked() {
-                                        keep = Some((e.verb.clone(), e.adverb.clone()));
-                                    }
-                                    if ui.small_button("Edit").on_hover_text("Change it, and make it yours").clicked() {
-                                        edit = Some((e.verb.clone(), e.adverb.clone()));
-                                    }
-                                    if ui.small_button("Forget").on_hover_text("Take it out (it may be looked up again)").clicked() {
-                                        forget = Some((e.verb.clone(), e.adverb.clone()));
-                                    }
-                                });
-                                ui.end_row();
-                            }
-                        });
+                                if ui.small_button("Edit").on_hover_text("Change it, and make it yours").clicked() {
+                                    edit = Some((e.verb.clone(), e.adverb.clone()));
+                                }
+                                if !e.options.is_empty() && ui.small_button("Keep").on_hover_text("Make it yours").clicked() {
+                                    keep = Some((e.verb.clone(), e.adverb.clone()));
+                                }
+                            });
+                        }
                     });
                 });
                 ui.separator();
@@ -325,4 +308,40 @@ impl WriterApp {
             self.verbs.show_window = false;
         }
     }
+}
+
+/// The pair's own column, wide enough for most "verb adverb" keys.
+const PAIR_WIDTH: f32 = 150.0;
+/// Room kept for each small button at a row's right-hand end.
+const BUTTON_WIDTH: f32 = 62.0;
+
+/// One pair in the Stronger Verbs window: the pair, its verbs filling the
+/// middle (wrapping onto more lines rather than squeezing), and `buttons`
+/// at the right, laid out right to left. Every other row is shaded.
+fn pair_row(ui: &mut egui::Ui, index: usize, key: RichText, options: &[String], none: &str, buttons: usize, add_buttons: impl FnOnce(&mut egui::Ui)) {
+    let background = ui.painter().add(egui::Shape::Noop);
+    let gap = ui.spacing().item_spacing.x * 2.0;
+    let width = ui.available_width();
+    let words_width = (width - PAIR_WIDTH - BUTTON_WIDTH * buttons as f32 - gap * 2.0).max(80.0);
+    let row = ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(egui::vec2(PAIR_WIDTH, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(PAIR_WIDTH);
+            ui.add(egui::Label::new(key).wrap());
+        });
+        ui.add_space(gap);
+        ui.allocate_ui_with_layout(egui::vec2(words_width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_width(words_width);
+            if options.is_empty() {
+                ui.weak(none);
+            } else {
+                ui.add(egui::Label::new(options.join(", ")).wrap());
+            }
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), add_buttons);
+    });
+    let rect = row.response.rect.expand2(egui::vec2(4.0, 2.0));
+    if index % 2 == 1 {
+        ui.painter().set(background, egui::Shape::rect_filled(rect, 2.0, ui.visuals().faint_bg_color));
+    }
+    ui.add_space(4.0);
 }

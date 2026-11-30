@@ -1554,18 +1554,6 @@ impl WriterApp {
                 self.show_style_window = true;
                 ui.close();
             }
-            if self.current().is_some() {
-                let mark = sloth_core::markdown::scene_break_mark();
-                let item = egui::Button::new("Insert Scene Break").shortcut_text(sloth_core::keys::shown("\u{21e7}\u{2318}\u{21a9}"));
-                if ui.add(item).on_hover_text(format!("\u{201c}{mark}\u{201d} on a line of its own at the cursor (choose the mark in Project Settings)")).clicked() {
-                    self.insert_scene_break(ui.ctx());
-                    ui.close();
-                }
-            }
-            if ui.button("Stronger Verbs\u{2026}").on_hover_text("Your own suggestions for an adverb and its verb (walk slowly \u{2192} amble, trudge), and the ones looked up").clicked() {
-                self.open_verbs_window();
-                ui.close();
-            }
             if ui.button("Bookends").on_hover_text("The first and last paragraphs of what's selected, side by side: does the ending answer the opening?").clicked() {
                 self.show_bookends = true;
                 ui.close();

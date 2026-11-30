@@ -412,13 +412,6 @@ fn apply_format(ctx: &egui::Context, tab: TabId, text: &mut String, format: Form
     }
 }
 
-/// Put a scene break (the project's own, if it has one) at the cursor in
-/// a tab's text, as Scene Break in the right-click menu does: for a menu
-/// elsewhere. Undoable.
-pub fn insert_scene_break(ctx: &egui::Context, tab: TabId, text: &mut String) {
-    apply_format(ctx, tab, text, Format::SceneBreak);
-}
-
 /// Misspelled words as byte ranges, leaving out the one the cursor (a
 /// character index) is in or at the end of: it's still being typed.
 fn misspellings(text: &str, cursor: Option<usize>) -> Vec<Range<usize>> {

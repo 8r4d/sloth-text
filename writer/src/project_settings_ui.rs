@@ -244,14 +244,6 @@ impl WriterApp {
             self.scene_break_field = None;
         }
     }
-
-    /// Insert Scene Break (More): the project's own, at the cursor.
-    pub(super) fn insert_scene_break(&mut self, ctx: &egui::Context) {
-        if let Some(tab) = self.current() {
-            sloth_core::editor::insert_scene_break(ctx, tab.id, &mut tab.doc.text);
-            self.focus_editor = true;
-        }
-    }
 }
 
 /// Why a scene break mark won't do, if it won't: it must be one line that

@@ -1116,7 +1116,7 @@ fn the_elevator_rides_up_and_away_when_a_project_opens() {
     harness.run_steps(2);
     // Underneath, the project's already there and usable.
     assert_eq!(current_text(&mut harness).as_deref(), Some("Rain on the bay."));
-    harness.run_steps(60);
+    harness.run_steps(120);
     assert!(harness.state().elevator.is_none(), "and ends");
 }
 

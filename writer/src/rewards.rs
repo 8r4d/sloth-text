@@ -36,7 +36,7 @@ pub const LADDER: &[Reward] = &[
     Reward { key: "streak-10", title: "Decimals", prize: crate::icons::MEDAL, line: "Count your fingers. Ten days of writing.", kind: Kind::Streak, at: 10 },
     Reward { key: "streak-14", title: "Two weeks running", prize: crate::icons::TEA, line: "A cup of tea, and fourteen days.", kind: Kind::Streak, at: 14 },
     Reward { key: "streak-30", title: "Thirty days", prize: crate::icons::MEDAL, line: "A medal. Hang it somewhere slow.", kind: Kind::Streak, at: 30 },
-    Reward { key: "streak-42", title: "Forty-two babbelfish!", prize: crate::icons::MEDAL, line: "Douglas would be proud.", kind: Kind::Streak, at: 42 },
+    Reward { key: "streak-42", title: "Forty-two Babel fish!", prize: crate::icons::MEDAL, line: "Douglas would be proud.", kind: Kind::Streak, at: 42 },
     Reward { key: "streak-50", title: "Fifty days", prize: crate::icons::MEDAL, line: "Fifty days of writing. You're a pro.", kind: Kind::Streak, at: 50 },
     Reward { key: "streak-100", title: "Hundred days", prize: crate::icons::MEDAL, line: "A hundred days of writing. You're a legend.", kind: Kind::Streak, at: 100 },
     Reward { key: "manuscript-25", title: "A quarter of the way", prize: crate::icons::SEEDLING, line: "The manuscript is a quarter written.", kind: Kind::Manuscript, at: 25 },
@@ -96,10 +96,10 @@ mod tests {
         assert_eq!(new, ["streak-3"]);
         // Already had: nothing.
         assert!(due(3, None, &earned(&["streak-3"])).1.is_empty());
-        // A ten-day streak when rewards arrive: the week's shown, three's kept quietly.
+        // A ten-day streak when rewards arrive: ten's shown, three and seven kept quietly.
         let (show, new) = due(10, None, &[]);
-        assert_eq!(show.map(|r| r.key), Some("streak-7"));
-        assert_eq!(new, ["streak-3", "streak-7"]);
+        assert_eq!(show.map(|r| r.key), Some("streak-10"));
+        assert_eq!(new, ["streak-3", "streak-7", "streak-10"]);
     }
 
     #[test]

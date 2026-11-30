@@ -61,7 +61,10 @@ impl WriterApp {
             _ => Sheet::parse(&text),
         };
         let mut sheet = original.clone();
-        let prose = FontId::new(16.0, sloth_core::fonts::prose_family());
+        // The text at the size chosen in Settings, like any document's, with
+        // the name and headings in step (26 and 15 beside the old fixed 16).
+        let size = self.settings.font_size;
+        let prose = FontId::new(size, sloth_core::fonts::prose_family());
         let mut rename = None;
         let mut open = None;
 
@@ -77,7 +80,7 @@ impl WriterApp {
                     let buffer = self.profile_name.entry(id.to_owned()).or_insert_with(|| title.clone());
                     let name = ui.add(
                         egui::TextEdit::singleline(buffer)
-                            .font(FontId::new(26.0, sloth_core::fonts::prose_family()))
+                            .font(FontId::new(size * 1.625, sloth_core::fonts::prose_family()))
                             .hint_text("Name")
                             .frame(egui::Frame::NONE)
                             .desired_width(f32::INFINITY),
@@ -104,7 +107,7 @@ impl WriterApp {
                     for (i, section) in sheet.sections.iter_mut().enumerate() {
                         ui.add_space(14.0);
                         ui.horizontal(|ui| {
-                            ui.label(RichText::new(&section.heading).strong().size(15.0));
+                            ui.label(RichText::new(&section.heading).strong().size(size * 0.9375));
                             ui.menu_button("\u{2026}", |ui| {
                                 if ui.add_enabled(i > 0, egui::Button::new("Move Up")).clicked() {
                                     swap = Some((i - 1, i));
