@@ -4328,3 +4328,67 @@ fn a_project_opens_again_where_you_were() {
     assert_ne!(harness.state().selected.as_deref(), Some(scenes[1].as_str()));
     assert!(harness.state_mut().current().is_some(), "a document's open");
 }
+
+// ----- story map ------------------------------------------------------------------------
+
+#[test]
+fn a_story_map_follows_threads_and_tracked_words_through_one_document() {
+    use crate::project::{CHARACTERS, THREADS};
+    use crate::storymap::{Issue, Mark};
+    let dir = TempDir::new("story-map");
+    let text = "Mara owed the ferryman. [[The debt|opens]] She lit the brass lamp and counted coins. [[The debt]] By dawn the brass lamp was out.";
+    let mut harness = harness(project(&dir, text));
+    let doc = harness.state().selected.clone().unwrap();
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+        let preset = crate::project::profile_presets().into_iter().map(|(k, _)| k).find(|k| k.id == THREADS).unwrap();
+        project.add_profile_folder(preset).unwrap();
+        project.add_document(&Place::Into(THREADS.into()), "The debt").unwrap();
+        project.save().unwrap();
+    }
+    harness.state_mut().select(doc.clone());
+    harness.run_steps(3);
+
+    // ⌘4 on the document: its map. Mara by name; the debt opened, never closed.
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num4);
+    harness.run_steps(3);
+    harness.get_by_label("Story Map");
+    harness.get_by_label("Opened 21% of the way in and never closed");
+    let map = &harness.state().story_map_cache.as_ref().unwrap().map;
+    let titles: Vec<&str> = map.lines.iter().map(|l| l.title.as_str()).collect();
+    assert_eq!(titles, ["Mara", "The debt"]);
+    assert_eq!(map.lines[1].issues, [Issue::LeftOpen(4)]);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/story-map.png")).unwrap();
+    }
+    // Back to the text.
+    harness.get_by_label("Back to the Text").click();
+    harness.run_steps(3);
+    assert!(harness.state().story_map.is_none());
+
+    // Track This on "brass lamp": a thread, found by its words.
+    harness.state_mut().start_track_this("brass lamp".into());
+    harness.run_steps(2);
+    harness.get_by_label("Track").click();
+    harness.run_steps(3);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num4);
+    harness.run_steps(3);
+    let map = &harness.state().story_map_cache.as_ref().unwrap().map;
+    let lamp = map.lines.iter().find(|l| l.title == "Brass lamp").expect("a row for the lamp");
+    assert_eq!(lamp.hits.iter().map(|h| h.mark).collect::<Vec<_>>(), [Mark::Mention, Mark::Mention]);
+    let thread = harness.state().project.as_ref().unwrap().profile_items(THREADS).into_iter().find(|n| n.title == "Brass lamp").map(|n| n.id.clone()).unwrap();
+    let sheet = crate::character::Sheet::parse(&harness.state().document_text(&thread).unwrap());
+    assert!(sheet.sections.iter().any(|s| s.heading == "Also known as" && s.text == "brass lamp"));
+
+    // A mark goes to its place in the text, selected.
+    let at = lamp.hits[1].at.clone();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().story_map_go(&ctx, &doc, at);
+    harness.run_steps(3);
+    assert!(harness.state().story_map.is_none(), "back in the text");
+    let tab = harness.state_mut().current().unwrap().id;
+    let picked = sloth_core::editor::selection(&harness.ctx, tab).unwrap();
+    let chosen: String = current_text(&mut harness).unwrap().chars().skip(picked.start).take(picked.len()).collect();
+    assert_eq!(chosen, "brass lamp");
+}

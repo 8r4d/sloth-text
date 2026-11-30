@@ -45,6 +45,8 @@ mod goal_ui;
 mod guide_ui;
 #[path = "tracker_ui.rs"]
 mod tracker_ui;
+#[path = "storymap_ui.rs"]
+mod storymap_ui;
 #[path = "bookends_ui.rs"]
 mod bookends_ui;
 #[path = "style_ui.rs"]
@@ -292,6 +294,11 @@ pub struct WriterApp {
     tracker: Option<tracker_ui::Grid>,
     /// The kind of profile the Tracker shows, as last chosen.
     tracker_kind: Option<String>,
+    /// The document showing its Story Map in place of its text (⌘4).
+    story_map: Option<String>,
+    story_map_cache: Option<storymap_ui::Cached>,
+    /// The Track This box, while it's open.
+    tracking: Option<storymap_ui::TrackThis>,
     /// The Tracker drawn wide, with its notes written in the squares.
     tracker_notes: bool,
     /// A note or a new scene being written over the Tracker.
@@ -357,6 +364,9 @@ impl WriterApp {
             glossary_marks: Default::default(),
             walks: Vec::new(),
             tracker: None,
+            story_map: None,
+            story_map_cache: None,
+            tracking: None,
             tracker_kind: None,
             tracker_notes: false,
             tracker_edit: None,
@@ -664,6 +674,9 @@ impl WriterApp {
         }
         if let Some(tab) = self.ensure_open(&id) {
             self.docs.activate(tab);
+        }
+        if self.story_map.as_deref() != Some(id.as_str()) {
+            self.story_map = None;
         }
         self.selected = Some(id);
         self.focus_editor = true;
@@ -1329,6 +1342,10 @@ impl WriterApp {
             (Key::Num3, views::FolderView::Outline),
             (Key::Num4, views::FolderView::Tracker),
         ];
+        // ⌘4 on a document: its Story Map (or back to its text).
+        if self.story_map_key() && pressed(ctx, Modifiers::COMMAND, Key::Num4) {
+            self.toggle_story_map();
+        }
         for (key, view) in shown {
             // (⌘4 only where the Tracker's shown.)
             if view == views::FolderView::Tracker && !self.shows_tracker() {
@@ -1567,6 +1584,14 @@ impl WriterApp {
                 self.start_plot();
                 ui.close();
             }
+            if self.story_map_key() {
+                let label = if self.story_map.is_some() { "Back to the Text" } else { "Story Map" };
+                let item = egui::Button::new(label).shortcut_text(sloth_core::keys::shown("\u{2318}4"));
+                if ui.add(item).on_hover_text("This document from start to end: where each character and thread turns up, and what's left open").clicked() {
+                    self.toggle_story_map();
+                    ui.close();
+                }
+            }
             if ui.button("Style\u{2026}").on_hover_text("Clich\u{e9}s, wordy phrases, long sentences, tense slips and more in what's selected, with its reading level and the rhythm of its sentences").clicked() {
                 self.show_style_window = true;
                 ui.close();
@@ -1734,7 +1759,8 @@ impl WriterApp {
     }
 
     fn editor_area(&mut self, ui: &mut egui::Ui) {
-        let settings = self.editor.clone();
+        let mut settings = self.editor.clone();
+        settings.track_menu = self.shows_story_map();
         // A folder shows its items (corkboard or outline) instead of text.
         let folder = match self.selected.as_deref().and_then(|id| self.project.as_ref()?.node(id)) {
             Some(node) if node.is_folder() => Some(node.id.clone()),
@@ -1789,6 +1815,10 @@ impl WriterApp {
                     self.profile_form(ui, id, kind);
                     return;
                 }
+                if let Some(doc) = self.story_map.clone().filter(|d| self.selected.as_deref() == Some(d.as_str())) {
+                    self.story_map_view(ui, &doc);
+                    return;
+                }
                 if let Some(id) = self.selected.clone()
                     && self.current().is_some()
                 {
@@ -1838,6 +1868,9 @@ impl WriterApp {
                         self.reference_events(ui, hovered, clicked);
                         if let Some(words) = info.add_to_glossary.clone() {
                             self.start_glossary_add(words);
+                        }
+                        if let Some(words) = info.track_this.clone() {
+                            self.start_track_this(words);
                         }
                         self.suggestions_ui(ui, &doc, &info);
                         if let Some(column) = column {
@@ -2099,6 +2132,7 @@ impl eframe::App for WriterApp {
         self.bookends_window(&ctx);
         self.style_window(&ctx);
         self.verbs_window(&ctx);
+        self.track_this_window(&ctx);
         self.compare_window(&ctx);
         self.rename_project_window(&ctx);
         self.sections_window(&ctx);

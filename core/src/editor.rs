@@ -55,6 +55,9 @@ pub struct EditorSettings {
     /// Offer Add to Glossary in the right-click menu for selected words
     /// (the app keeps the glossary; see `CursorInfo::add_to_glossary`).
     pub glossary_menu: bool,
+    /// Offer Track This for selected words in the right-click menu (the
+    /// app makes a profile of them; see `CursorInfo::track_this`).
+    pub track_menu: bool,
     /// Typewriter scrolling: keep the line being typed in the middle of
     /// the editor (with room below the text to let the last line get there).
     pub typewriter: bool,
@@ -115,6 +118,7 @@ impl Default for EditorSettings {
             spell_check: false,
             split_menu: false,
             glossary_menu: false,
+            track_menu: false,
             typewriter: false,
             paragraph_spacing: 0.0,
             first_line_indent: 0.0,
@@ -196,6 +200,9 @@ pub struct CursorInfo {
     /// Add to Glossary was chosen in the right-click menu, for these words
     /// (see `EditorSettings::glossary_menu`).
     pub add_to_glossary: Option<String>,
+    /// Track This was chosen in the right-click menu, for these words
+    /// (see `EditorSettings::track_menu`).
+    pub track_this: Option<String>,
     /// The byte in the text under the pointer, if it's over a word (not
     /// past a line's end): for the app to explain what's there.
     pub hovered_byte: Option<usize>,
@@ -591,17 +598,19 @@ enum MenuChoice {
     Split,
     Comment,
     Glossary,
+    Track,
 }
 
 /// Right-click in the editor: spelling suggestions for a misspelled word
 /// under the pointer, then Markdown formatting for the selection (or the
 /// cursor's line).
 /// What the right-click menu asks of the app: Split at Cursor (where),
-/// Add to Glossary (which words).
+/// Add to Glossary and Track This (which words).
 #[derive(Default)]
 struct MenuAsks {
     split_at: Option<usize>,
     glossary: Option<String>,
+    track: Option<String>,
     ignore_fix: Option<String>,
     fixed: Option<(String, String)>,
     fix_action: Option<(String, usize)>,
@@ -728,6 +737,20 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                 picked = Some(MenuChoice::Glossary);
             }
         }
+        if settings.track_menu {
+            if !settings.glossary_menu {
+                ui.separator();
+            }
+            let words = ui.ctx().data(|d| d.get_temp::<Range<usize>>(opened_on)).filter(|r| !r.is_empty());
+            if ui
+                .add_enabled(words.is_some(), egui::Button::new("Track This\u{2026}"))
+                .on_hover_text("Follow the selected words through the story: a profile for them, on the Story Map and in the Tracker")
+                .on_disabled_hover_text("Select the words first")
+                .clicked()
+            {
+                picked = Some(MenuChoice::Track);
+            }
+        }
         if settings.split_menu {
             ui.separator();
             let split = egui::Button::new("Split at Cursor").shortcut_text(crate::keys::shown("\u{2318}K"));
@@ -787,15 +810,20 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                     let range = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)).unwrap_or(0..0);
                     asks.split_at = Some(range.start);
                 }
-                MenuChoice::Glossary => {
+                MenuChoice::Glossary | MenuChoice::Track => {
                     if let Some(range) = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)) {
                         let words: String = text.chars().skip(range.start).take(range.len()).collect();
-                        asks.glossary = Some(words.split_whitespace().collect::<Vec<_>>().join(" "));
+                        let words = Some(words.split_whitespace().collect::<Vec<_>>().join(" "));
+                        if matches!(choice, MenuChoice::Track) {
+                            asks.track = words;
+                        } else {
+                            asks.glossary = words;
+                        }
                     }
                 }
             }
             // Back to typing (unless the app's opening a box of its own).
-            if asks.glossary.is_none() {
+            if asks.glossary.is_none() && asks.track.is_none() {
                 ui.ctx().memory_mut(|m| m.request_focus(editor_id(tab)));
             }
             ui.close();
@@ -993,6 +1021,7 @@ pub fn show(
                     let asks = text_menu(&output, tab, text, settings, fixes);
                     info.split_at = asks.split_at;
                     info.add_to_glossary = asks.glossary;
+                    info.track_this = asks.track;
                     info.ignore_fix = asks.ignore_fix;
                     info.fixed = asks.fixed;
                     info.fix_action = asks.fix_action;

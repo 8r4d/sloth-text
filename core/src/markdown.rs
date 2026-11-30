@@ -86,7 +86,7 @@ pub fn strip_comments(text: &str) -> String {
 
 /// The `<!-- notes -->` in `text`, as byte ranges (an unclosed one runs to
 /// the end).
-fn note_ranges(text: &str) -> Vec<Range<usize>> {
+pub fn note_ranges(text: &str) -> Vec<Range<usize>> {
     let mut notes = Vec::new();
     let mut from = 0;
     while let Some(start) = text[from..].find("<!--").map(|i| from + i) {

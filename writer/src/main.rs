@@ -36,6 +36,7 @@ mod rtf;
 mod scrivener;
 mod snapshots;
 mod story;
+mod storymap;
 mod style;
 mod strays;
 mod stats;

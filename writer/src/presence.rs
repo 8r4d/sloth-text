@@ -67,16 +67,34 @@ pub fn names(title: &str, aliases: &str) -> Vec<String> {
 /// capital; one written in lower case ("the ferryman") is a description,
 /// found however it's capitalised (at the start of a sentence, say).
 pub fn mentions(text: &str, names: &[String]) -> bool {
+    !spans(text, names).is_empty()
+}
+
+/// Where the names are in the text, by the rules of `mentions`: byte
+/// ranges, in order, a longer name winning where two overlap ("Mara
+/// Tellin" over "Mara").
+pub fn spans(text: &str, names: &[String]) -> Vec<std::ops::Range<usize>> {
     let lower = text.to_ascii_lowercase();
-    names.iter().any(|name| {
+    let mut found: Vec<std::ops::Range<usize>> = Vec::new();
+    for name in names {
         let described = name.chars().next().is_some_and(char::is_lowercase);
         let (haystack, needle) = if described { (lower.as_str(), name.to_ascii_lowercase()) } else { (text, name.clone()) };
-        haystack.match_indices(needle.as_str()).any(|(at, _)| {
+        for (at, _) in haystack.match_indices(needle.as_str()) {
             let before = text[..at].chars().next_back();
             let after = text[at + name.len()..].chars().next();
-            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
-        })
-    })
+            if !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric) {
+                found.push(at..at + name.len());
+            }
+        }
+    }
+    found.sort_by_key(|r| (r.start, std::cmp::Reverse(r.end)));
+    let mut out: Vec<std::ops::Range<usize>> = Vec::new();
+    for r in found {
+        if out.last().is_none_or(|last| last.end <= r.start) {
+            out.push(r);
+        }
+    }
+    out
 }
 
 /// A profile's cell in a scene. `names` empty: no looking for mentions
@@ -303,6 +321,14 @@ mod tests {
         let tam = names("Old Tam", "the ferryman");
         assert!(mentions("The ferryman laughed.", &tam));
         assert!(!mentions("The ferrymen laughed.", &tam));
+    }
+
+    #[test]
+    fn spans_find_each_mention_the_longest_name_winning() {
+        let n = names("Mara Tellin", "");
+        let text = "Mara Tellin came. Later, Mara left; Tellin stayed.";
+        let found: Vec<&str> = spans(text, &n).into_iter().map(|r| &text[r]).collect();
+        assert_eq!(found, ["Mara Tellin", "Mara", "Tellin"]);
     }
 
     #[test]

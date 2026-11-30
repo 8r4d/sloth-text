@@ -191,14 +191,20 @@ impl WriterApp {
         }
         let mut rows = Vec::new();
         for (id, title, rules) in profiles {
-            let names = if threads {
-                Vec::new()
-            } else {
-                let sheet = Sheet::parse(&self.document_text(&id).unwrap_or_default());
-                let aliases = sheet.sections.iter().find(|s| s.heading.trim().eq_ignore_ascii_case("Also known as")).map(|s| s.text.clone()).unwrap_or_default();
-                presence::names(&title, &aliases)
-            };
-            let cells: Vec<Cell> = scenes.iter().map(|s| presence::cell(s, &id, &names)).collect();
+            let sheet = Sheet::parse(&self.document_text(&id).unwrap_or_default());
+            let aliases = sheet.sections.iter().find(|s| s.heading.trim().eq_ignore_ascii_case("Also known as")).map(|s| s.text.clone()).unwrap_or_default();
+            // A thread's title is a description, not a name: only its Also
+            // known as (words tracked with Track This, say) is looked for.
+            let names = if threads { presence::names("", &aliases) } else { presence::names(&title, &aliases) };
+            let mut cells: Vec<Cell> = scenes.iter().map(|s| presence::cell(s, &id, &names)).collect();
+            if threads {
+                // In a scene with no mark, a thread moves along.
+                for c in &mut cells {
+                    if *c == Cell::In {
+                        *c = Cell::Moves;
+                    }
+                }
+            }
             let summary = presence::summary(&cells, &scenes);
             rows.push(Row { id, title, cells, summary, issues: Vec::new(), rules });
         }
