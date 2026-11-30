@@ -2,6 +2,30 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.22.0
+
+Deadlines: the rare document that's due, waiting for you on the start screen.
+
+- Give a document a deadline in the inspector (Details → Deadline). Type it as you'd say it: Dec 15, 15 December, 2026-12-15, friday, tomorrow, in 2 weeks.
+- Each one gets its own tile on the start screen, before the projects, and its own card at the front of the Card File (its tab shows the day): a calendar page for the date, the document and its project, how soon it's due, and its words against its target. Amber when it's three days off or less, red once it's overdue.
+- Click it (or press Return on the card) to open the project straight into that document in Focus mode.
+- When it's done, right-click → Clear Deadline (or empty the field in the inspector).
+
+Feelings on the Story Map: how things stand for each character, along the story.
+
+- Give a tag a number for how things stand for someone there, from −5 to +5: `[[Mara|-3]]`. Right-click → Feeling puts it in for the characters In This Scene.
+- Under the Story Map's rows, a Feelings chart on the same line from first word to last: a line per character, ticked to show or hide.
+- It says what wants looking at: a feeling that never moves, only rises or only falls, ends where it began, or swings a long way in a few words.
+
+Two new right-click items in the binder.
+
+- Replicate Structure, on a folder with folders in it: its folders at every level, without the documents, just after it. A year in the names moves on one (Essays 2026 → Essays 2027).
+- Copy to Project, on anything: it and everything under it, into another recent project's Research folder.
+
+And:
+
+- Slothenings shows the prose alone: notes and `[[tags]]` are hidden except in the paragraph you're editing, and leave no blank lines or double spaces behind.
+
 ## 2.21.0
 
 The Story Map: one document, start to end, and the threads running through it.
