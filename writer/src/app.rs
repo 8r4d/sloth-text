@@ -1698,7 +1698,8 @@ impl WriterApp {
             }
             ui.separator();
             if ui.button("Close Project").clicked() {
-                self.close_project();
+                let ctx = ui.ctx().clone();
+                self.take_elevator(&ctx, elevator_ui::Trip::Close);
                 ui.close();
             }
         });

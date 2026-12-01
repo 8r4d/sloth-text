@@ -1121,6 +1121,38 @@ fn the_elevator_rides_up_and_away_when_a_project_opens() {
 }
 
 #[test]
+fn the_elevator_door_comes_down_before_the_project_opens() {
+    let dir = TempDir::new("elevator-down");
+    let mut harness = harness(project(&dir, "Rain on the bay."));
+    harness.state_mut().close_project();
+    harness.state_mut().settings.elevator = true;
+    harness.run_steps(3);
+    let ctx = harness.ctx.clone();
+    harness.state_mut().act_on(&ctx, Some((dir.0.clone(), super::projects_ui::TileChoice::Open)));
+    if !sloth_core::motion::animate() {
+        // Less motion asked for (GitHub's Windows and Mac machines): straight there.
+        assert!(harness.state().project.is_some());
+        return;
+    }
+    // The door's coming down over the start screen: nothing's opened yet.
+    assert!(harness.state().project.is_none());
+    // A second click while it's coming down doesn't open anything else.
+    harness.state_mut().act_on(&ctx, Some((dir.0.clone(), super::projects_ui::TileChoice::Open)));
+    assert!(harness.state().project.is_none());
+    for _ in 0..200 {
+        harness.run_steps(1);
+        if harness.state().project.is_some() {
+            break;
+        }
+    }
+    // Shut: the project opened behind it, and the door rises on it.
+    assert_eq!(current_text(&mut harness).as_deref(), Some("Rain on the bay."));
+    assert!(harness.state().elevator.is_some());
+    harness.run_steps(200);
+    assert!(harness.state().elevator.is_none(), "and ends");
+}
+
+#[test]
 fn a_synced_folders_conflict_copy_is_noticed_and_brought_in() {
     let dir = TempDir::new("strays");
     let p = project(&dir, "Mara was late.");

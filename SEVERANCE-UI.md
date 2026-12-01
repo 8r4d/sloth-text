@@ -98,6 +98,11 @@ middle, like a floor name.
   window colour covers everything, carries the title, and slides up off the
   window as the project appears beneath it. Closing a project runs it in
   reverse.
+- Since 2.22.x: the door comes down first, over the screen you're
+  leaving, carrying the floor's name; the project opens (or closes)
+  behind it once it's shut; then it rises on the new screen. That's for
+  a tile or card, a deadline, and Close Project; a project opened any
+  other way (at launch, Open…) still only gets the door rising.
 - Reduce motion: no slide, the project just appears.
 - App Settings → Appearance: "Slide between the start screen and a
   project" (on).

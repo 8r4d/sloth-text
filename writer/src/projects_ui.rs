@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui::{self, RichText};
 
 use super::WriterApp;
+use super::elevator_ui::Trip;
 use super::settings_ui::StartView;
 use crate::project::{Kind, MANIFEST_FILE, Manifest, Role};
 use crate::deadline::{self, Due, Urgency};
@@ -510,18 +511,21 @@ impl WriterApp {
         self.set_focus_mode(ctx, true);
     }
 
+    /// Open a project at a document that's due, in Focus mode.
+    pub(super) fn open_at_due(&mut self, ctx: &egui::Context, root: &Path, id: String) {
+        self.open_project(root);
+        if self.pending_open.is_some() {
+            // Open in another copy of Writer: once it's opened anyway.
+            self.focus_after_open = Some(id);
+        } else if self.project.as_ref().is_some_and(|p| p.root == root) {
+            self.focus_on_due(ctx, id);
+        }
+    }
+
     /// Do what was chosen on a recent project's tile or card.
     pub(super) fn act_on(&mut self, ctx: &egui::Context, choice: Option<(PathBuf, TileChoice)>) {
         match choice {
-            Some((root, TileChoice::Focus(id))) => {
-                self.open_project(&root);
-                if self.pending_open.is_some() {
-                    // Open in another copy of Writer: once it's opened anyway.
-                    self.focus_after_open = Some(id);
-                } else if self.project.as_ref().is_some_and(|p| p.root == root) {
-                    self.focus_on_due(ctx, id);
-                }
-            }
+            Some((root, TileChoice::Focus(id))) => self.take_elevator(ctx, Trip::Focus(root, id)),
             Some((root, TileChoice::ClearDeadline(id))) => {
                 if let crate::lock::Holder::Other(lock) = crate::lock::holder(&root) {
                     self.error = Some(format!("That project is open on {}: clear the deadline there (in the inspector).", lock.host));
@@ -536,7 +540,7 @@ impl WriterApp {
                 }
             }
             Some((root, TileChoice::Forget)) => self.recent.retain(|p| *p != root),
-            Some((root, TileChoice::Open)) => self.open_project(&root),
+            Some((root, TileChoice::Open)) => self.take_elevator(ctx, Trip::Open(root)),
             None => {}
         }
     }
