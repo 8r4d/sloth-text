@@ -2,6 +2,31 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.23.0
+
+Slow Pages: a few unhurried words every day, in a journal of their own.
+
+- Until today's words are written (150 to begin with), a Slow Pages tile waits on the start screen, or a card at the front of the Card File. It shows today's words against the goal and how many days in a row you've kept it up.
+- Click it (or press Return on the card) to write in a calm popup, with a prompt for the day and a count as you go. Done adds the words to this month's page, under today's date; writing again later the same day adds to today.
+- The first time, it asks where the project should live and makes it: a journal with a folder for each year and a document for each month (Manuscript › 2026 › December), each day a heading.
+- The words count in the project's writing log, so its own tile shows the streak too.
+- Later (or closing the popup) puts the words away until you're back, even through quitting Writer.
+- App Settings → Slow Pages: the daily goal, the project (Choose… to use another), or turn it off.
+
+Build a Plot, into a document and with profiles from tags.
+
+- Right-click a document → Build a Plot Here… adds the plot to the end of that document instead of making a new one in Notes.
+- Tag anyone or anything in a beat and it gets a profile if it hasn't one: `[[Mara]]` a character, `[[Location: The Harbour]]` a location (its folder added if the project hasn't one), and the same for any kind: Object, Faction, Theme, Thread, Realm… A tag whose kind isn't a profile kind (`[[Spell: Firebind]]`) becomes a document in Notes that the tag links to.
+
+Searching the whole project.
+
+- While the results are showing, each document in the binder shows how many matches it has, and a closed folder shows the matches inside it.
+- Clicking a result in a closed folder opens the folder and scrolls the binder to it.
+
+And:
+
+- Opening or closing a project waits for the elevator door: it comes down over the screen you're leaving, and rises on the new one.
+
 ## 2.22.0
 
 Deadlines: the rare document that's due, waiting for you on the start screen.

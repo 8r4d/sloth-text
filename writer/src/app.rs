@@ -65,6 +65,8 @@ mod references_ui;
 mod repetition_ui;
 #[path = "slothenings_ui.rs"]
 mod slothenings_ui;
+#[path = "slow_pages_ui.rs"]
+mod slow_pages_ui;
 #[path = "search.rs"]
 mod search;
 #[path = "settings_ui.rs"]
@@ -136,6 +138,9 @@ pub struct WriterApp {
     find: FindState,
     /// The project-wide results panel is open.
     show_results: bool,
+    /// A document picked from the search results: the binder opens the
+    /// folders it's in and scrolls to it, then clears this.
+    reveal_in_binder: Option<String>,
     results: Vec<DocResults>,
     results_error: Option<String>,
     /// The search the results were built for, and when.
@@ -197,6 +202,11 @@ pub struct WriterApp {
     restore_cursor: Option<usize>,
     /// What each recent project's tile shows, once worked out.
     tile_facts: HashMap<PathBuf, Option<projects_ui::TileFacts>>,
+    /// Slow Pages: today's words so far (and the day they're for), the
+    /// popup when it's open, and words written in it but not yet saved.
+    slow_words: Option<(chrono::NaiveDate, usize, u32)>,
+    slow_popup: Option<slow_pages_ui::SlowPopup>,
+    slow_draft: Option<String>,
     /// The start screen's facts (made when it's first shown), and how many
     /// times the fact's been clicked for another.
     start_facts: Option<Vec<String>>,
@@ -414,6 +424,7 @@ impl WriterApp {
             reveal: None,
             find: FindState::default(),
             show_results: false,
+            reveal_in_binder: None,
             results: Vec::new(),
             results_error: None,
             results_key: None,
@@ -447,6 +458,9 @@ impl WriterApp {
             restore_cursor: None,
             renaming_project: None,
             tile_facts: HashMap::new(),
+            slow_words: None,
+            slow_popup: None,
+            slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
             card_file: Default::default(),
             start_facts: None,
             fact_skip: 0,
@@ -676,6 +690,8 @@ impl WriterApp {
         self.sprint = None;
         // The project just closed is newly written in.
         self.tile_facts.clear();
+        // Slow Pages may have been written in, as a project.
+        self.slow_words = None;
         self.start_facts = None;
         self.strays.clear();
         self.project_copies.clear();
@@ -1172,7 +1188,7 @@ impl WriterApp {
             BinderAction::AddProfileFolder(Some(kind)) => self.add_profile_folder(kind),
             BinderAction::AddProfileFolder(None) => self.new_profile_folder = Some((String::new(), String::new())),
             BinderAction::OpenInSplit(id) => self.open_in_split(id),
-            BinderAction::BuildPlot => self.start_plot(),
+            BinderAction::BuildPlot(into) => self.start_plot(into),
             BinderAction::Track(kind) => self.track(&kind),
             BinderAction::BuildCharacter(profile) => self.start_character(profile),
             BinderAction::BuildEssay(near) => self.start_essay(Some(near)),
@@ -1587,6 +1603,11 @@ impl WriterApp {
                     Some(5) => self.help = Some(about_ui::HelpPage::About),
                     _ => {}
                 }
+                ui.add_space(20.0);
+                // In the card file, Slow Pages is a card of its own.
+                if self.recent.is_empty() || self.settings.start_view != settings_ui::StartView::CardFile {
+                    self.slow_pages_tile(ui);
+                }
                 self.recent_list(ui);
                 ui.add_space(16.0);
             });
@@ -1654,7 +1675,7 @@ impl WriterApp {
             }
             let (story, essay) = (self.tools_on(ToolSet::Story), self.tools_on(ToolSet::Essay));
             if story && ui.button("Build a Plot\u{2026}").on_hover_text("Walk through a story structure beat by beat; your answers become a document in Notes").clicked() {
-                self.start_plot();
+                self.start_plot(None);
                 ui.close();
             }
             if self.story_map_key() {
@@ -2025,7 +2046,13 @@ impl WriterApp {
                             essay: project.tools_on(ToolSet::Essay),
                             tracker: project.shows_tracker(),
                         };
-                        actions = binder::show(ui, &project.manifest, shown, selected, notepad, &mut self.renaming, &self.other_projects);
+                        let reveal = self.reveal_in_binder.as_deref();
+                        let found = self.found_by_document();
+                        let (picked, revealed) = binder::show(ui, &project.manifest, shown, selected, notepad, reveal, &found, &mut self.renaming, &self.other_projects);
+                        actions = picked;
+                        if revealed {
+                            self.reveal_in_binder = None;
+                        }
                     }
                 });
             });
@@ -2176,6 +2203,7 @@ impl eframe::App for WriterApp {
 
         if self.project.is_none() {
             self.start_screen(ui);
+            self.slow_pages_popup(&ctx);
             self.settings_window(&ctx);
             self.help_window(&ctx);
             self.get_project_window(&ctx);
@@ -2255,6 +2283,9 @@ impl eframe::App for WriterApp {
         self.places.retain(|root, _| recent.contains(root));
         eframe::set_value(storage, projects_ui::PLACES_KEY, &self.places);
         eframe::set_value(storage, settings_ui::SETTINGS_KEY, &self.settings);
+        // Slow Pages words not yet added, in the popup or put away: kept for next time.
+        let draft = self.slow_popup.as_ref().map(|p| &p.text).or(self.slow_draft.as_ref()).cloned().unwrap_or_default();
+        eframe::set_value(storage, slow_pages_ui::DRAFT_KEY, &draft);
     }
 }
 

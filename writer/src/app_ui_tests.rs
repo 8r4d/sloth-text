@@ -439,6 +439,46 @@ fn project_search_lists_every_document_and_jumps_to_a_match() {
 }
 
 #[test]
+fn a_search_result_in_a_closed_folder_opens_it_in_the_binder() {
+    let dir = TempDir::new("find-reveal");
+    let mut p = project(&dir, "nothing here");
+    let chapter = p.add_folder(&Place::Into("manuscript".into()), "Chapter").unwrap();
+    let deep = p.add_document(&Place::Into(chapter), "Deep").unwrap();
+    fs::write(p.file_path(&deep).unwrap(), "a whale below").unwrap();
+    let mut harness = harness(p);
+
+    // Close Chapter with its arrow, just left of the row.
+    let row = harness.get_by_label_contains("Chapter").rect();
+    let arrow = egui::pos2(row.left() - 10.0, row.center().y);
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerMoved(arrow));
+        harness.event(egui::Event::PointerButton { pos: arrow, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        harness.run_steps(1);
+    }
+    harness.run_steps(20);
+    assert!(harness.query_by_label_contains("Deep").is_none(), "Chapter is closed");
+
+    harness.state_mut().open_find(true);
+    type_text(&mut harness, "whale");
+    // Closed, Chapter shows the match inside it.
+    let marked = |h: &Harness<'static, WriterApp>, title: &str, n: usize| {
+        h.query_by_label_contains(&format!("{title}{n}")).is_some() || h.query_by_label_contains(&format!("{title} {n}")).is_some()
+    };
+    assert!(marked(&harness, "Chapter", 1), "closed, it shows the match inside");
+    harness.get_by_label("     1  a whale below").click();
+    harness.run_steps(20);
+    assert_eq!(harness.state().selected.as_deref(), Some(deep.as_str()));
+    // Its row in the binder, now that Chapter is open again.
+    assert!(marked(&harness, "Deep", 1), "its own match");
+    assert!(!marked(&harness, "Chapter", 1), "open, the folder leaves it to the row");
+    assert_eq!(harness.state().reveal_in_binder, None, "done once it's shown");
+    // Results closed: no marks.
+    harness.state_mut().show_results = false;
+    harness.run_steps(2);
+    assert!(!marked(&harness, "Deep", 1));
+}
+
+#[test]
 fn replace_one_at_a_time_or_all_in_the_open_document() {
     let dir = TempDir::new("replace");
     let mut harness = harness(project(&dir, "the cat and the hat and the bat"));
@@ -3733,7 +3773,7 @@ fn add_to_glossary_then_see_the_terms_in_the_text() {
 fn build_a_plot_walks_the_beats_into_a_document_in_notes() {
     let dir = TempDir::new("plot-ui");
     let mut harness = harness(project(&dir, "Chapter one."));
-    harness.state_mut().start_plot();
+    harness.state_mut().start_plot(None);
     harness.run_steps(3);
     if let Ok(dir) = std::env::var("SHOT_DIR") {
         harness.render().unwrap().save(format!("{dir}/plot-choose.png")).unwrap();
@@ -3754,7 +3794,7 @@ fn build_a_plot_walks_the_beats_into_a_document_in_notes() {
     // Closed part way: open again where it was, the answer kept.
     harness.state_mut().open_walk().unwrap().open = false;
     harness.run_steps(2);
-    harness.state_mut().start_plot();
+    harness.state_mut().start_plot(None);
     harness.run_steps(3);
     assert_eq!(harness.state_mut().open_walk().unwrap().step, 1);
     harness.get_by_label("Back").click();
@@ -3784,7 +3824,7 @@ fn snowflake_characters_become_profiles_and_break_up_gives_synopses() {
         let project = harness.state_mut().project.as_mut().unwrap();
         project.add_document(&Place::Into(crate::project::CHARACTERS.into()), "Mara").unwrap()
     };
-    harness.state_mut().start_plot();
+    harness.state_mut().start_plot(None);
     harness.run_steps(2);
     let snowflake = crate::plot::GUIDES.iter().position(|s| s.name == "The Snowflake Method").unwrap();
     {
@@ -3832,6 +3872,45 @@ fn snowflake_characters_become_profiles_and_break_up_gives_synopses() {
     assert!(pieces[0].meta.synopsis.starts_with("One Sentence \u{2014} The whole novel in a sentence"), "{}", pieces[0].meta.synopsis);
     let first = fs::read_to_string(project.file_path(&pieces[0].id).unwrap()).unwrap();
     assert_eq!(first.trim_end(), "A ferryman's daughter crosses the river her family won't.");
+}
+
+#[test]
+fn a_plot_built_into_a_document_goes_on_its_end_and_tags_get_profiles() {
+    let dir = TempDir::new("plot-into");
+    let mut harness = harness(project(&dir, "My notes so far.\n\n"));
+    let doc = harness.state().selected.clone().unwrap();
+    // Mara has a profile already.
+    harness.state_mut().project.as_mut().unwrap().add_document(&Place::Into(crate::project::CHARACTERS.into()), "Mara").unwrap();
+
+    harness.state_mut().start_plot(Some(doc.clone()));
+    harness.run_steps(3);
+    harness.get_by_label("Added to the end of Untitled");
+    harness.get_by_label("Begin").click();
+    harness.run_steps(3);
+    harness.get_by_label_contains("Tag anyone or anything [[like this]]");
+    harness.state_mut().open_walk().unwrap().answers[0] =
+        "[[Mara|-2]] and [[Old Tam]] at [[Location: The Harbour]], with the [[Spell: Firebind]].".into();
+    harness.run_steps(1);
+    harness.get_by_label("Make It Now").click();
+    harness.run_steps(3);
+
+    assert_eq!(harness.state().selected.as_deref(), Some(doc.as_str()));
+    let text = current_text(&mut harness).unwrap();
+    assert!(text.starts_with("My notes so far.\n\n<!-- Story Circle, "), "{text}");
+    assert!(text.contains("-->\n[[Mara|-2]] and [[Old Tam]]"), "{text}");
+    let project = harness.state().project.as_ref().unwrap();
+    assert_eq!(project.role_of(&doc), Some(crate::project::Role::Manuscript), "no new plot document");
+    let titles = |kind: &str| project.profile_items(kind).iter().map(|n| n.title.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(crate::project::CHARACTERS), ["Mara", "Old Tam"]);
+    let locations = project.profile_kinds().iter().find(|k| k.item == "Location").unwrap().id.clone();
+    assert_eq!(titles(&locations), ["The Harbour"]);
+    // Not a kind: a note, which the tag links to.
+    let spell = crate::references::resolve(project, "Spell: Firebind").unwrap();
+    assert_eq!(project.role_of(&spell.id), Some(crate::project::Role::Notes));
+    assert_eq!(
+        harness.state().status.as_ref().map(|(m, _)| m.as_str()),
+        Some("Story Circle added to the end of Untitled, with 2 new profiles and a new note")
+    );
 }
 
 #[test]
@@ -4674,4 +4753,119 @@ fn slothenings_without_asides_picture() {
     harness.state_mut().select(chapter);
     harness.run_steps(4);
     harness.render().unwrap().save(format!("{shots}/slothenings.png")).unwrap();
+}
+
+// ----- slow pages ------------------------------------------------------------------
+
+#[test]
+fn slow_pages_asks_until_todays_words_are_written() {
+    let dir = TempDir::new("slow-pages");
+    let mut harness = harness(project(&dir, "Chapter one."));
+    harness.state_mut().close_project();
+    harness.state_mut().settings.slow_pages = true;
+    harness.state_mut().settings.slow_pages_goal = 6;
+    harness.run_steps(3);
+    // Not set up yet: the tile offers to start.
+    harness.get_by_label("Start Slow Pages, A few words every day");
+
+    let root = dir.0.join("Slow Pages");
+    assert!(harness.state_mut().make_slow_pages(root.clone()));
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/slow-pages-tile.png")).unwrap();
+    }
+    harness.get_by_label("Slow Pages, 6 words to go today").click();
+    harness.run_steps(3);
+    harness.event(egui::Event::Text("The river was high.".into()));
+    harness.run_steps(2);
+    assert_eq!(harness.state().slow_popup.as_ref().map(|p| p.text.clone()), Some("The river was high.".into()));
+    harness.get_by_label("4 of 6 words today");
+
+    // Later: put away, the words kept for next time.
+    harness.get_by_label("Later").click();
+    harness.run_steps(3);
+    assert!(harness.state().slow_popup.is_none());
+    harness.get_by_label("Slow Pages, 6 words to go today").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().slow_popup.as_ref().unwrap().text, "The river was high.");
+
+    harness.get_by_label("Done").click();
+    harness.run_steps(3);
+    assert!(harness.state().slow_popup.is_none());
+    let today = crate::stats::today();
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.kind(), crate::project::Kind::Journal);
+    let month = crate::slow_pages::find_month(&project, today).unwrap();
+    let text = fs::read_to_string(project.file_path(&month).unwrap()).unwrap();
+    assert_eq!(text, format!("{}\nThe river was high.\n", crate::slow_pages::day_heading(today)));
+    harness.get_by_label("Slow Pages, 4 of 6 words today").click();
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/slow-pages.png")).unwrap();
+    }
+
+    // Two more words: the goal's met, and the tile's gone until tomorrow.
+    harness.event(egui::Event::Text("Fog lifting.".into()));
+    harness.run_steps(2);
+    harness.get_by_label("Done").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label_contains("Slow Pages, ").is_none());
+    let text = fs::read_to_string(project.file_path(&month).unwrap()).unwrap();
+    assert!(text.ends_with("The river was high.\n\nFog lifting.\n"), "{text}");
+}
+
+#[test]
+fn slow_pages_is_a_card_in_the_card_file_and_its_draft_outlives_a_quit() {
+    let dir = TempDir::new("slow-pages-card");
+    let mut harness = harness(project(&dir, "Chapter one."));
+    harness.state_mut().close_project();
+    {
+        let app = harness.state_mut();
+        app.settings.slow_pages = true;
+        app.settings.slow_pages_goal = 3;
+        app.settings.start_view = crate::app::settings_ui::StartView::CardFile;
+        assert!(app.make_slow_pages(dir.0.join("Slow Pages")));
+    }
+    // Yesterday's words met the goal: a run of one so far.
+    let root = dir.0.join("Slow Pages");
+    let yesterday = crate::stats::today().pred_opt().unwrap();
+    crate::slow_pages::write_entry(&root, yesterday, "One two three.").unwrap();
+    harness.state_mut().slow_words = None;
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/slow-pages-card.png")).unwrap();
+    }
+    // A card at the front, not a tile.
+    assert_eq!(harness.get_all_by_label("Slow Pages, 3 words to go today").count(), 1);
+    assert_eq!(harness.state_mut().slow_status().unwrap().streak, 1);
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    harness.event(egui::Event::Text("Half a thought".into()));
+    harness.run_steps(2);
+
+    // Quitting with words in the popup: they're kept with the app's state.
+    struct Memory(std::collections::HashMap<String, String>);
+    impl eframe::Storage for Memory {
+        fn get_string(&self, key: &str) -> Option<String> {
+            self.0.get(key).cloned()
+        }
+        fn set_string(&mut self, key: &str, value: String) {
+            self.0.insert(key.to_owned(), value);
+        }
+        fn remove_string(&mut self, key: &str) {
+            self.0.remove(key);
+        }
+        fn flush(&mut self) {}
+    }
+    let mut memory = Memory(Default::default());
+    eframe::App::save(harness.state_mut(), &mut memory);
+    let kept: String = eframe::get_value(&memory, crate::app::slow_pages_ui::DRAFT_KEY).unwrap();
+    assert_eq!(kept, "Half a thought");
+
+    // Done: the goal's met, the card's gone, and the run is two.
+    harness.get_by_label("Done").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label_contains("Slow Pages, ").is_none());
+    assert_eq!(harness.state().notice.as_deref(), Some("Today\u{2019}s Slow Pages are written. That\u{2019}s 2 days in a row. See you tomorrow."));
+    assert_eq!(crate::stats::Stats::load(&root).written(crate::stats::today()), 3);
 }

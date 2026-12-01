@@ -124,6 +124,12 @@ pub struct WriterSettings {
     pub device_id: String,
     /// Who you are, for compiling (see compile.rs).
     pub profile: crate::compile::AuthorProfile,
+    /// Slow Pages' tile on the start screen (see slow_pages.rs).
+    pub slow_pages: bool,
+    /// The words a day Slow Pages asks for.
+    pub slow_pages_goal: u32,
+    /// The Slow Pages project's folder, once it's made.
+    pub slow_pages_root: Option<String>,
 }
 
 impl Default for WriterSettings {
@@ -168,6 +174,10 @@ impl Default for WriterSettings {
             device_id: String::new(),
             profile: Default::default(),
             theme: ThemeChoice::default(),
+            // Not while testing: it'd be on every start screen.
+            slow_pages: !cfg!(test),
+            slow_pages_goal: crate::slow_pages::DEFAULT_GOAL,
+            slow_pages_root: None,
         }
     }
 }
@@ -243,6 +253,7 @@ impl WriterApp {
         let mut show_about = false;
         let mut open = true;
         let mut show_you = std::mem::take(&mut self.settings_page_you);
+        let mut slow_choice_error = None;
         egui::Window::new("App Settings")
             .open(&mut open)
             .collapsible(false)
@@ -415,6 +426,32 @@ impl WriterApp {
                     ui.checkbox(&mut settings.show_fact, "A fact about your work on the start screen")
                         .on_hover_text("One a day, from your writing statistics. Click it for another.");
 
+                    group(ui, "Slow Pages");
+                    ui.checkbox(&mut settings.slow_pages, "A tile on the start screen until today\u{2019}s words are written")
+                        .on_hover_text("Click it to write; the words go in this month\u{2019}s page of a journal project of its own, under today\u{2019}s date.");
+                    row(ui, "Daily goal", &mut |ui| {
+                        ui.add(egui::DragValue::new(&mut settings.slow_pages_goal).range(10..=5000).speed(5).suffix(" words"));
+                    });
+                    row(ui, "Project", &mut |ui| {
+                        match settings.slow_pages_root.as_deref() {
+                            Some(root) => {
+                                ui.add(egui::Label::new(RichText::new(root).small()).truncate());
+                            }
+                            None => {
+                                ui.weak("Made the first time you write");
+                            }
+                        }
+                        if ui.button("Choose\u{2026}").on_hover_text("Use another Writer project for Slow Pages").clicked()
+                            && let Some(folder) = rfd::FileDialog::new().set_title("Choose the Slow Pages Project").pick_folder()
+                        {
+                            if folder.join(crate::project::MANIFEST_FILE).is_file() {
+                                settings.slow_pages_root = Some(folder.display().to_string());
+                            } else {
+                                slow_choice_error = Some(format!("{} isn't a Writer project.", folder.display()));
+                            }
+                        }
+                    });
+
                     group(ui, "Backups");
                     ui.checkbox(&mut settings.auto_backup, "Back up automatically when a project closes, and once a day");
                     row(ui, "Keep", &mut |ui| {
@@ -497,8 +534,9 @@ impl WriterApp {
                 ui.horizontal(|ui| {
                     if ui.button("Restore Defaults").on_hover_text("Everything but who you are").clicked() {
                         // Not who you are, nor this computer's name for syncing.
-                        let (profile, device) = (settings.profile.clone(), settings.device_id.clone());
-                        *settings = WriterSettings { profile, device_id: device, ..WriterSettings::default() };
+                        // Nor where Slow Pages lives.
+                        let (profile, device, slow) = (settings.profile.clone(), settings.device_id.clone(), settings.slow_pages_root.clone());
+                        *settings = WriterSettings { profile, device_id: device, slow_pages_root: slow, ..WriterSettings::default() };
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.link(format!("Sloth Writer {}", crate::version::VERSION)).on_hover_text("About Sloth Writer").clicked() {
@@ -511,7 +549,14 @@ impl WriterApp {
             self.help = Some(super::about_ui::HelpPage::About);
         }
         if self.settings != before {
+            // Another project, or another goal: count today's words again.
+            if self.settings.slow_pages_root != before.slow_pages_root {
+                self.slow_words = None;
+            }
             self.apply_settings(ctx);
+        }
+        if let Some(e) = slow_choice_error {
+            self.error = Some(e);
         }
         if token_changed && !cfg!(test) && !crate::keychain::save_token(&self.helper_token) {
             let place = if cfg!(target_os = "macos") { " to the Keychain" } else if cfg!(windows) { " to Credential Manager" } else { "" };

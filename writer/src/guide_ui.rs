@@ -10,8 +10,8 @@ use eframe::egui::{self, RichText};
 use super::WriterApp;
 use crate::character::Sheet;
 use crate::guide::{Fill, Guide, Step, groups};
-use crate::project::{CHARACTERS, Meta, Place, Project, Role, profile_presets};
-use crate::{cast, essay, plot};
+use crate::project::{CHARACTERS, Meta, Place, ProfileKind, Project, Role, profile_presets};
+use crate::{cast, essay, plot, references};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Builder {
@@ -96,6 +96,8 @@ pub(super) struct Walk {
     pub profile: Option<String>,
     /// Where an essay goes: near this item.
     pub near: Option<String>,
+    /// A plot added to the end of this document, rather than a new one.
+    pub into: Option<String>,
     /// An essay with a `##` heading for each part.
     pub with_headings: bool,
     /// The title picked from an essay's Title step.
@@ -118,6 +120,7 @@ impl Walk {
             title: String::new(),
             profile: None,
             near: None,
+            into: None,
             with_headings: false,
             title_pick: 0,
             focus: false,
@@ -151,9 +154,11 @@ enum Do {
 }
 
 impl WriterApp {
-    /// Build a Plot…
-    pub(super) fn start_plot(&mut self) {
-        self.start_walk(Builder::Plot, |_| true, |_| {});
+    /// Build a Plot…, as a new document in Notes, or (`into`) added to the
+    /// end of that document.
+    pub(super) fn start_plot(&mut self, into: Option<String>) {
+        let wanted = into.clone();
+        self.start_walk(Builder::Plot, |w| w.into == wanted, |w| w.into = into);
     }
 
     /// Build a Character… for this profile, or a new one.
@@ -192,7 +197,10 @@ impl WriterApp {
 
     pub(super) fn walk_window(&mut self, ctx: &egui::Context) {
         let Some(at) = self.walks.iter().position(|w| w.open) else { return };
-        let profile_name = self.walks[at].profile.as_ref().and_then(|id| self.project.as_ref()?.node(id)).map(|n| n.title.clone());
+        // The character's profile, or the document a plot goes into.
+        let walk = &self.walks[at];
+        let for_doc = walk.profile.as_ref().or(walk.into.as_ref());
+        let profile_name = for_doc.and_then(|id| self.project.as_ref()?.node(id)).map(|n| n.title.clone());
         let walk = &mut self.walks[at];
         let mut open = true;
         let mut todo = Do::Nothing;
@@ -283,25 +291,51 @@ impl WriterApp {
                 Err(e) => self.error = Some(format!("Couldn't make the character profiles: {e}")),
             }
         }
+        // Whatever else is tagged [[like this]] with nothing by that name yet.
+        let mut notes = 0;
+        match make_tagged(project, &answers.join("\n")) {
+            Ok((p, n)) => {
+                profiles += p;
+                notes += n;
+            }
+            Err(e) => self.error = Some(format!("Couldn't make the profiles for what's tagged: {e}")),
+        }
+        if profiles + notes > 0 {
+            self.manifest_dirty = true;
+        }
+        let made = [(profiles, "profile", "profiles"), (notes, "note", "notes")]
+            .iter()
+            .filter(|(n, ..)| *n > 0)
+            .map(|&(n, one, many)| if n == 1 { format!("a new {one}") } else { format!("{n} new {many}") })
+            .collect::<Vec<_>>();
+        let made = if made.is_empty() { String::new() } else { format!(", with {}", made.join(" and ")) };
         let text = plot::document(guide, &answers, &walk.headings, book);
+        if let Some(id) = walk.into.clone() {
+            let Some(old) = self.document_text(&id) else {
+                self.error = Some("Couldn't add the plot: that document isn't there any more".to_owned());
+                return false;
+            };
+            let old = old.trim_end();
+            let joined = if old.is_empty() { text } else { format!("{old}\n\n{text}") };
+            self.apply_rewrites(vec![(id.clone(), joined)]);
+            let name = self.project.as_ref().and_then(|p| p.node(&id)).map(|n| n.title.clone()).unwrap_or_default();
+            self.select(id);
+            self.set_status(format!("{} added to the end of {name}{made}", guide.name), now);
+            return true;
+        }
         let title = match walk.title.trim() {
             "" => format!("Plot: {}", guide.name),
             title => title.to_owned(),
         };
-        let made = project.add_document(&Place::Into(Role::Notes.folder().to_owned()), &title).and_then(|id| {
+        let made_doc = project.add_document(&Place::Into(Role::Notes.folder().to_owned()), &title).and_then(|id| {
             let path = project.file_path(&id).ok_or_else(|| std::io::Error::other("no file"))?;
             sloth_core::document::write_atomically(&path, text.as_bytes())?;
             Ok(id)
         });
-        match made {
+        match made_doc {
             Ok(id) => {
                 self.manifest_dirty = true;
                 self.select(id);
-                let made = match profiles {
-                    0 => String::new(),
-                    1 => ", with a new character profile".to_owned(),
-                    n => format!(", with {n} new character profiles"),
-                };
                 self.set_status(format!("{title} is in Notes{made}: Break Up\u{2026} in its right-click menu makes each beat a document"), now);
                 true
             }
@@ -410,6 +444,49 @@ fn make_characters(project: &mut Project, answer: &str) -> std::io::Result<usize
     Ok(made)
 }
 
+/// For each `[[tag]]` in `text` that names nothing yet: `[[Location: The
+/// Harbour]]` a profile of that kind (its folder added if the project
+/// hasn't one), `[[Mara]]` a character, and `[[Spell: Firebind]]`, whose
+/// kind isn't one, a document of that title in Notes, which the tag links
+/// to. Returns how many profiles and notes were made.
+fn make_tagged(project: &mut Project, text: &str) -> std::io::Result<(usize, usize)> {
+    let (mut profiles, mut notes) = (0, 0);
+    for tag in plot::tags(text) {
+        if references::resolve(project, &tag).is_some() {
+            continue;
+        }
+        let same = |k: &ProfileKind, kind: &str| k.item.eq_ignore_ascii_case(kind) || k.name.eq_ignore_ascii_case(kind);
+        let (kind, name) = match tag.split_once(':') {
+            Some((kind, name)) if !name.trim().is_empty() => (Some(kind.trim()), name.trim()),
+            _ => (None, tag.as_str()),
+        };
+        let folder = match kind {
+            None => {
+                ensure_characters(project)?;
+                Some(CHARACTERS.to_owned())
+            }
+            Some(kind) => match project.profile_kinds().iter().find(|k| same(k, kind)) {
+                Some(k) => Some(k.id.clone()),
+                None => match profile_presets().into_iter().map(|(k, _)| k).find(|k| same(k, kind)) {
+                    Some(preset) => Some(project.add_profile_folder(preset)?),
+                    None => None,
+                },
+            },
+        };
+        match folder {
+            Some(folder) => {
+                project.add_document(&Place::Into(folder), name)?;
+                profiles += 1;
+            }
+            None => {
+                project.add_document(&Place::Into(Role::Notes.folder().to_owned()), &tag)?;
+                notes += 1;
+            }
+        }
+    }
+    Ok((profiles, notes))
+}
+
 /// The first page: which guide (and the title, the character's name, or
 /// whether an essay has headings).
 fn choose(ui: &mut egui::Ui, walk: &mut Walk, profile_name: Option<&str>) -> Do {
@@ -429,6 +506,9 @@ fn choose(ui: &mut egui::Ui, walk: &mut Walk, profile_name: Option<&str>) -> Do 
     ui.add_space(6.0);
     let mut ready = true;
     match walk.builder {
+        Builder::Plot if walk.into.is_some() => {
+            ui.label(format!("Added to the end of {}", profile_name.unwrap_or("the document")));
+        }
         Builder::Plot => {
             ui.horizontal(|ui| {
                 ui.label("Title");
@@ -563,6 +643,9 @@ fn step_page(ui: &mut egui::Ui, walk: &mut Walk, guide: &'static Guide) -> Do {
     match step.fill {
         Fill::Characters => {
             ui.weak("Each becomes a character profile (unless there's one already), linked from the plot.");
+        }
+        _ if walk.builder == Builder::Plot => {
+            ui.weak("Tag anyone or anything [[like this]] to give them a profile: [[Mara]] a character, [[Location: The Harbour]] a place.");
         }
         Fill::Title => {
             let titles = essay::titles(&walk.answers[walk.step]);

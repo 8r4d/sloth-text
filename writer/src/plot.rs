@@ -96,6 +96,25 @@ pub fn link_characters(answer: &str) -> String {
         .join("\n")
 }
 
+/// What's inside each `[[…]]` in `text`, without any `|` pinpoint or
+/// feeling, each once (ignoring case), in the order they come.
+pub fn tags(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for line in text.lines() {
+        let mut rest = line;
+        while let Some(open) = rest.find("[[") {
+            let after = &rest[open + 2..];
+            let Some(close) = after.find("]]") else { break };
+            let (name, _) = crate::references::split(&after[..close]);
+            if !name.is_empty() && !name.contains('[') && !found.iter().any(|f| f.eq_ignore_ascii_case(name)) {
+                found.push(name.to_owned());
+            }
+            rest = &after[close + 2..];
+        }
+    }
+    found
+}
+
 /// The structures offered, in their groups (see `crate::guide::groups`).
 pub const GUIDES: &[Guide] = &[
     Guide {
@@ -457,6 +476,12 @@ mod tests {
     use crate::guide::Fill;
     use crate::breakup::{BreakAt, break_up};
     use crate::guide::step_note;
+
+    #[test]
+    fn tags_each_once_without_pinpoints() {
+        let text = "[[Mara|-3]] rows to [[Location: The Harbour]].\nThen [[mara]] and [[Old Tam]], [[ ]] and [[unclosed";
+        assert_eq!(tags(text), ["Mara", "Location: The Harbour", "Old Tam"]);
+    }
 
     #[test]
     fn every_structure_has_beats_and_sensible_shares() {

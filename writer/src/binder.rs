@@ -25,8 +25,9 @@ pub enum BinderAction {
     /// Show this in the split view (⌥-click, or the menu).
     OpenInSplit(String),
     RemoveProfileFolder(String),
-    /// Build a Plot…: a story structure's beats as a document in Notes.
-    BuildPlot,
+    /// Build a Plot…: a story structure's beats as a document in Notes,
+    /// or added to the end of this document.
+    BuildPlot(Option<String>),
     /// Track in the Manuscript: the Tracker, showing this profile kind.
     Track(String),
     /// Build a Character…: this profile's, or (`None`) a new one's.
@@ -74,16 +75,22 @@ pub struct Shown {
 }
 
 /// `manifest`: the project's binder, and its statuses, labels and profile
-/// kinds for the menus.
+/// kinds for the menus. `reveal`: an item to show, opening the folders it's
+/// in and scrolling to it; the second value says it was scrolled to.
+/// `found`: each document's matches in a project search, marked on its row
+/// (and, totalled, on a closed folder's).
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut egui::Ui,
     manifest: &Manifest,
     shown: Shown,
     selected: Option<&str>,
     notepad: Option<&str>,
+    reveal: Option<&str>,
+    found: &std::collections::HashMap<String, usize>,
     renaming: &mut Option<Renaming>,
     others: &[(String, std::path::PathBuf)],
-) -> Vec<BinderAction> {
+) -> (Vec<BinderAction>, bool) {
     let mut actions = Vec::new();
     let dragging = egui::DragAndDrop::payload::<Dragged>(ui.ctx()).map(|d| d.0.clone());
     let mut tree = Tree {
@@ -94,6 +101,9 @@ pub fn show(
         shown,
         selected,
         notepad,
+        reveal,
+        revealed: false,
+        found,
         renaming,
         others,
         dragging: dragging.as_deref(),
@@ -102,7 +112,18 @@ pub fn show(
     for node in &manifest.binder {
         node_ui(ui, node, false, node.role, None, &mut tree);
     }
-    actions
+    let revealed = tree.revealed;
+    (actions, revealed)
+}
+
+/// The matches in everything inside `node`.
+fn found_inside(node: &Node, found: &std::collections::HashMap<String, usize>) -> usize {
+    node.children.iter().map(|c| found.get(&c.id).copied().unwrap_or(0) + found_inside(c, found)).sum()
+}
+
+/// `id` is somewhere inside `node` (not `node` itself).
+fn holds(node: &Node, id: &str) -> bool {
+    node.children.iter().any(|c| c.id == id || holds(c, id))
 }
 
 /// What every row needs, bundled to keep the signatures short.
@@ -117,6 +138,11 @@ struct Tree<'a> {
     selected: Option<&'a str>,
     /// The mobile notepad, shown with its own icon.
     notepad: Option<&'a str>,
+    /// The item to open the way to and scroll to, and whether that's done.
+    reveal: Option<&'a str>,
+    revealed: bool,
+    /// Matches in a project search, by document.
+    found: &'a std::collections::HashMap<String, usize>,
     renaming: &'a mut Option<Renaming>,
     /// The other recent projects (title, folder), for Copy to Project.
     others: &'a [(String, std::path::PathBuf)],
@@ -135,12 +161,20 @@ fn node_ui(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next
         ui.horizontal(|ui| {
             // Line up with siblings that have an open/close arrow.
             ui.add_space(ui.spacing().icon_width + ui.spacing().item_spacing.x);
-            row(ui, node, inside, top, next, tree);
+            let hits = tree.found.get(&node.id).copied().unwrap_or(0);
+            row(ui, node, inside, top, next, hits, tree);
         });
     } else {
         let id = ui.make_persistent_id(("binder", &node.id));
-        egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true)
-            .show_header(ui, |ui| row(ui, node, inside, top, next, tree))
+        let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
+        if tree.reveal.is_some_and(|r| holds(node, r)) {
+            state.set_open(true);
+        }
+        // Closed, a folder shows the matches inside it; open, they show on their own rows.
+        let own = tree.found.get(&node.id).copied().unwrap_or(0);
+        let hits = if state.is_open() || tree.found.is_empty() { own } else { own + found_inside(node, tree.found) };
+        state
+            .show_header(ui, |ui| row(ui, node, inside, top, next, hits, tree))
             .body(|ui| {
                 for (i, child) in node.children.iter().enumerate() {
                     node_ui(ui, child, inside, top, node.children.get(i + 1), tree);
@@ -149,7 +183,8 @@ fn node_ui(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next
     }
 }
 
-fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Option<&Node>, tree: &mut Tree<'_>) {
+/// `hits`: matches in a project search to mark on the row (none: 0).
+fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Option<&Node>, hits: usize, tree: &mut Tree<'_>) {
     let actions = &mut *tree.actions;
     if let Some(r) = tree.renaming.as_mut().filter(|r| r.id == node.id) {
         let response = ui.add(egui::TextEdit::singleline(&mut r.text).desired_width(f32::INFINITY));
@@ -192,19 +227,25 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
     // The item's label, as a coloured dot at the end of the row. The grow
     // atom fills the space after the title, keeping it on the left.
     let selected = tree.selected == Some(node.id.as_str());
-    let button = match node.meta.label.and_then(|i| tree.labels.get(i)) {
-        Some(l) => {
-            let dot = egui::RichText::new("\u{25cf}").color(label_color(l.color));
-            egui::Button::selectable(selected, (label.as_str(), egui::Atom::grow(), dot))
-        }
-        None => egui::Button::selectable(selected, (label.as_str(), egui::Atom::grow())),
-    };
+    let mut atoms = egui::Atoms::new((label.as_str(), egui::Atom::grow()));
+    // Matches in a project search: their count, small, in the accent.
+    if hits > 0 {
+        atoms.push_right(egui::RichText::new(hits.to_string()).small().color(ui.visuals().hyperlink_color));
+    }
+    if let Some(l) = node.meta.label.and_then(|i| tree.labels.get(i)) {
+        atoms.push_right(egui::RichText::new("\u{25cf}").color(label_color(l.color)));
+    }
+    let button = egui::Button::selectable(selected, atoms);
     // Full width, so the whole row is a click, drag and drop target.
     let response = ui.add(
         button
             .min_size(egui::vec2(ui.available_width(), 0.0))
             .sense(egui::Sense::click_and_drag()),
     );
+    if tree.reveal == Some(node.id.as_str()) {
+        response.scroll_to_me(Some(egui::Align::Center));
+        tree.revealed = true;
+    }
     if node.role.is_none() {
         response.dnd_set_drag_payload(Dragged(node.id.clone()));
     }
@@ -283,7 +324,7 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
         }
         if node.role == Some(Role::Notes) && shown.story {
             if ui.button("Build a Plot\u{2026}").on_hover_text("Walk through a story structure beat by beat; your answers become a document here").clicked() {
-                actions.push(BinderAction::BuildPlot);
+                actions.push(BinderAction::BuildPlot(None));
                 ui.close();
             }
             ui.separator();
@@ -298,6 +339,14 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
         if node.role.is_none() && top == Some(Role::Characters) && node.is_document() && shown.story {
             if ui.button("Build This Character\u{2026}").on_hover_text("Walk through them question by question; answers go in their profile, and ones you've given already come back to revise").clicked() {
                 actions.push(BinderAction::BuildCharacter(Some(node.id.clone())));
+                ui.close();
+            }
+            ui.separator();
+        }
+        let profile = matches!(top, Some(Role::Characters | Role::Profile));
+        if node.role.is_none() && node.is_document() && !profile && shown.story {
+            if ui.button("Build a Plot Here\u{2026}").on_hover_text("Walk through a story structure beat by beat; your answers are added to the end of this document").clicked() {
+                actions.push(BinderAction::BuildPlot(Some(node.id.clone())));
                 ui.close();
             }
             ui.separator();

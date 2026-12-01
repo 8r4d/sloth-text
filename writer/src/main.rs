@@ -35,6 +35,7 @@ mod rewards;
 mod repetition;
 mod rtf;
 mod scrivener;
+mod slow_pages;
 mod snapshots;
 mod story;
 mod storymap;

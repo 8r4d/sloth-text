@@ -159,7 +159,7 @@ pub(super) fn kind_picker(ui: &mut egui::Ui, id: &str, current: Kind) -> Option<
 }
 
 /// A recent project's tile.
-const TILE: egui::Vec2 = egui::vec2(184.0, 104.0);
+pub(super) const TILE: egui::Vec2 = egui::vec2(184.0, 104.0);
 
 pub(super) enum TileChoice {
     Open,
@@ -169,6 +169,10 @@ pub(super) enum TileChoice {
     Focus(String),
     /// Take a document's deadline off (it's done).
     ClearDeadline(String),
+    /// Slow Pages: write today's words.
+    SlowPages,
+    /// Slow Pages' part of App Settings.
+    SlowSettings,
 }
 
 /// A document that's due, from one of the recent projects.
@@ -467,7 +471,7 @@ impl WriterApp {
                         Some(TileChoice::Open) => open = Some(root.clone()),
                         Some(TileChoice::Forget) => forget = Some(root.clone()),
                         Some(TileChoice::Kind(kind)) => new_kind = Some((root.clone(), kind)),
-                        Some(TileChoice::Focus(_) | TileChoice::ClearDeadline(_)) | None => {}
+                        Some(TileChoice::Focus(_) | TileChoice::ClearDeadline(_) | TileChoice::SlowPages | TileChoice::SlowSettings) | None => {}
                     }
                 }
             });
@@ -541,6 +545,8 @@ impl WriterApp {
             }
             Some((root, TileChoice::Forget)) => self.recent.retain(|p| *p != root),
             Some((root, TileChoice::Open)) => self.take_elevator(ctx, Trip::Open(root)),
+            Some((_, TileChoice::SlowPages)) => self.open_slow_pages(),
+            Some((_, TileChoice::SlowSettings)) => self.settings_open = true,
             None => {}
         }
     }

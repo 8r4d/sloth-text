@@ -34,14 +34,17 @@ struct Card {
     /// A document that's due, not a project: these come first, soonest
     /// first, their tabs showing the day.
     due: Option<DueTile>,
+    /// Slow Pages, at the very front until today's words are written.
+    slow: Option<super::slow_pages_ui::SlowStatus>,
 }
 
 impl Card {
     /// What's on its tab: the letter, or a deadline's day of the month.
     fn tab(&self) -> String {
-        match &self.due {
-            Some(d) => chrono::Datelike::day(&d.due.date).to_string(),
-            None => letter(&self.title).to_string(),
+        match (&self.due, &self.slow) {
+            (Some(d), _) => chrono::Datelike::day(&d.due.date).to_string(),
+            (None, Some(_)) => Kind::Journal.icon().to_owned(),
+            (None, None) => letter(&self.title).to_string(),
         }
     }
 }
@@ -70,7 +73,7 @@ fn letter(title: &str) -> char {
 /// left and Z at the right, as dividers in a card file are staggered.
 /// (Deadlines, before A, at the left.)
 fn tab_x(card: Rect, of: &Card) -> f32 {
-    if of.due.is_some() {
+    if of.due.is_some() || of.slow.is_some() {
         return card.left() + 18.0;
     }
     let c = letter(&of.title);
@@ -88,7 +91,7 @@ impl WriterApp {
                 let found = title_of(root);
                 let available = found.is_some();
                 let (title, kind) = found.unwrap_or_else(|| (root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), Kind::default()));
-                Card { root: root.clone(), title, kind, available, due: None }
+                Card { root: root.clone(), title, kind, available, due: None, slow: None }
             })
             .collect();
         cards.sort_by_key(|c| c.title.to_lowercase());
@@ -96,9 +99,14 @@ impl WriterApp {
         let dues: Vec<Card> = self
             .due_tiles()
             .into_iter()
-            .map(|d| Card { root: d.root.clone(), title: d.due.title.clone(), kind: d.kind, available: true, due: Some(d) })
+            .map(|d| Card { root: d.root.clone(), title: d.due.title.clone(), kind: d.kind, available: true, due: Some(d), slow: None })
             .collect();
         cards.splice(0..0, dues);
+        // Slow Pages in front of everything, until today's words are written.
+        if let Some(status) = self.slow_status() {
+            let root = self.slow_root().unwrap_or_default();
+            cards.insert(0, Card { root, title: status.title().to_owned(), kind: Kind::Journal, available: true, due: None, slow: Some(status) });
+        }
         let count = cards.len();
         let state = &mut self.card_file;
         state.front = state.front.min(count - 1);
@@ -124,7 +132,7 @@ impl WriterApp {
                     egui::Event::Text(text) => {
                         if let Some(typed) = text.chars().next().filter(|c| c.is_alphanumeric()) {
                             let typed = typed.to_uppercase().next().unwrap_or(typed);
-                            state.front = cards.iter().position(|c| c.due.is_none() && letter(&c.title) >= typed).unwrap_or(count - 1);
+                            state.front = cards.iter().position(|c| c.due.is_none() && c.slow.is_none() && letter(&c.title) >= typed).unwrap_or(count - 1);
                         }
                     }
                     _ => {}
@@ -266,6 +274,11 @@ impl WriterApp {
             painter.rect(rect, 6.0, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
 
             if offset < 0.5
+                && let Some(status) = &card.slow
+            {
+                let fade = 1.0 - 2.0 * offset;
+                choice = super::slow_pages_ui::slow_card(ui, &painter, rect, response.id.with(("front", i)), status, accent, fade).map(|c| (card.root.clone(), c));
+            } else if offset < 0.5
                 && let Some(due) = &card.due
             {
                 let fade = 1.0 - 2.0 * offset;
@@ -296,9 +309,10 @@ impl WriterApp {
             self.card_file.front = i;
         }
         if open_front && cards[front].available {
-            let open = match &cards[front].due {
-                Some(d) => TileChoice::Focus(d.due.id.clone()),
-                None => TileChoice::Open,
+            let open = match (&cards[front].due, &cards[front].slow) {
+                (Some(d), _) => TileChoice::Focus(d.due.id.clone()),
+                (None, Some(_)) => TileChoice::SlowPages,
+                (None, None) => TileChoice::Open,
             };
             return Some((cards[front].root.clone(), open));
         }

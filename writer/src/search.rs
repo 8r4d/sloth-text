@@ -315,6 +315,15 @@ impl WriterApp {
         }
     }
 
+    /// Each document's matches while the project's results are showing,
+    /// for the binder to mark. Empty otherwise.
+    pub(super) fn found_by_document(&self) -> std::collections::HashMap<String, usize> {
+        if !self.show_results || !self.find.is_searching() {
+            return Default::default();
+        }
+        self.results.iter().map(|r| (r.id.clone(), r.rows.len())).collect()
+    }
+
     pub(super) fn find_bar(&mut self, ui: &mut egui::Ui) {
         if !self.find.visible {
             return;
@@ -373,8 +382,10 @@ impl WriterApp {
                 if self.selected.as_deref() == Some(id.as_str()) {
                     self.focus_editor = true;
                 } else {
-                    self.select(id);
+                    self.select(id.clone());
                 }
+                // Its folder may be closed: open it, so the binder shows where it is.
+                self.reveal_in_binder = Some(id);
                 self.select_match(&ui.ctx().clone(), range);
             }
             Some(ResultsAction::Close) => self.show_results = false,
