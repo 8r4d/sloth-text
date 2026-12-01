@@ -67,6 +67,8 @@ mod repetition_ui;
 mod slothenings_ui;
 #[path = "slow_pages_ui.rs"]
 mod slow_pages_ui;
+#[path = "story_kit_ui.rs"]
+mod story_kit_ui;
 #[path = "search.rs"]
 mod search;
 #[path = "settings_ui.rs"]
@@ -207,6 +209,8 @@ pub struct WriterApp {
     slow_words: Option<(chrono::NaiveDate, usize, u32)>,
     slow_popup: Option<slow_pages_ui::SlowPopup>,
     slow_draft: Option<String>,
+    /// New Short Story's window, while it's open.
+    story_kit: Option<story_kit_ui::StoryKit>,
     /// The start screen's facts (made when it's first shown), and how many
     /// times the fact's been clicked for another.
     start_facts: Option<Vec<String>>,
@@ -298,6 +302,10 @@ pub struct WriterApp {
     project_settings_open: bool,
     /// The About and Help window, open at this page (see about_ui.rs).
     help: Option<about_ui::HelpPage>,
+    /// The Guide's page showing, the pages before it (for Back), and its search.
+    help_topic: String,
+    help_back: Vec<String>,
+    help_search: String,
     /// Research files being shown, by item (see files_ui.rs).
     shown_files: std::collections::HashMap<String, files_ui::Shown>,
     /// Add to Glossary's box, while open (see glossary_ui.rs).
@@ -379,6 +387,9 @@ impl WriterApp {
             settings_page_you: false,
             project_settings_open: false,
             help: None,
+            help_topic: "getting-started".to_owned(),
+            help_back: Vec::new(),
+            help_search: String::new(),
             shown_files: HashMap::new(),
             glossary_edit: None,
             glossary_terms_in: None,
@@ -460,6 +471,7 @@ impl WriterApp {
             tile_facts: HashMap::new(),
             slow_words: None,
             slow_popup: None,
+            story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
             card_file: Default::default(),
             start_facts: None,
@@ -1485,11 +1497,12 @@ impl WriterApp {
         if pressed(ctx, Modifiers::COMMAND, Key::Comma) {
             self.settings_open = true;
         }
-        // ⌘? (⇧⌘/): help.
+        // ⌘? (⇧⌘/): the Guide, at the page for what's showing.
         if pressed(ctx, Modifiers::COMMAND | Modifiers::SHIFT, Key::Slash)
             || pressed(ctx, Modifiers::COMMAND, Key::Questionmark)
         {
-            self.help = Some(about_ui::HelpPage::Shortcuts);
+            let topic = self.context_help();
+            self.open_help(topic);
         }
         // Quit by closing the window, which saves first (see `before_close`).
         if pressed(ctx, Modifiers::COMMAND, Key::Q) {
@@ -1569,6 +1582,7 @@ impl WriterApp {
                 // New, Open and Import: a row of icons, named on hover.
                 let actions = [
                     (crate::icons::NEW, "New Project\u{2026}", "Start a new project".to_owned()),
+                    (crate::icons::SHORT_FICTION, "New Short Story\u{2026}", "A project for one story: its target length, a deadline if it has one, Characters and Threads ready".to_owned()),
                     (crate::icons::OPEN, "Open Project\u{2026}", sloth_core::keys::shown("Open a project folder (\u{2318}O)")),
                     (crate::icons::IMPORT, "Import from Scrivener\u{2026}", "Make a Writer project from a Scrivener 3 project (which isn't changed)".to_owned()),
                     (crate::icons::FROM_HELPER, "Get Project from the Helper\u{2026}", "Bring over a project another computer syncs whole through the web helper".to_owned()),
@@ -1583,7 +1597,7 @@ impl WriterApp {
                     let n = actions.len() as f32;
                     ui.add_space(((ui.available_width() - (n * size + (n - 1.0) * gap + apart)) / 2.0).max(0.0));
                     for (i, (icon, name, hint)) in actions.iter().enumerate() {
-                        if i == 4 {
+                        if i == 5 {
                             ui.add_space(apart);
                         }
                         if start_icon(ui, size, icon, name, hint) {
@@ -1593,19 +1607,21 @@ impl WriterApp {
                 });
                 match chosen {
                     Some(0) => self.new_project_dialog(),
-                    Some(1) => self.open_project_dialog(),
-                    Some(2) => {
+                    Some(1) => self.start_story_kit(),
+                    Some(2) => self.open_project_dialog(),
+                    Some(3) => {
                         let now = ui.input(|i| i.time);
                         self.import_scrivener_dialog(now);
                     }
-                    Some(3) => self.start_get_project(),
-                    Some(4) => self.settings_open = true,
-                    Some(5) => self.help = Some(about_ui::HelpPage::About),
+                    Some(4) => self.start_get_project(),
+                    Some(5) => self.settings_open = true,
+                    Some(6) => self.help = Some(about_ui::HelpPage::About),
                     _ => {}
                 }
-                ui.add_space(20.0);
-                // In the card file, Slow Pages is a card of its own.
-                if self.recent.is_empty() || self.settings.start_view != settings_ui::StartView::CardFile {
+                // With recent projects, Slow Pages is with them: beside the
+                // deadlines, or a card in the card file.
+                if self.recent.is_empty() {
+                    ui.add_space(20.0);
                     self.slow_pages_tile(ui);
                 }
                 self.recent_list(ui);
@@ -1714,7 +1730,8 @@ impl WriterApp {
                 ui.close();
             }
             if ui.add(egui::Button::new("Help").shortcut_text(sloth_core::keys::shown("\u{2318}?"))).clicked() {
-                self.help = Some(about_ui::HelpPage::Shortcuts);
+                let topic = self.context_help();
+                self.open_help(topic);
                 ui.close();
             }
             ui.separator();
@@ -1856,6 +1873,7 @@ impl WriterApp {
     fn editor_area(&mut self, ui: &mut egui::Ui) {
         let mut settings = self.editor.clone();
         settings.track_menu = self.shows_story_map();
+        settings.part_menu = settings.track_menu;
         // The Thread submenu, for where the cursor is.
         if settings.track_menu
             && let Some(tab) = self.selected.as_ref().and_then(|id| self.open.get(id)).and_then(|&t| self.docs.get(t))
@@ -2195,6 +2213,7 @@ impl eframe::App for WriterApp {
             ctx.request_repaint_after(Duration::from_secs_f64(DISK_CHECK_SECONDS));
         }
         self.update_title(&ctx);
+        self.help_requests(&ctx);
         self.error_bar(ui);
         self.lock_lost_bar(ui);
         self.strays_bar(ui);
@@ -2204,6 +2223,7 @@ impl eframe::App for WriterApp {
         if self.project.is_none() {
             self.start_screen(ui);
             self.slow_pages_popup(&ctx);
+            self.story_kit_window(&ctx);
             self.settings_window(&ctx);
             self.help_window(&ctx);
             self.get_project_window(&ctx);

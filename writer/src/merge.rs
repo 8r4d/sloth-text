@@ -330,6 +330,7 @@ fn field_name(key: &str) -> &str {
         "url" => "web address",
         "plan" => "Tracker notes",
         "tracker" => "Tracker warnings",
+        "submissions" => "submissions log",
         other => other,
     }
 }

@@ -54,7 +54,7 @@ before(async () => {
       { id: 'arrival', title: 'The arrival', chapter: 'Chapter 1', synopsis: 'Too late.', status: 'First draft', words: 4, target: 2000 },
       { id: 'letter', title: 'A letter', chapter: 'Chapter 1', synopsis: '', status: null, words: 2 },
     ],
-    stats: { date: localDay(), today: 100, goal: 500, total: 6, target: 90000, deadline: null },
+    stats: { date: localDay(), today: 100, goal: 500, total: 6, target: 90000, deadline: null, scene_break: '~' },
   }, `&p=${project}`);
   await theMac.call('scene_put', { text: 'Mara was late.', base: 0 }, `&p=${project}&id=arrival`);
   await theMac.call('scene_put', { text: 'Dear Mara,', base: 0 }, `&p=${project}&id=letter`);
@@ -126,6 +126,11 @@ test('the preview shows the formatting, without notes', { skip }, async () => {
   const html = await page.eval(`document.getElementById('preview').innerHTML`);
   assert.match(html, /<em>very<\/em>/);
   assert.doesNotMatch(html, /note/);
+  // References aren't part of the prose, nor counted; the project's own
+  // scene break mark is a break.
+  const shown = await page.eval(`preview('Mara [[Mara|-2]] rows.\\n~\\nThe end.')`);
+  assert.equal(shown, '<p>Mara rows.</p><p class="break">#</p><p>The end.</p>');
+  assert.equal(await page.eval(`words('Mara [[Mara]] rows [[The debt|opens]].')`), 2);
   await snap('preview');
   await page.eval(`document.getElementById('toggle').click()`);
   await page.waitFor(`document.getElementById('state').textContent === 'Saved'`, { timeout: 8000 });

@@ -53,7 +53,10 @@ impl WriterApp {
             .resizable(false)
             .default_width(420.0)
             .show(ctx, |ui| {
-                preset_row(ui, settings, naming);
+                ui.horizontal(|ui| {
+                    preset_row(ui, settings, naming);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| super::about_ui::help_button(ui, "compile"));
+                });
                 ui.separator();
                 egui::Grid::new("compile-grid").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
                     ui.label("Author");
@@ -151,6 +154,12 @@ impl WriterApp {
                         ui.end_row();
                     }
                     if settings.format == Format::Manuscript {
+                        ui.label("Layout");
+                        ui.horizontal(|ui| {
+                            ui.radio_value(&mut settings.short_story, false, "Book").on_hover_text("A title page, then each chapter on a new page");
+                            ui.radio_value(&mut settings.short_story, true, "Short story").on_hover_text("As magazines ask for stories: your details and the word count at the top of the first page, the title a third of the way down, the story starting under it, END at the end");
+                        });
+                        ui.end_row();
                         ui.label("Font");
                         ui.horizontal(|ui| {
                             ui.radio_value(&mut settings.typeface, Typeface::Times, "Times New Roman");

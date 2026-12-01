@@ -1,6 +1,7 @@
-//! The About and Help window: the version, release notes and keyboard
-//! shortcuts. Opened from the toolbar's Help button, the start screen,
-//! the Settings window, or ⇧⌘/ (⌘?).
+//! The About and Help window: the Guide (help.rs), keyboard shortcuts,
+//! the version, release notes and acknowledgements. Opened from More →
+//! Help, the start screen, a ? beside a builder, view or window (at its
+//! page of the Guide), or ⇧⌘/ (⌘?) at the page for what's showing.
 
 use eframe::egui::{self, RichText};
 
@@ -10,6 +11,7 @@ use crate::version;
 /// The pages of the window.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum HelpPage {
+    Guide,
     About,
     Shortcuts,
     ReleaseNotes,
@@ -147,19 +149,25 @@ impl WriterApp {
             .id(egui::Id::unique("help"))
             .open(&mut open)
             .collapsible(false)
-            .default_size([540.0, 540.0])
+            .default_size([720.0, 560.0])
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
+                    ui.selectable_value(&mut page, HelpPage::Guide, "Guide");
                     ui.selectable_value(&mut page, HelpPage::About, "About");
                     ui.selectable_value(&mut page, HelpPage::Shortcuts, "Keyboard Shortcuts");
                     ui.selectable_value(&mut page, HelpPage::ReleaseNotes, "Release Notes");
                     ui.selectable_value(&mut page, HelpPage::Acknowledgements, "Acknowledgements");
                 });
                 ui.separator();
+                if page == HelpPage::Guide {
+                    self.guide_page(ui);
+                    return;
+                }
                 let icon = self.about_icon.get_or_insert_with(|| icon_texture(ctx)).clone();
                 egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| match page {
+                    HelpPage::Guide => {}
                     HelpPage::About => about_page(ui, &icon),
                     HelpPage::Shortcuts => shortcuts_page(ui),
                     HelpPage::ReleaseNotes => release_notes_page(ui),
@@ -168,6 +176,211 @@ impl WriterApp {
             });
         self.help = open.then_some(page);
     }
+}
+
+/// Where a ? asks for a page of the Guide, until the app opens it.
+const HELP_REQUEST: &str = "writer-help-request";
+
+/// A small ? that opens `topic`'s page of the Guide.
+pub(crate) fn help_button(ui: &mut egui::Ui, topic: &'static str) {
+    let title = crate::help::topic(topic).map_or("Help", |t| t.title);
+    if ui.small_button("?").on_hover_text(format!("Help: {title}")).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique(HELP_REQUEST), topic));
+    }
+}
+
+impl WriterApp {
+    /// Open the Guide at `topic`'s page.
+    pub(crate) fn open_help(&mut self, topic: &str) {
+        if crate::help::topic(topic).is_some() && self.help_topic != topic {
+            let was = std::mem::replace(&mut self.help_topic, topic.to_owned());
+            self.help_back.push(was);
+        }
+        self.help_search.clear();
+        self.help = Some(HelpPage::Guide);
+    }
+
+    /// A ? clicked last frame: its page.
+    pub(super) fn help_requests(&mut self, ctx: &egui::Context) {
+        if let Some(topic) = ctx.data_mut(|d| d.remove_temp::<&'static str>(egui::Id::unique(HELP_REQUEST))) {
+            self.open_help(topic);
+        }
+    }
+
+    /// The page for what's showing, for ⇧⌘/.
+    pub(super) fn context_help(&self) -> &'static str {
+        if let Some(walk) = self.walks.iter().find(|w| w.open) {
+            return walk.builder.help_topic();
+        }
+        if self.slow_popup.is_some() {
+            return "slow-pages";
+        }
+        if self.story_kit.is_some() {
+            return "short-stories";
+        }
+        if self.project.is_none() {
+            return "getting-started";
+        }
+        if self.story_map.is_some() {
+            return "story-map";
+        }
+        if self.canvas_open {
+            return "canvas";
+        }
+        if self.compile_open {
+            return "compile";
+        }
+        // A folder selected: the view it's shown in.
+        if let Some(id) = self.selected.as_deref()
+            && self.project.as_ref().and_then(|p| p.node(id)).is_some_and(|n| n.is_folder())
+        {
+            return match self.folder_views.get(id) {
+                Some(super::views::FolderView::Tracker) => "tracker",
+                _ => "views",
+            };
+        }
+        "getting-started"
+    }
+
+    /// The Guide: its pages down the side (or what a search finds), and
+    /// the page chosen.
+    fn guide_page(&mut self, ui: &mut egui::Ui) {
+        let mut go = None;
+        let mut back = false;
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(190.0);
+                ui.add(egui::TextEdit::singleline(&mut self.help_search).hint_text("Search the Guide").desired_width(186.0));
+                ui.add_space(4.0);
+                egui::ScrollArea::vertical().id_salt("guide-list").auto_shrink([false, false]).show(ui, |ui| {
+                    if self.help_search.trim().is_empty() {
+                        for group in crate::help::groups() {
+                            ui.add_space(6.0);
+                            ui.label(RichText::new(group).small().weak());
+                            for t in crate::help::TOPICS.iter().filter(|t| t.group == group) {
+                                if ui.selectable_label(self.help_topic == t.id, t.title).clicked() {
+                                    go = Some(t.id.to_owned());
+                                }
+                            }
+                        }
+                    } else {
+                        let found = crate::help::search(&self.help_search);
+                        if found.is_empty() {
+                            ui.weak("Nothing about that yet.");
+                        }
+                        for (t, line) in found {
+                            if ui.selectable_label(self.help_topic == t.id, t.title).clicked() {
+                                go = Some(t.id.to_owned());
+                            }
+                            ui.add(egui::Label::new(RichText::new(line).small().weak()).wrap());
+                            ui.add_space(4.0);
+                        }
+                    }
+                });
+            });
+            ui.separator();
+            ui.vertical(|ui| {
+                if !self.help_back.is_empty() && ui.small_button("\u{2190} Back").clicked() {
+                    back = true;
+                }
+                let topic = crate::help::topic(&self.help_topic).unwrap_or(&crate::help::TOPICS[0]);
+                egui::ScrollArea::vertical().id_salt(("guide-page", topic.id)).auto_shrink([false, false]).show(ui, |ui| {
+                    ui.set_max_width(ui.available_width() - 14.0);
+                    if let Some(link) = show_topic(ui, topic) {
+                        go = Some(link);
+                    }
+                });
+            });
+        });
+        if back && let Some(was) = self.help_back.pop() {
+            self.help_topic = was;
+        } else if let Some(to) = go {
+            if to.starts_with("https://") {
+                let _ = opener::open(&to);
+            } else if to != self.help_topic {
+                self.help_back.push(std::mem::replace(&mut self.help_topic, to));
+            }
+        }
+    }
+}
+
+/// A page of the Guide. Returns a link clicked.
+fn show_topic(ui: &mut egui::Ui, topic: &crate::help::Topic) -> Option<String> {
+    use crate::help::{Block, Inline};
+    let mut clicked = None;
+    let size = 14.5;
+    let line = |ui: &mut egui::Ui, inlines: &[Inline], clicked: &mut Option<String>| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            for x in inlines {
+                match x {
+                    Inline::Text { text, bold, italic, code } => {
+                        let text = sloth_core::keys::shown(text);
+                        let mut t = if *code { RichText::new(text).monospace().size(size - 1.0) } else { RichText::new(text).size(size) };
+                        if *bold {
+                            t = t.strong();
+                        }
+                        if *italic {
+                            t = t.italics();
+                        }
+                        ui.label(t);
+                    }
+                    Inline::Link { text, to } => {
+                        let hint = crate::help::topic(to).map_or(to.clone(), |t| t.title.to_owned());
+                        if ui.link(RichText::new(text).size(size).color(ui.visuals().hyperlink_color)).on_hover_text(hint).clicked() {
+                            *clicked = Some(to.clone());
+                        }
+                    }
+                }
+            }
+        });
+    };
+    for block in crate::help::parse(topic.text) {
+        match block {
+            Block::Heading(1, h) => {
+                ui.label(RichText::new(h).size(22.0).strong());
+                ui.add_space(6.0);
+            }
+            Block::Heading(_, h) => {
+                ui.add_space(10.0);
+                ui.label(RichText::new(h).size(16.5).strong());
+                ui.add_space(2.0);
+            }
+            Block::Paragraph(i) => {
+                line(ui, &i, &mut clicked);
+                ui.add_space(6.0);
+            }
+            Block::Bullet(i) => {
+                ui.horizontal_top(|ui| {
+                    ui.label(RichText::new("\u{2022}").size(size));
+                    ui.vertical(|ui| line(ui, &i, &mut clicked));
+                });
+                ui.add_space(2.0);
+            }
+            Block::Tip(i) => {
+                ui.add_space(4.0);
+                egui::Frame::new()
+                    .fill(ui.visuals().faint_bg_color)
+                    .stroke(egui::Stroke::new(1.0, ui.visuals().hyperlink_color.gamma_multiply(0.4)))
+                    .corner_radius(6.0)
+                    .inner_margin(egui::Margin::symmetric(10, 8))
+                    .show(ui, |ui| line(ui, &i, &mut clicked));
+                ui.add_space(6.0);
+            }
+            Block::Example(e) => {
+                egui::Frame::new()
+                    .fill(ui.visuals().extreme_bg_color)
+                    .corner_radius(4.0)
+                    .inner_margin(egui::Margin::symmetric(10, 8))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(RichText::new(sloth_core::keys::shown(&e)).monospace());
+                    });
+                ui.add_space(6.0);
+            }
+        }
+    }
+    clicked
 }
 
 /// The app icon, for the About page.

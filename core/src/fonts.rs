@@ -126,6 +126,10 @@ fn is_fixed_width(collection: &mut Collection, family: &str) -> bool {
 
 /// Install the editor font and the prose font (`None` for egui's built-in
 /// ones), and the tab width.
+/// Fonts with the keyboard's symbols (⌘ ⌥ ⇧ ⌃) and arrows, the first
+/// installed one used: the Mac's, Windows', then Linux's usual ones.
+const SYMBOL_FONTS: [&str; 4] = ["Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2"];
+
 pub fn apply(ctx: &egui::Context, family: Option<&str>, prose: Option<&str>, tab_width: usize) {
     let mut fonts = FontDefinitions::default();
 
@@ -165,6 +169,15 @@ pub fn apply(ctx: &egui::Context, family: Option<&str>, prose: Option<&str>, tab
         fonts.font_data.insert("app-icons".to_owned(), Arc::new(FontData::from_static(icons)));
         for list in fonts.families.values_mut() {
             list.push("app-icons".to_owned());
+        }
+    }
+
+    // The system's symbols last of all: egui's fonts have no ⌘ ⌥ ⇧ or
+    // arrows, which shortcuts and the help are written with.
+    if let Some((blob, index)) = SYMBOL_FONTS.iter().find_map(|f| load_regular(f)) {
+        fonts.font_data.insert("system-symbols".to_owned(), Arc::new(FontData::from_blob(Arc::new(blob), index)));
+        for list in fonts.families.values_mut() {
+            list.push("system-symbols".to_owned());
         }
     }
 

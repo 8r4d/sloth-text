@@ -8,9 +8,9 @@
 use eframe::egui::{self, RichText};
 
 use super::WriterApp;
-use crate::character::Sheet;
+use crate::character::{Section, Sheet};
 use crate::guide::{Fill, Guide, Step, groups};
-use crate::project::{CHARACTERS, Meta, Place, ProfileKind, Project, Role, profile_presets};
+use crate::project::{CHARACTERS, Meta, Place, ProfileKind, Project, Role, THREADS, profile_presets};
 use crate::{cast, essay, plot, references};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,15 @@ pub(super) enum Builder {
 }
 
 impl Builder {
+    /// Its page of the Guide.
+    pub(super) fn help_topic(self) -> &'static str {
+        match self {
+            Builder::Plot => "build-a-plot",
+            Builder::Character => "build-a-character",
+            Builder::Essay => "build-an-essay",
+        }
+    }
+
     fn title(self) -> &'static str {
         match self {
             Builder::Plot => "Build a Plot",
@@ -104,6 +113,8 @@ pub(super) struct Walk {
     pub title_pick: usize,
     /// Put the cursor in the answer on the next frame.
     focus: bool,
+    /// The step's worked example is showing.
+    pub show_example: bool,
 }
 
 impl Walk {
@@ -124,6 +135,7 @@ impl Walk {
             with_headings: false,
             title_pick: 0,
             focus: false,
+            show_example: false,
         }
     }
 
@@ -214,6 +226,11 @@ impl WriterApp {
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
                 ui.set_width(460.0);
+                // Its page of the Guide, top right.
+                // Drawn over the corner, taking no room from what's below.
+                let corner = egui::Rect::from_min_size(ui.max_rect().right_top() - egui::vec2(22.0, 0.0), egui::vec2(22.0, 18.0));
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(corner));
+                super::about_ui::help_button(&mut child, walk.builder.help_topic());
                 todo = match walk.guide() {
                     None => choose(ui, walk, profile_name.as_deref()),
                     Some(guide) => step_page(ui, walk, guide),
@@ -291,6 +308,23 @@ impl WriterApp {
                 Err(e) => self.error = Some(format!("Couldn't make the character profiles: {e}")),
             }
         }
+        // Threads listed where a beat asks for them (MICE): profiles, the
+        // titles linked to them, and tagged where they open and close.
+        let mut threads: Vec<String> = Vec::new();
+        for ((_, step), answer) in guide.steps().into_iter().zip(answers.iter_mut()) {
+            if step.fill != Fill::Threads {
+                continue;
+            }
+            let listed = plot::thread_lines(answer);
+            match make_threads(project, &listed) {
+                Ok(made) => {
+                    profiles += made;
+                    threads.extend(listed.into_iter().map(|(_, title)| title));
+                    *answer = plot::link_threads(answer);
+                }
+                Err(e) => self.error = Some(format!("Couldn't make the thread profiles: {e}")),
+            }
+        }
         // Whatever else is tagged [[like this]] with nothing by that name yet.
         let mut notes = 0;
         match make_tagged(project, &answers.join("\n")) {
@@ -309,7 +343,7 @@ impl WriterApp {
             .map(|&(n, one, many)| if n == 1 { format!("a new {one}") } else { format!("{n} new {many}") })
             .collect::<Vec<_>>();
         let made = if made.is_empty() { String::new() } else { format!(", with {}", made.join(" and ")) };
-        let text = plot::document(guide, &answers, &walk.headings, book);
+        let text = plot::document(guide, &answers, &walk.headings, book, &threads);
         if let Some(id) = walk.into.clone() {
             let Some(old) = self.document_text(&id) else {
                 self.error = Some("Couldn't add the plot: that document isn't there any more".to_owned());
@@ -444,6 +478,33 @@ fn make_characters(project: &mut Project, answer: &str) -> std::io::Result<usize
     Ok(made)
 }
 
+/// A Threads profile for each thread listed that hasn't one (by title,
+/// ignoring case): its question, and its MICE kind if it has one. The
+/// Threads folder is added if the project hasn't one. Returns how many
+/// were made.
+fn make_threads(project: &mut Project, listed: &[(Option<&'static str>, String)]) -> std::io::Result<usize> {
+    let mut made = 0;
+    for (kind, title) in listed {
+        if project.profile_kind(THREADS).is_none() {
+            let preset = profile_presets().into_iter().map(|(k, _)| k).find(|k| k.id == THREADS);
+            project.add_profile_folder(preset.ok_or_else(|| std::io::Error::other("no Threads preset"))?)?;
+        }
+        if project.profile_items(THREADS).iter().any(|n| n.title.trim().eq_ignore_ascii_case(title)) {
+            continue;
+        }
+        let id = project.add_document(&Place::Into(THREADS.to_owned()), title)?;
+        let mut sheet = Sheet::default();
+        sheet.sections.push(Section { heading: "The question".to_owned(), text: title.clone() });
+        if let Some(kind) = kind {
+            sheet.sections.push(Section { heading: "Kind".to_owned(), text: (*kind).to_owned() });
+        }
+        let path = project.file_path(&id).ok_or_else(|| std::io::Error::other("no file"))?;
+        sloth_core::document::write_atomically(&path, sheet.to_text().as_bytes())?;
+        made += 1;
+    }
+    Ok(made)
+}
+
 /// For each `[[tag]]` in `text` that names nothing yet: `[[Location: The
 /// Harbour]]` a profile of that kind (its folder added if the project
 /// hasn't one), `[[Mara]]` a character, and `[[Spell: Firebind]]`, whose
@@ -490,7 +551,11 @@ fn make_tagged(project: &mut Project, text: &str) -> std::io::Result<(usize, usi
 /// The first page: which guide (and the title, the character's name, or
 /// whether an essay has headings).
 fn choose(ui: &mut egui::Ui, walk: &mut Walk, profile_name: Option<&str>) -> Do {
-    ui.label(walk.builder.intro());
+    // Clear of the ? in the corner.
+    ui.scope(|ui| {
+        ui.set_max_width(ui.available_width() - 28.0);
+        ui.add(egui::Label::new(walk.builder.intro()).wrap());
+    });
     ui.add_space(6.0);
     let guides = walk.builder.guides();
     let mut begin = false;
@@ -613,6 +678,28 @@ fn step_page(ui: &mut egui::Ui, walk: &mut Walk, guide: &'static Guide) -> Do {
     ui.label(step.about);
     ui.add_space(2.0);
     ui.label(RichText::new(step.question).italics());
+    // The step answered for the sample story (or essay): what kind of
+    // answer it wants. Stays open from step to step once shown.
+    if let Some(example) = crate::examples::example(guide, walk.step, step) {
+        let label = if walk.show_example { "Hide the example" } else { "Show an example" };
+        if ui.small_button(label).on_hover_text("This step answered for a small sample story, to show the kind of answer it wants").clicked() {
+            walk.show_example = !walk.show_example;
+        }
+        if walk.show_example {
+            egui::Frame::new()
+                .fill(ui.visuals().faint_bg_color)
+                .stroke(egui::Stroke::new(1.0, ui.visuals().hyperlink_color.gamma_multiply(0.35)))
+                .corner_radius(6.0)
+                .inner_margin(egui::Margin::symmetric(10, 8))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.add(egui::Label::new(RichText::new(example).italics()).wrap());
+                    ui.add_space(2.0);
+                    let from = if crate::examples::is_essay(guide) { crate::examples::SAMPLE_ESSAY } else { crate::examples::SAMPLE_STORY };
+                    ui.add(egui::Label::new(RichText::new(from).small().weak()).wrap());
+                });
+        }
+    }
     ui.add_space(6.0);
     let writes_text = matches!(step.fill, Fill::Text | Fill::Characters);
     if writes_text && walk.shows_headings() {
@@ -629,6 +716,7 @@ fn step_page(ui: &mut egui::Ui, walk: &mut Walk, guide: &'static Guide) -> Do {
         fill => {
             let (hint, rows) = match fill {
                 Fill::Characters => ("Mara: wants to cross the river, though her father forbids it", 6),
+                Fill::Threads => ("Milieu: Mara arrives at the ferry crossing\nInquiry: Who took the boat?", 6),
                 Fill::Title => ("One to a line", 4),
                 Fill::Synopsis => ("One sentence", 2),
                 _ => ("Your answer: a sentence or a page. Leave it empty to come back to.", 6),
@@ -643,6 +731,9 @@ fn step_page(ui: &mut egui::Ui, walk: &mut Walk, guide: &'static Guide) -> Do {
     match step.fill {
         Fill::Characters => {
             ui.weak("Each becomes a character profile (unless there's one already), linked from the plot.");
+        }
+        Fill::Threads => {
+            ui.weak("One to a line: Milieu, Inquiry, Character or Event, then the thread. Each becomes a Threads profile, tagged where it opens and closes, so the Story Map can check they nest.");
         }
         _ if walk.builder == Builder::Plot => {
             ui.weak("Tag anyone or anything [[like this]] to give them a profile: [[Mara]] a character, [[Location: The Harbour]] a place.");

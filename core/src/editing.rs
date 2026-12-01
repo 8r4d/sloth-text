@@ -318,6 +318,18 @@ pub fn insert_tag(text: &str, selection: Range<usize>, tag: &str) -> Edit {
     edit
 }
 
+/// A part note (`<!-- part:  -->`) on a line of its own at the start of
+/// the cursor's paragraph, the cursor in it for the part's name.
+pub fn part_note(text: &str, selection: Range<usize>) -> Edit {
+    let at = char_to_byte(text, selection.start);
+    let line_start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let start = text[..line_start].chars().count();
+    let mut edit = replace(text, start..start, "<!-- part:  -->\n");
+    let cursor = start + "<!-- part: ".chars().count();
+    edit.selection = cursor..cursor;
+    edit
+}
+
 /// A scene break on a line of its own, at the cursor: `#`, or the
 /// project's own (see `markdown::set_scene_break`).
 pub fn scene_break(text: &str, selection: Range<usize>) -> Edit {
@@ -695,5 +707,13 @@ mod tests {
         assert_eq!(strip("one\n[\n\n]two"), "one\n|two", "all blank: gone, line breaks and all");
         assert_eq!(strip("one\n[  ]"), "one|", "at the end: the break before them goes");
         assert_eq!(strip("one\n|\ntwo"), "one\n|two", "no selection: the cursor's line");
+    }
+
+    #[test]
+    fn a_part_note_goes_above_the_paragraph_with_the_cursor_in_it() {
+        let text = "One.\nTwo starts here.";
+        let edit = part_note(text, 8..8);
+        assert_eq!(edit.text, "One.\n<!-- part:  -->\nTwo starts here.");
+        assert_eq!(edit.selection, 16..16);
     }
 }

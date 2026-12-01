@@ -95,6 +95,9 @@ impl WriterApp {
             if !matches!(mode, FolderView::Slothenings | FolderView::Tracker) {
                 self.keyword_filter(ui, folder);
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                super::about_ui::help_button(ui, if mode == FolderView::Tracker { "tracker" } else { "views" });
+            });
         });
         ui.add_space(8.0);
         if mode == FolderView::Tracker {

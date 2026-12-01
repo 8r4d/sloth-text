@@ -25,6 +25,9 @@ const BEFORE: &[Step] = &[filled(
     "What's it saying?",
 )];
 
+/// How many shared steps come before a shape's own.
+pub const SHARED_BEFORE: usize = BEFORE.len();
+
 /// Asked after every shape.
 const AFTER: &[Step] = &[
     filled(Fill::Title, "Title", "Now you know what it says: a few possible titles, one to a line. Pick one below.", "What could it be called?"),
@@ -85,7 +88,7 @@ pub fn make(guide: &Guide, answers: &[String], headings: &[String], pick: usize,
             }
             Fill::Target => made.target = target(answer),
             Fill::Tags => made.keywords = tags(answer),
-            Fill::Text | Fill::Characters => {
+            Fill::Text | Fill::Characters | Fill::Threads => {
                 let mut part = String::new();
                 if with_headings {
                     let heading = headings.get(i).map(|h| h.trim()).filter(|h| !h.is_empty()).unwrap_or(step.name);

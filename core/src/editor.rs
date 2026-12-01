@@ -75,6 +75,9 @@ pub struct EditorSettings {
     /// Offer Track This for selected words in the right-click menu (the
     /// app makes a profile of them; see `CursorInfo::track_this`).
     pub track_menu: bool,
+    /// Offer Start a Part Here in the right-click menu: a part note
+    /// (`<!-- part: … -->`) above the paragraph, for the Story Map's parts.
+    pub part_menu: bool,
     /// The story's threads, for the right-click menu's Thread submenu,
     /// which puts in a ready-made tag (`[[The debt|closes]]`). Worked out
     /// by the app for where the cursor is; not a setting to keep.
@@ -150,6 +153,7 @@ impl Default for EditorSettings {
             split_menu: false,
             glossary_menu: false,
             track_menu: false,
+            part_menu: false,
             threads: None,
             feelings: None,
             typewriter: false,
@@ -636,6 +640,8 @@ enum MenuChoice {
     Track,
     /// Put in this tag, after the words the menu was opened on.
     Tag(String),
+    /// A part note above the paragraph.
+    Part,
 }
 
 /// Right-click in the editor: spelling suggestions for a misspelled word
@@ -773,6 +779,12 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
         if let Some(feelings) = feelings {
             ui.menu_button("Feeling", |ui| feeling_menu(ui, feelings, &mut picked));
         }
+        if settings.part_menu
+            && settings.markdown
+            && ui.button("Start a Part Here").on_hover_text("A part note above this paragraph (left out when compiling): the Story Map shows the story in its parts").clicked()
+        {
+            picked = Some(MenuChoice::Part);
+        }
         if settings.glossary_menu {
             ui.separator();
             let words = ui.ctx().data(|d| d.get_temp::<Range<usize>>(opened_on)).filter(|r| !r.is_empty());
@@ -857,6 +869,12 @@ fn text_menu(output: &egui::text_edit::TextEditOutput, tab: TabId, text: &mut St
                 MenuChoice::Split => {
                     let range = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)).unwrap_or(0..0);
                     asks.split_at = Some(range.start);
+                }
+                MenuChoice::Part => {
+                    if let Some(range) = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)) {
+                        set_selection(ctx, tab, range);
+                    }
+                    apply_edit(ctx, tab, text, editing::part_note);
                 }
                 MenuChoice::Tag(tag) => {
                     if let Some(range) = ctx.data(|d| d.get_temp::<Range<usize>>(opened_on)) {

@@ -25,6 +25,8 @@ const NAMES: f32 = 200.0;
 const RULER: f32 = 26.0;
 /// A row, without its issues; and each issue's line.
 const ROW: f32 = 34.0;
+/// The parts strip's height.
+const PARTS: f32 = 34.0;
 const ISSUE: f32 = 16.0;
 /// What wants looking at.
 const AMBER: Color32 = Color32::from_rgb(0xc9, 0x8a, 0x22);
@@ -193,12 +195,15 @@ impl WriterApp {
         let map = &cached.map;
         let title = self.project.as_ref().and_then(|p| p.node(doc)).map(|n| n.title.clone()).unwrap_or_default();
         let text = self.document_text(doc).unwrap_or_default();
+        // The document's target, shared among its parts as their budgets.
+        let target = self.project.as_ref().and_then(|p| p.node(doc)).and_then(|n| n.meta.target_words).filter(|t| *t > 0);
 
         let mut back = false;
         ui.horizontal(|ui| {
             ui.label(RichText::new("Story Map").strong().size(18.0));
             ui.label(RichText::new(format!("{title} \u{b7} {} words", crate::stats::thousands(map.words as u32))).weak());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                super::about_ui::help_button(ui, "story-map");
                 if ui.button("Back to the Text").on_hover_text(sloth_core::keys::shown("\u{2318}4")).clicked() {
                     back = true;
                 }
@@ -207,8 +212,8 @@ impl WriterApp {
         legend(ui);
         ui.add_space(8.0);
 
-        if map.lines.is_empty() {
-            let hint = "Tag a thread where it starts with [[The debt|opens]], where it moves along with [[The debt]], and where it's answered with [[The debt|closes]]. Characters show wherever their names are, and how things stand for them with a number, \u{2212}5 to +5: [[Mara|-3]]. Or select words in the text, right-click and choose Track This\u{2026} or Feeling.";
+        if map.lines.is_empty() && map.parts.is_empty() {
+            let hint = "Tag a thread where it starts with [[The debt|opens]], where it moves along with [[The debt]], and where it's answered with [[The debt|closes]]. Characters show wherever their names are, and how things stand for them with a number, \u{2212}5 to +5: [[Mara|-3]]. Or select words in the text, right-click and choose Track This\u{2026} or Feeling. Right-click \u{2192} Start a Part Here marks where each part of the story begins.";
             self.empty_state(ui, super::sloth_ui::Pose::Reading, "Nothing to map yet", hint);
             if back {
                 self.toggle_story_map();
@@ -230,6 +235,11 @@ impl WriterApp {
             let (x0, x1) = (ruler.left() + NAMES, ruler.right() - 12.0);
             let x_of = |word: usize| x0 + (x1 - x0) * (word as f32 / map.words.max(1) as f32).min(1.0);
             draw_ruler(ui, ruler, map, x0, x1, &x_of);
+            if !map.parts.is_empty() {
+                let (strip, _) = ui.allocate_exact_size(Vec2::new(full, PARTS), Sense::hover());
+                draw_parts(ui, strip, map, target, &x_of);
+                ui.add_space(6.0);
+            }
             for (i, line) in map.lines.iter().enumerate() {
                 let height = ROW + ISSUE * line.issues.len() as f32 + 6.0;
                 let (row, _) = ui.allocate_exact_size(Vec2::new(full, height), Sense::hover());
@@ -463,6 +473,56 @@ fn draw_ruler(ui: &egui::Ui, rect: Rect, map: &Map, x0: f32, x1: f32, x_of: &imp
     }
 }
 
+/// A part's budget: an even share of the target (if there is one).
+fn budget(target: Option<u32>, parts: usize) -> Option<usize> {
+    target.map(|t| (t as usize).div_ceil(parts.max(1)))
+}
+
+/// The story in its parts: a band each, as long as it is, with its name
+/// and words (against its budget, with a target: amber when it runs more
+/// than a tenth over or under). Hover for its share.
+fn draw_parts(ui: &egui::Ui, rect: Rect, map: &Map, target: Option<u32>, x_of: &impl Fn(usize) -> f32) {
+    let painter = ui.painter();
+    let visuals = ui.visuals();
+    let weak = visuals.weak_text_color();
+    let strong = visuals.strong_text_color();
+    let accent = visuals.hyperlink_color;
+    let label = if target.is_some() { "Parts (words / budget)" } else { "Parts" };
+    painter.text(Pos2::new(rect.left() + 4.0, rect.center().y), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(12.0), weak);
+    let budget = budget(target, map.parts.len());
+    for (i, part) in map.parts.iter().enumerate() {
+        let band = Rect::from_min_max(Pos2::new(x_of(part.from) + 1.0, rect.top() + 2.0), Pos2::new(x_of(part.to) - 1.0, rect.bottom() - 2.0));
+        let off = budget.is_some_and(|b| b > 0 && (part.words() as f32 / b as f32 - 1.0).abs() > 0.10);
+        let fill = accent.gamma_multiply(if i % 2 == 0 { 0.22 } else { 0.12 });
+        painter.rect_filled(band, 3.0, fill);
+        if off {
+            painter.rect_stroke(band, 3.0, Stroke::new(1.0, AMBER), egui::StrokeKind::Inside);
+        }
+        let words = crate::stats::thousands(part.words() as u32);
+        let count = match budget {
+            Some(b) => format!("{words} / {}", crate::stats::thousands(b as u32)),
+            None => words,
+        };
+        let width = band.width() - 8.0;
+        if width > 24.0 {
+            let fit = |text: &str, size: f32, color: Color32| {
+                let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), egui::FontId::proportional(size), color);
+                job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+                ui.fonts_mut(|f| f.layout_job(job))
+            };
+            painter.galley(Pos2::new(band.left() + 4.0, band.top() + 2.0), fit(&part.name, 11.5, strong), strong);
+            let color = if off { AMBER } else { weak };
+            painter.galley(Pos2::new(band.left() + 4.0, band.top() + 17.0), fit(&count, 10.5, color), color);
+        }
+        let share = part.words() as f32 * 100.0 / map.words.max(1) as f32;
+        let mut hover = format!("{}: {} words, {share:.0}% of the story", part.name, crate::stats::thousands(part.words() as u32));
+        if let Some(b) = budget {
+            hover.push_str(&format!("\nIts budget: {} words (the target shared among {} parts)", crate::stats::thousands(b as u32), map.parts.len()));
+        }
+        ui.interact(band, ui.scope_id().with(("part", i)), Sense::hover()).on_hover_text(hover);
+    }
+}
+
 /// One row: its name, its issues, its open stretches and its marks.
 /// Returns the place clicked, if one was.
 #[allow(clippy::too_many_arguments)]
@@ -563,6 +623,7 @@ fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
         Issue::NoTurn { rising: false, from, to } => format!("Only falls, {} to {}: no relief on the way?", signed(*from), signed(*to)),
         Issue::EndsWhereItBegan(v) => format!("Ends at {}, where it began: has anything changed for them?", signed(*v)),
         Issue::Swing { word, from, to } => format!("From {} to {} in a few words, {}: meant?", signed(*from), signed(*to), how_far(*word, map)),
+        Issue::ClosesFirst { word, inner } => format!("Closes {} while {inner}, opened inside it, is still open: threads close last-opened first", how_far(*word, map)),
     }
 }
 

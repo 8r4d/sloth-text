@@ -159,6 +159,55 @@ pub struct Meta {
     /// own tile and card on the start screen, opening into Focus mode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deadline: Option<String>,
+    /// Where a story's been sent, and what came of it, oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub submissions: Vec<Submission>,
+}
+
+/// A story sent somewhere: a magazine, a contest, an anthology.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Submission {
+    pub market: String,
+    /// When it was sent, as 2026-12-01.
+    pub sent: String,
+    #[serde(default)]
+    pub response: Response,
+    /// When the answer came (empty while waiting).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub answered: String,
+}
+
+/// What came of a submission.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Response {
+    #[default]
+    Waiting,
+    Rejected,
+    /// Rejected, but they'd like to see more ("send us another").
+    Personal,
+    Shortlisted,
+    Accepted,
+    Withdrawn,
+}
+
+impl Response {
+    pub const ALL: [Response; 6] = [Response::Waiting, Response::Rejected, Response::Personal, Response::Shortlisted, Response::Accepted, Response::Withdrawn];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Response::Waiting => "Waiting",
+            Response::Rejected => "Rejected",
+            Response::Personal => "Rejected, kindly",
+            Response::Shortlisted => "Shortlisted",
+            Response::Accepted => "Accepted",
+            Response::Withdrawn => "Withdrawn",
+        }
+    }
+
+    /// Still out: no final answer yet.
+    pub fn is_open(self) -> bool {
+        matches!(self, Response::Waiting | Response::Shortlisted)
+    }
 }
 
 /// A comment that was resolved: what it said, on what, and when.
@@ -2465,6 +2514,7 @@ mod tests {
             on_ipad: true,
             resolved: vec![ResolvedComment { passage: "too late".into(), words: "Earlier?".into(), on: "2026-11-30".into() }],
             deadline: Some("2026-12-15".into()),
+            submissions: Vec::new(),
         };
         assert!(p.set_meta(&id, meta.clone()));
         assert!(!p.set_meta(&id, meta.clone()), "no change the second time");

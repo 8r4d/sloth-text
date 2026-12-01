@@ -685,6 +685,51 @@ impl WriterApp {
             }
         }
 
+        // Where a story's been sent (in a project with the short story
+        // tools, or once there's a submission to show).
+        let story_tools = self.project.as_ref().is_some_and(|p| p.tools_on(crate::project::ToolSet::ShortStory));
+        if is_document && !is_profile && (story_tools || !meta.submissions.is_empty()) {
+            let today = crate::stats::today();
+            let out = meta.submissions.iter().filter(|s| s.response.is_open()).count();
+            let title = match (meta.submissions.len(), out) {
+                (0, _) => "Submissions".to_owned(),
+                (n, 0) => format!("Submissions ({n})"),
+                (n, o) => format!("Submissions ({n}, {o} out)"),
+            };
+            section(ui, &title, "submissions", !meta.submissions.is_empty(), |ui| {
+                let mut remove = None;
+                for (i, sub) in meta.submissions.iter_mut().enumerate() {
+                    ui.add_space(2.0);
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut sub.market).hint_text("Where").desired_width(ui.available_width() - 28.0));
+                        if ui.small_button("\u{d7}").on_hover_text("Take it off the log").clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        let was = sub.response;
+                        egui::ComboBox::from_id_salt(("submission", i)).selected_text(sub.response.name()).width(130.0).show_ui(ui, |ui| {
+                            for r in crate::project::Response::ALL {
+                                ui.selectable_value(&mut sub.response, r, r.name());
+                            }
+                        });
+                        if sub.response != was {
+                            sub.answered = if sub.response.is_open() { String::new() } else { crate::stats::key(today) };
+                        }
+                        ui.label(RichText::new(crate::story::submission_status(sub, today)).small().weak())
+                            .on_hover_text(format!("Sent {}", sub.sent));
+                    });
+                }
+                if let Some(i) = remove {
+                    meta.submissions.remove(i);
+                }
+                ui.add_space(4.0);
+                if ui.small_button("+ Sent Today").on_hover_text("Log a new submission, sent today: then type where").clicked() {
+                    meta.submissions.push(crate::project::Submission { sent: crate::stats::key(today), ..Default::default() });
+                }
+            });
+        }
+
         if let Some(project) = self.project.as_mut()
             && project.set_meta(&id, meta)
         {

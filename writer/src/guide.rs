@@ -19,6 +19,19 @@ pub enum Fill {
     Target,
     /// Keywords, separated by commas.
     Tags,
+    /// Story threads, one to a line, `Inquiry: Who took the boat?`, each
+    /// to become a Threads profile; the first is the outer one (MICE).
+    Threads,
+}
+
+/// Where a step opens or closes the threads a `Fill::Threads` step lists:
+/// the first (outer) one, or the rest (inner), which close in reverse.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ThreadMark {
+    OpenOuter,
+    OpenInner,
+    CloseInner,
+    CloseOuter,
 }
 
 /// One step of a guide.
@@ -34,6 +47,16 @@ pub struct Step {
     pub fill: Fill,
     /// The profile section a character's answer goes in ("" elsewhere).
     pub section: &'static str,
+    /// The threads this step opens or closes, if any.
+    pub threads: Option<ThreadMark>,
+}
+
+impl Step {
+    /// This step opens or closes threads (tags put in the plot for it).
+    pub const fn marking(mut self, mark: ThreadMark) -> Self {
+        self.threads = Some(mark);
+        self
+    }
 }
 
 /// A run of steps under a heading (an act), or none.
@@ -79,11 +102,11 @@ pub fn groups(guides: &[Guide]) -> Vec<&'static str> {
 }
 
 pub const fn step(name: &'static str, about: &'static str, question: &'static str) -> Step {
-    Step { name, about, question, share: None, fill: Fill::Text, section: "" }
+    Step { name, about, question, share: None, fill: Fill::Text, section: "", threads: None }
 }
 
 pub const fn paced(name: &'static str, share: f32, about: &'static str, question: &'static str) -> Step {
-    Step { name, about, question, share: Some(share), fill: Fill::Text, section: "" }
+    Step { name, about, question, share: Some(share), fill: Fill::Text, section: "", threads: None }
 }
 
 /// A step whose answer lists characters, one to a line, each to become a
@@ -94,12 +117,12 @@ pub const fn characters_step(name: &'static str, about: &'static str, question: 
 
 /// A step whose answer is something other than text (see `Fill`).
 pub const fn filled(fill: Fill, name: &'static str, about: &'static str, question: &'static str) -> Step {
-    Step { name, about, question, share: None, fill, section: "" }
+    Step { name, about, question, share: None, fill, section: "", threads: None }
 }
 
 /// A character's step, its answer for this section of the profile.
 pub const fn in_section(section: &'static str, name: &'static str, about: &'static str, question: &'static str) -> Step {
-    Step { name, about, question, share: None, fill: Fill::Text, section }
+    Step { name, about, question, share: None, fill: Fill::Text, section, threads: None }
 }
 
 /// How a step's note starts in a plot (`Beat`) or an essay (`Part`), so

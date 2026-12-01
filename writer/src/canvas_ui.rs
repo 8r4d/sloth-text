@@ -439,6 +439,7 @@ fn canvas_bar(ui: &mut egui::Ui, state: &mut CanvasState, folders: &[(String, St
                 state.fit = true;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                super::about_ui::help_button(ui, "canvas");
                 ui.label(
                     RichText::new(sloth_core::keys::shown("Drag a card\u{2019}s pin to another card to tie a string \u{b7} pinch or \u{2318}-scroll to zoom"))
                         .small()

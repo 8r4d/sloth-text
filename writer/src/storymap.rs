@@ -93,6 +93,10 @@ pub enum Issue {
     EndsWhereItBegan(i8),
     /// From one number to another far off, in only a few words, at this word.
     Swing { word: usize, from: i8, to: i8 },
+    /// Closed (at this word) while `inner`, a thread opened inside it, was
+    /// still open: threads close in the reverse order they opened, like
+    /// nested brackets (the MICE Quotient).
+    ClosesFirst { word: usize, inner: String },
 }
 
 /// A row of the map: a profile (or a tag that names none) and where it
@@ -158,6 +162,71 @@ pub struct Map {
     pub words: usize,
     pub ticks: Vec<Tick>,
     pub lines: Vec<Line>,
+    /// The story in its parts, from part notes, headings and scene breaks
+    /// (none if it has none).
+    pub parts: Vec<StoryPart>,
+}
+
+/// One part of the story: from a part note (`<!-- part: The ferry -->`),
+/// a heading or a scene break to the next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoryPart {
+    /// Its name: the part note's or heading's, or "Part 3".
+    pub name: String,
+    /// From this word to that (not including it).
+    pub from: usize,
+    pub to: usize,
+}
+
+impl StoryPart {
+    pub fn words(&self) -> usize {
+        self.to - self.from
+    }
+}
+
+/// A part note's name: `<!-- part: The ferry -->` → "The ferry" (an
+/// empty name for `<!-- part -->`). `None` if the line isn't one.
+pub fn part_note(line: &str) -> Option<String> {
+    let inner = line.trim().strip_prefix("<!--")?.strip_suffix("-->")?.trim();
+    let rest = inner.get(..4).filter(|p| p.eq_ignore_ascii_case("part")).map(|_| &inner[4..])?;
+    if !(rest.is_empty() || rest.starts_with([':', ' '])) {
+        return None;
+    }
+    Some(rest.trim_start_matches(':').trim().to_owned())
+}
+
+/// The parts the ticks make: one from each tick to the next, and one
+/// before the first if there are words before it.
+fn parts(ticks: &[Tick], words: usize) -> Vec<StoryPart> {
+    if ticks.is_empty() {
+        return Vec::new();
+    }
+    let mut starts: Vec<(usize, String)> = Vec::new();
+    if ticks[0].word > 0 {
+        starts.push((0, String::new()));
+    }
+    for t in ticks {
+        match starts.last_mut() {
+            // Two marks at the same place (a part note over a heading): one part, the first name that has one.
+            Some(last) if last.0 == t.word => {
+                if last.1.is_empty() {
+                    last.1 = t.label.clone();
+                }
+            }
+            _ => starts.push((t.word, t.label.clone())),
+        }
+    }
+    let count = starts.len();
+    starts
+        .iter()
+        .enumerate()
+        .map(|(i, (from, name))| StoryPart {
+            name: if name.is_empty() { format!("Part {}", i + 1) } else { name.clone() },
+            from: *from,
+            to: starts.get(i + 1).map_or(words, |n| n.0),
+        })
+        .filter(|p| p.to > p.from || count == 1)
+        .collect()
 }
 
 /// A profile, as the map needs it.
@@ -235,6 +304,7 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         line.issues = issues(line, kind, words, quiet);
         line.issues.extend(feeling_issues(&line.feelings(), words));
     }
+    nesting(&mut lines, words);
     // Rows by kind (in the profiles' order), tags naming nothing last;
     // within a kind, by where each first turns up.
     let kind_rank = |line: &Line| -> usize {
@@ -251,7 +321,9 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         .unwrap_or(usize::MAX)
     };
     lines.sort_by_key(|l| (kind_rank(l), l.hits.first().map_or(0, |h| h.word)));
-    Map { words, ticks: ticks(text, &word_at), lines }
+    let ticks = ticks(text, &word_at);
+    let parts = parts(&ticks, words);
+    Map { words, ticks, lines, parts }
 }
 
 /// The threads tagged in `text` (by name, as first written, in order),
@@ -316,6 +388,25 @@ fn feeling_issues(feelings: &[Feeling], words: usize) -> Vec<Issue> {
     out
 }
 
+/// Threads that close out of order: one closing while a thread opened
+/// inside it is still open (and closes later).
+fn nesting(lines: &mut [Line], words: usize) {
+    let stretches: Vec<Vec<(usize, usize, bool)>> = lines.iter().map(|l| if l.thread { l.open_stretches(words) } else { Vec::new() }).collect();
+    for (i, outer) in stretches.iter().enumerate() {
+        for &(opened, closed, done) in outer {
+            if !done {
+                continue;
+            }
+            let inner = stretches.iter().enumerate().filter(|(j, _)| *j != i).find_map(|(j, other)| {
+                other.iter().any(|&(o, c, d)| d && opened < o && o < closed && closed < c).then(|| lines[j].title.clone())
+            });
+            if let Some(inner) = inner {
+                lines[i].issues.push(Issue::ClosesFirst { word: closed, inner });
+            }
+        }
+    }
+}
+
 fn issues(line: &Line, kind: Option<&str>, words: usize, quiet: usize) -> Vec<Issue> {
     let mut out = Vec::new();
     if !line.thread {
@@ -375,7 +466,9 @@ fn ticks(text: &str, word_at: &impl Fn(usize) -> usize) -> Vec<Tick> {
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         let trimmed = line.trim();
-        if sloth_core::markdown::heading_level(trimmed).is_some() {
+        if let Some(name) = part_note(trimmed) {
+            out.push(Tick { word: word_at(at), label: name });
+        } else if sloth_core::markdown::heading_level(trimmed).is_some() {
             out.push(Tick { word: word_at(at), label: trimmed.trim_start_matches('#').trim().to_owned() });
         } else if !trimmed.is_empty() && sloth_core::markdown::is_scene_break(trimmed) {
             out.push(Tick { word: word_at(at), label: String::new() });
@@ -426,6 +519,40 @@ mod tests {
         assert_eq!(m.lines[0].issues, [Issue::NotOpened(2)]);
         let m = map("[[The debt]] moves along, never opened.", &ps, resolver(&ps));
         assert_eq!(m.lines[0].issues, [Issue::NeverOpened]);
+    }
+
+    #[test]
+    fn part_notes_headings_and_breaks_make_the_parts() {
+        assert_eq!(part_note("<!-- part: The ferry -->"), Some("The ferry".into()));
+        assert_eq!(part_note("  <!-- Part -->"), Some(String::new()));
+        assert_eq!(part_note("<!-- partly cloudy -->"), None);
+        assert_eq!(part_note("<!-- a note -->"), None);
+        let text = "One two three.\n<!-- part: The ferry -->\nFour five.\n#\nSix seven eight nine.";
+        let m = map(text, &[], |_| None);
+        assert_eq!(m.words, 9);
+        assert_eq!(
+            m.parts,
+            [
+                StoryPart { name: "Part 1".into(), from: 0, to: 3 },
+                StoryPart { name: "The ferry".into(), from: 3, to: 5 },
+                StoryPart { name: "Part 3".into(), from: 5, to: 9 },
+            ]
+        );
+        assert!(map("No parts here.", &[], |_| None).parts.is_empty());
+    }
+
+    #[test]
+    fn threads_close_in_the_reverse_order_they_opened() {
+        let none = |_: &str| None;
+        // The boat opens inside the debt, but the debt closes first.
+        let text = "[[The debt|opens]] one [[The boat|opens]] two [[The debt|closes]] three [[The boat|closes]] four";
+        let m = map(text, &[], none);
+        let debt = m.lines.iter().find(|l| l.title == "The debt").unwrap();
+        assert_eq!(debt.issues, [Issue::ClosesFirst { word: 2, inner: "The boat".into() }]);
+        assert!(m.lines.iter().find(|l| l.title == "The boat").unwrap().issues.is_empty());
+        // Nested properly: nothing to say.
+        let text = "[[The debt|opens]] one [[The boat|opens]] two [[The boat|closes]] three [[The debt|closes]] four";
+        assert!(map(text, &[], none).lines.iter().all(|l| l.issues.is_empty()));
     }
 
     #[test]

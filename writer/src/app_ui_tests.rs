@@ -1888,6 +1888,10 @@ fn help_shows_the_shortcuts_the_release_notes_and_the_version() {
     harness.run_steps(2);
     harness.get_by_label(&sloth_core::keys::shown("Help \u{2318}?")).click();
     harness.run_steps(2);
+    // The Guide first, at the page for what's showing.
+    assert_eq!(harness.state().help, Some(super::about_ui::HelpPage::Guide));
+    harness.get_by_label("Keyboard Shortcuts").click();
+    harness.run_steps(2);
     harness.get_by_label("Find in Project");
     harness.get_by_label("Release Notes").click();
     harness.run_steps(2);
@@ -4868,4 +4872,223 @@ fn slow_pages_is_a_card_in_the_card_file_and_its_draft_outlives_a_quit() {
     assert!(harness.query_by_label_contains("Slow Pages, ").is_none());
     assert_eq!(harness.state().notice.as_deref(), Some("Today\u{2019}s Slow Pages are written. That\u{2019}s 2 days in a row. See you tomorrow."));
     assert_eq!(crate::stats::Stats::load(&root).written(crate::stats::today()), 3);
+}
+
+#[test]
+fn slow_pages_sits_with_the_deadlines_in_the_tiles() {
+    let dir = TempDir::new("slow-pages-row");
+    let mut p = project(&dir, "The ferry was late again.");
+    let manuscript = p.manifest.binder[0].id.clone();
+    let id = p.add_document(&Place::Into(manuscript), "Contest Entry").unwrap();
+    let mut meta = p.node(&id).unwrap().meta.clone();
+    meta.deadline = Some((crate::stats::today() + chrono::Days::new(5)).format("%Y-%m-%d").to_string());
+    p.set_meta(&id, meta);
+    p.save().unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().close_project();
+    harness.state_mut().settings.slow_pages = true;
+    assert!(harness.state_mut().make_slow_pages(dir.0.join("Slow Pages")));
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/slow-pages-row.png")).unwrap();
+    }
+    let slow = harness.get_by_label("Slow Pages, 150 words to go today").rect();
+    let due = harness.get_by_label_contains("Contest Entry, due").rect();
+    assert_eq!(slow.top(), due.top(), "one row");
+    assert!(slow.left() < due.left(), "Slow Pages first");
+    assert_eq!(harness.get_all_by_label("Slow Pages, 150 words to go today").count(), 1, "not twice");
+}
+
+#[test]
+fn mice_threads_become_profiles_with_their_kind() {
+    let dir = TempDir::new("plot-mice");
+    let mut harness = harness(project(&dir, "Chapter one."));
+    harness.state_mut().start_plot(None);
+    harness.run_steps(2);
+    let mice = crate::plot::GUIDES.iter().position(|s| s.name == "MICE Quotient").unwrap();
+    harness.state_mut().open_walk().unwrap().picked = mice;
+    harness.run_steps(2);
+    harness.get_by_label("Begin").click();
+    harness.run_steps(3);
+    harness.get_by_label_contains("Each becomes a Threads profile");
+    harness.state_mut().open_walk().unwrap().answers[0] = "Milieu: The ferry crossing\nInquiry: Who took the boat?".into();
+    harness.run_steps(1);
+    harness.get_by_label("Make It Now").click();
+    harness.run_steps(3);
+
+    let project = harness.state().project.as_ref().unwrap();
+    let threads = project.profile_items(crate::project::THREADS);
+    let titles: Vec<&str> = threads.iter().map(|n| n.title.as_str()).collect();
+    assert_eq!(titles, ["The ferry crossing", "Who took the boat?"]);
+    let boat = fs::read_to_string(project.file_path(&threads[1].id).unwrap()).unwrap();
+    assert!(boat.contains("## Kind\n\nInquiry"), "{boat}");
+    let text = current_text(&mut harness).unwrap();
+    assert!(text.contains("Milieu: [[The ferry crossing]]\nInquiry: [[Who took the boat?]]"), "{text}");
+    assert!(text.contains("[[Who took the boat?|closes]]"), "{text}");
+    assert_eq!(harness.state().status.as_ref().map(|(m, _)| m.contains("with 2 new profiles")), Some(true), "{:?}", harness.state().status);
+}
+
+#[test]
+fn a_story_in_parts_shows_them_on_the_story_map_with_budgets() {
+    let dir = TempDir::new("story-parts");
+    let first = "Mara waited at the ferry. ".repeat(12);
+    let text = format!("{first}\n<!-- part: The crossing -->\n{}\n#\n{}", "The river rose. ".repeat(40), "Dawn came. ".repeat(10));
+    let mut p = project(&dir, &text);
+    let doc = p.documents()[0].id.clone();
+    let mut meta = p.node(&doc).unwrap().meta.clone();
+    meta.target_words = Some(300);
+    p.set_meta(&doc, meta);
+    p.save().unwrap();
+    let mut harness = harness(p);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num4);
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/story-parts.png")).unwrap();
+    }
+    let map = &harness.state().story_map_cache.as_ref().unwrap().map;
+    let parts: Vec<(&str, usize)> = map.parts.iter().map(|p| (p.name.as_str(), p.words())).collect();
+    assert_eq!(parts, [("Part 1", 60), ("The crossing", 120), ("Part 3", 20)]);
+    // Nothing else tagged: the map's there for the parts alone.
+    harness.get_by_label("Back to the Text");
+}
+
+#[test]
+fn new_short_story_from_the_start_screen() {
+    let dir = TempDir::new("story-kit");
+    let mut harness = harness(project(&dir, "Chapter one."));
+    harness.state_mut().close_project();
+    harness.run_steps(3);
+    harness.get_by_label("New Short Story\u{2026}").click();
+    harness.run_steps(3);
+    harness.event(egui::Event::Text("The Ferryman".into()));
+    harness.run_steps(1);
+    harness.get_by_label("Flash fiction, 1,000 words").click();
+    harness.run_steps(2);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/story-kit.png")).unwrap();
+    }
+    let kit = harness.state().story_kit.as_ref().unwrap();
+    assert_eq!((kit.title.as_str(), kit.length), ("The Ferryman", 0));
+    // Where it goes is the system's save dialog; from there:
+    let story = crate::story::NewStory { title: "The Ferryman".into(), target: 1_000, deadline: None };
+    harness.state_mut().make_new_story(&dir.0.join("The Ferryman"), &story);
+    harness.run_steps(3);
+    assert!(harness.state().story_kit.is_none());
+    let project = harness.state().project.as_ref().unwrap();
+    assert_eq!(project.kind(), crate::project::Kind::ShortFiction);
+    let id = harness.state().selected.clone().unwrap();
+    assert_eq!(project.node(&id).unwrap().title, "The Ferryman");
+}
+
+#[test]
+fn a_storys_submissions_are_logged_in_the_inspector() {
+    let dir = TempDir::new("submissions");
+    let story = crate::story::NewStory { title: "The Ferryman".into(), target: 3_000, deadline: None };
+    let (p, id) = crate::story::make_story(&dir.0.join("The Ferryman"), &story).unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().select(id.clone());
+    harness.state_mut().show_inspector = true;
+    harness.run_steps(3);
+    // Closed while there's nothing in it.
+    harness.get_by_label("Submissions").click();
+    harness.run_steps(3);
+    harness.get_by_label("+ Sent Today").click();
+    harness.run_steps(3);
+    {
+        let project = harness.state().project.as_ref().unwrap();
+        let subs = &project.node(&id).unwrap().meta.submissions;
+        assert_eq!(subs.len(), 1);
+        assert_eq!(subs[0].sent, crate::stats::key(crate::stats::today()));
+    }
+    harness.get_by_label("Submissions (1, 1 out)");
+    harness.get_by_label("out 0 days");
+    // Its answer: the last drop-down in the inspector (after Status and Label).
+    harness.get_all_by_role(egui::accesskit::Role::ComboBox).last().unwrap().click();
+    harness.run_steps(2);
+    harness.get_by_label("Rejected").click();
+    harness.run_steps(3);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/submissions.png")).unwrap();
+    }
+    let project = harness.state().project.as_ref().unwrap();
+    let sub = &project.node(&id).unwrap().meta.submissions[0];
+    assert_eq!(sub.response, crate::project::Response::Rejected);
+    assert_eq!(sub.answered, crate::stats::key(crate::stats::today()));
+    harness.get_by_label("Submissions (1)");
+}
+
+// ----- the guide -------------------------------------------------------------------
+
+#[test]
+fn the_guide_opens_at_whats_showing_and_follows_its_links() {
+    let dir = TempDir::new("guide");
+    let mut harness = harness(project(&dir, "Mara owed the ferryman. [[The debt|opens]]"));
+    // On the Story Map, ⇧⌘/ opens its page.
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num4);
+    harness.run_steps(3);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Slash);
+    harness.run_steps(3);
+    assert_eq!(harness.state().help_topic, "story-map");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/guide.png")).unwrap();
+    }
+    // A link to another page, and back.
+    harness.get_all_by_label("Threads").last().unwrap().click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().help_topic, "threads");
+    harness.get_by_label("\u{2190} Back").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().help_topic, "story-map");
+    // Searching.
+    harness.state_mut().help_search = "submissions".into();
+    harness.run_steps(3);
+    harness.get_by_label("Short Stories").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().help_topic, "short-stories");
+
+    // The Story Map's own ?.
+    harness.state_mut().help = None;
+    harness.state_mut().help_topic = "getting-started".into();
+    harness.run_steps(2);
+    harness.get_by_label("?").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().help_topic, "story-map");
+    assert_eq!(harness.state().help, Some(super::about_ui::HelpPage::Guide));
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn the_keyboards_symbols_and_arrows_can_be_drawn() {
+    let dir = TempDir::new("symbols");
+    let mut harness = harness(project(&dir, "x"));
+    harness.run_steps(1);
+    let ctx = harness.ctx.clone();
+    for c in ['\u{2318}', '\u{2325}', '\u{21e7}', '\u{2192}', '\u{2190}'] {
+        assert!(ctx.fonts_mut(|f| f.has_glyph(&egui::FontId::proportional(14.0), c)), "no {c}");
+    }
+}
+
+#[test]
+fn a_builder_step_shows_its_example_and_its_guide_page() {
+    let dir = TempDir::new("plot-example");
+    let mut harness = harness(project(&dir, "Chapter one."));
+    harness.state_mut().start_plot(None);
+    harness.run_steps(3);
+    harness.get_by_label("Begin").click();
+    harness.run_steps(3);
+    // Story Circle's first beat, answered for the sample story.
+    harness.get_by_label("Show an example").click();
+    harness.run_steps(3);
+    harness.get_by_label_contains("Mara Vell, seventeen, the ferryman's daughter");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/plot-example.png")).unwrap();
+    }
+    // Still showing on the next beat.
+    harness.get_by_label("Next").click();
+    harness.run_steps(3);
+    harness.get_by_label_contains("She wants to cross the Esk, just once.");
+    // The builder's ?: its page of the Guide.
+    harness.get_by_label("?").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().help_topic, "build-a-plot");
 }

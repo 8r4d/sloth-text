@@ -2,6 +2,35 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.24.0
+
+The Guide: help built in, for every part of Writer.
+
+- Help's new first page: 25 short pages, from Getting Started to the Story Map, the builders, Slow Pages and syncing, grouped down the side, with search, links between them and Back. Built into the app, so it's there without a connection.
+- A ? beside each builder, the Story Map, the folder views and Tracker, the Canvas, Compile, Slow Pages and New Short Story opens its page. ⇧⌘/ (and More → Help) opens the page for whatever's showing.
+- Show an example, on every step of every builder: the step answered for a small sample story (or a sample essay), so you can see the kind of answer it wants. The plots all tell the same tale, to compare how each structure shapes it.
+- The keyboard's symbols (⌘ ⌥ ⇧) and arrows now show in menus and hints, from the system's own symbol font, rather than as empty boxes.
+
+Short stories: a story's shape, from start to sending it out.
+
+- New Short Story…, on the start screen: a title, a length (flash, short story, long short story, novelette, or your own) and a deadline if it has one, and it makes a project ready for the story, with Characters and Threads.
+- Parts: right-click → Start a Part Here puts a part note (`<!-- part: The crossing -->`) above the paragraph. The Story Map shows the story in its parts, from part notes, headings and scene breaks, each as long as it is; with a target, each part's words against its share of it, amber when more than a tenth over or under.
+- Compile → Manuscript → Layout: Short story. Your details and the word count on the first page, the title a third of the way down with the story under it, the parts running on, END at the end.
+- Submissions, in a story's inspector: where it's been sent, and what came of it (Waiting, Rejected, Rejected kindly, Shortlisted, Accepted, Withdrawn), with how long it's been out.
+
+MICE, in Build a Plot and on the Story Map.
+
+- The Threads beat takes one thread to a line, `Inquiry: Who took the boat?`, and each becomes a Threads profile with its kind.
+- The beats that open and close them get `[[thread|opens]]` and `[[thread|closes]]` tags, inner threads closing in reverse, so the Story Map follows them from the start.
+- The Story Map says when a thread closes while one opened inside it is still open: threads close last-opened first.
+
+And:
+
+- Slow Pages sits with the deadlines on the start screen, first in their row.
+- On the web, word counts and the preview leave out `[[tags]]` as Writer does, and the project's own scene break mark is known.
+
+Upload the helper's new app.js to your host.
+
 ## 2.23.0
 
 Slow Pages: a few unhurried words every day, in a journal of their own.

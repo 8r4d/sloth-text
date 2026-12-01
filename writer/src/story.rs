@@ -50,6 +50,65 @@ pub fn bookends(text: &str) -> Option<(String, Option<String>)> {
     Some((first, last))
 }
 
+/// The lengths a new story can aim for, with the target each sets.
+pub const STORY_TARGETS: [(&str, u32); 4] = [("Flash fiction", 1_000), ("Short story", 5_000), ("Long short story", 7_500), ("Novelette", 12_000)];
+
+/// What New Short Story asks for.
+pub struct NewStory {
+    pub title: String,
+    /// The target, in words.
+    pub target: u32,
+    pub deadline: Option<chrono::NaiveDate>,
+}
+
+/// A new short story at `root`: a Short Fiction project with its story as
+/// one document in the Manuscript (its target, and deadline if it has
+/// one), the Manuscript's target the same, and the Characters and
+/// Threads folders ready. Returns the project and the story's id.
+pub fn make_story(root: &std::path::Path, story: &NewStory) -> std::io::Result<(crate::project::Project, String)> {
+    use crate::project::{Kind, Place, Project, Role, THREADS, profile_presets};
+    let title = match story.title.trim() {
+        "" => "Untitled Story",
+        t => t,
+    };
+    let mut project = Project::create_empty(root, title)?;
+    project.manifest.goals.total = Some(story.target);
+    // Compiled as magazines ask for a story.
+    project.manifest.compile.short_story = true;
+    project.set_kind(Kind::ShortFiction)?;
+    if project.profile_kind(THREADS).is_none()
+        && let Some(threads) = profile_presets().into_iter().map(|(k, _)| k).find(|k| k.id == THREADS)
+    {
+        project.add_profile_folder(threads)?;
+    }
+    let id = project.add_document(&Place::Into(Role::Manuscript.folder().to_owned()), title)?;
+    let mut meta = project.node(&id).map(|n| n.meta.clone()).unwrap_or_default();
+    meta.target_words = Some(story.target);
+    meta.deadline = story.deadline.map(crate::stats::key);
+    project.set_meta(&id, meta);
+    project.save()?;
+    Ok((project, id))
+}
+
+/// How a submission stands, for its row: "out 23 days", or "rejected
+/// after 41 days".
+pub fn submission_status(sub: &crate::project::Submission, today: chrono::NaiveDate) -> String {
+    use crate::project::Response;
+    let sent = crate::stats::parse_date(&sub.sent);
+    let days = |to: chrono::NaiveDate| sent.map(|s| (to - s).num_days().max(0));
+    let plural = |n: i64| if n == 1 { "1 day".to_owned() } else { format!("{n} days") };
+    if sub.response.is_open() {
+        let out = days(today).map(|n| format!("out {}", plural(n))).unwrap_or_default();
+        return if sub.response == Response::Shortlisted { format!("shortlisted, {out}") } else { out };
+    }
+    let answered = crate::stats::parse_date(&sub.answered).unwrap_or(today);
+    let what = sub.response.name().to_lowercase();
+    match days(answered) {
+        Some(n) => format!("{what} after {}", plural(n)),
+        None => what,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,5 +133,35 @@ mod tests {
         assert_eq!(bookends(text), Some(("The quay was empty.".to_owned(), Some("She laughed, at last.".to_owned()))));
         assert_eq!(bookends("Only this.\n"), Some(("Only this.".to_owned(), None)));
         assert_eq!(bookends("# Title\n\n"), None);
+    }
+
+    #[test]
+    fn a_new_story_is_ready_to_write() {
+        let dir = std::env::temp_dir().join(format!("new-story-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let due = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+        let story = NewStory { title: "The Ferryman".into(), target: 5_000, deadline: Some(due) };
+        let (project, id) = make_story(&dir.join("The Ferryman"), &story).unwrap();
+        assert_eq!(project.kind(), crate::project::Kind::ShortFiction);
+        assert_eq!(project.manifest.goals.total, Some(5_000));
+        assert!(project.manifest.compile.short_story);
+        let node = project.node(&id).unwrap();
+        assert_eq!(node.title, "The Ferryman");
+        assert_eq!(node.meta.target_words, Some(5_000));
+        assert_eq!(node.meta.deadline.as_deref(), Some("2026-12-31"));
+        assert!(project.profile_kind(crate::project::THREADS).is_some());
+        assert!(project.profile_kind(crate::project::CHARACTERS).is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn how_a_submission_stands() {
+        use crate::project::{Response, Submission};
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        let sub = |response, answered: &str| Submission { market: "Clarkesworld".into(), sent: "2026-12-01".into(), response, answered: answered.into() };
+        assert_eq!(submission_status(&sub(Response::Waiting, ""), today), "out 23 days");
+        assert_eq!(submission_status(&sub(Response::Shortlisted, ""), today), "shortlisted, out 23 days");
+        assert_eq!(submission_status(&sub(Response::Rejected, "2026-12-02"), today), "rejected after 1 day");
+        assert_eq!(submission_status(&sub(Response::Accepted, "2026-12-20"), today), "accepted after 19 days");
     }
 }

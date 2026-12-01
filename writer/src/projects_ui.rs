@@ -439,8 +439,11 @@ impl WriterApp {
         let mut forget = None;
         let mut new_kind = None;
         let gap = 10.0;
-        // Documents that are due first, soonest first, as their own tiles.
-        let dues = self.due_tiles();
+        // Today's Slow Pages and documents that are due first, soonest
+        // first, as tiles of their own.
+        let slow = self.slow_status();
+        let slow_root = self.slow_root().unwrap_or_default();
+        let dues: Vec<Option<DueTile>> = slow.iter().map(|_| None).chain(self.due_tiles().into_iter().map(Some)).collect();
         let mut due_choice = None;
         if !dues.is_empty() {
             let columns = (((ui.available_width() + gap) / (TILE.x + gap)) as usize).clamp(1, 4).min(dues.len());
@@ -450,8 +453,18 @@ impl WriterApp {
                     let width = row.len() as f32 * (TILE.x + gap) - gap;
                     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
                     for tile in row {
-                        if let Some(c) = due_tile(ui, tile) {
-                            due_choice = Some((tile.root.clone(), c));
+                        match (tile, &slow) {
+                            (Some(tile), _) => {
+                                if let Some(c) = due_tile(ui, tile) {
+                                    due_choice = Some((tile.root.clone(), c));
+                                }
+                            }
+                            (None, Some(status)) => {
+                                if let Some(c) = super::slow_pages_ui::tile(ui, status) {
+                                    due_choice = Some((slow_root.clone(), c));
+                                }
+                            }
+                            (None, None) => {}
                         }
                     }
                 });

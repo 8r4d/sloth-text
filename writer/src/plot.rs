@@ -15,13 +15,15 @@
 //! Mara, the ferryman's daughter, who has never crossed.
 //! ```
 
-use crate::guide::{Guide, NOTE_STARTS, Part, characters_step as characters, paced, step};
+use crate::guide::{Fill, Guide, NOTE_STARTS, Part, ThreadMark, characters_step as characters, filled, paced, step};
 
 /// The document: `answers` and `headings` (your own name for a beat,
 /// or empty for its own) line up with the guide's steps; missing ones are
 /// empty. With `book_words` (the Manuscript's target), a beat that
 /// paces by length says near which word it falls.
-pub fn document(guide: &Guide, answers: &[String], headings: &[String], book_words: Option<u32>) -> String {
+/// `threads`: the threads a MICE-style plot lists (the outer one first),
+/// tagged where the steps that open and close them are.
+pub fn document(guide: &Guide, answers: &[String], headings: &[String], book_words: Option<u32>, threads: &[String]) -> String {
     let mut out = format!("<!-- {}, {}: {} Break Up at headings to make each part a document of its own. -->\n", guide.name, guide.from, guide.about);
     let acts = guide.parts.iter().any(|a| a.name.is_some());
     let mut i = 0;
@@ -42,6 +44,12 @@ pub fn document(guide: &Guide, answers: &[String], headings: &[String], book_wor
             }
             let heading = headings.get(i).map(|h| h.trim()).filter(|h| !h.is_empty()).unwrap_or(beat.name);
             out.push_str(&format!("\n{hashes} {heading}\n{}{note} -->\n", NOTE_STARTS[0]));
+            // The threads it opens or closes, as tags the Story Map follows.
+            let tags = beat.threads.map(|mark| thread_tags(mark, threads)).unwrap_or_default();
+            if !tags.is_empty() {
+                out.push_str(&tags);
+                out.push('\n');
+            }
             let answer = answers.get(i).map(|a| a.trim()).unwrap_or_default();
             if !answer.is_empty() {
                 out.push_str(answer);
@@ -91,6 +99,60 @@ pub fn link_characters(answer: &str) -> String {
             Some((lead, name, rest)) if rest.is_empty() => format!("{lead}[[{name}]]"),
             Some((lead, name, rest)) => format!("{lead}[[{name}]]: {rest}"),
             None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The tags for a step that opens or closes threads: the outer one, or
+/// the inner ones (in the order they open, or the reverse to close).
+fn thread_tags(mark: ThreadMark, threads: &[String]) -> String {
+    let (outer, inner) = match threads.split_first() {
+        Some((outer, inner)) => (std::slice::from_ref(outer), inner),
+        None => return String::new(),
+    };
+    let (which, pin): (Vec<&String>, &str) = match mark {
+        ThreadMark::OpenOuter => (outer.iter().collect(), "opens"),
+        ThreadMark::OpenInner => (inner.iter().collect(), "opens"),
+        ThreadMark::CloseInner => (inner.iter().rev().collect(), "closes"),
+        ThreadMark::CloseOuter => (outer.iter().collect(), "closes"),
+    };
+    which.iter().map(|t| format!("[[{t}|{pin}]]")).collect::<Vec<_>>().join(" ")
+}
+
+/// The MICE kinds of thread.
+pub const THREAD_KINDS: [&str; 4] = ["Milieu", "Inquiry", "Character", "Event"];
+
+/// The threads an answer lists, one to a line: `Inquiry: Who took the
+/// boat?` (a bullet in front if you like), its kind if it names one, and
+/// its title. A line with a kind but nothing after it is left out.
+pub fn thread_lines(answer: &str) -> Vec<(Option<&'static str>, String)> {
+    answer
+        .lines()
+        .filter_map(|line| {
+            let body = line.trim().trim_start_matches(['-', '*', '\u{2022}']).trim();
+            let body = body.trim_start_matches("[[").trim_end_matches("]]").trim();
+            let (kind, title) = match body.split_once(':') {
+                Some((k, t)) => match THREAD_KINDS.iter().find(|x| x.eq_ignore_ascii_case(k.trim())) {
+                    Some(kind) => (Some(*kind), t.trim()),
+                    None => (None, body),
+                },
+                None => (None, body),
+            };
+            let title = title.trim_start_matches("[[").trim_end_matches("]]").trim();
+            (!title.is_empty()).then(|| (kind, title.to_owned()))
+        })
+        .collect()
+}
+
+/// The threads answer with each title a reference to its profile:
+/// `Inquiry: [[Who took the boat?]]`.
+pub fn link_threads(answer: &str) -> String {
+    thread_lines(answer)
+        .into_iter()
+        .map(|(kind, title)| match kind {
+            Some(kind) => format!("{kind}: [[{title}]]"),
+            None => format!("[[{title}]]"),
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -198,12 +260,12 @@ pub const GUIDES: &[Guide] = &[
         parts: &[Part {
             name: None,
             steps: &[
-                step("The Threads", "Milieu: arrive somewhere, leave it. Inquiry: a question asked, answered. Character: unhappy with who they are, then changed or accepting. Event: the world's order broken, then restored.", "Which thread is your story's main one, and which others run inside it?"),
-                step("Open the Outer Thread", "The story begins where its main thread opens.", "What's the arrival, the question, the unease or the disruption at the start?"),
-                step("Open the Inner Threads", "Further threads open inside the first.", "What other questions open, and in what order?"),
+                filled(Fill::Threads, "The Threads", "Milieu: arrive somewhere, leave it. Inquiry: a question asked, answered. Character: unhappy with who they are, then changed or accepting. Event: the world's order broken, then restored.", "Which thread is your story's main one, and which others run inside it? The main one first, then the rest in the order they open."),
+                step("Open the Outer Thread", "The story begins where its main thread opens.", "What's the arrival, the question, the unease or the disruption at the start?").marking(ThreadMark::OpenOuter),
+                step("Open the Inner Threads", "Further threads open inside the first.", "What other questions open, and in what order?").marking(ThreadMark::OpenInner),
                 step("Try and Fail", "Attempts that go \u{201c}yes, but\u{201d} or \u{201c}no, and\u{201d}, raising the stakes.", "What do they try, and how does each try make things worse?"),
-                step("Close the Inner Threads", "The inner threads close, the last opened first.", "How does each resolve, in reverse order?"),
-                step("Close the Outer Thread", "The story ends when its first thread closes, the way it opened.", "How does the main thread close, in its own kind (a departure, an answer, a change, order restored)?"),
+                step("Close the Inner Threads", "The inner threads close, the last opened first.", "How does each resolve, in reverse order?").marking(ThreadMark::CloseInner),
+                step("Close the Outer Thread", "The story ends when its first thread closes, the way it opened.", "How does the main thread close, in its own kind (a departure, an answer, a change, order restored)?").marking(ThreadMark::CloseOuter),
             ],
         }],
     },
@@ -478,6 +540,28 @@ mod tests {
     use crate::guide::step_note;
 
     #[test]
+    fn mice_threads_one_to_a_line_tagged_where_they_open_and_close() {
+        let answer = "- Milieu: The ferry crossing\ninquiry: Who took the boat?\nThe debt\nEvent:   ";
+        assert_eq!(
+            thread_lines(answer),
+            [(Some("Milieu"), "The ferry crossing".to_owned()), (Some("Inquiry"), "Who took the boat?".to_owned()), (None, "The debt".to_owned())]
+        );
+        assert_eq!(link_threads(answer), "Milieu: [[The ferry crossing]]\nInquiry: [[Who took the boat?]]\n[[The debt]]");
+
+        let mice = GUIDES.iter().find(|g| g.name == "MICE Quotient").unwrap();
+        let threads: Vec<String> = ["Crossing", "Boat", "Debt"].map(String::from).to_vec();
+        let text = document(mice, &[], &[], None, &threads);
+        assert!(text.contains("# Open the Outer Thread\n<!-- Beat: Open the Outer Thread"), "{text}");
+        assert!(text.contains("-->\n[[Crossing|opens]]\n"), "{text}");
+        assert!(text.contains("-->\n[[Boat|opens]] [[Debt|opens]]\n"), "{text}");
+        assert!(text.contains("-->\n[[Debt|closes]] [[Boat|closes]]\n"), "inner ones close in reverse: {text}");
+        assert!(text.contains("-->\n[[Crossing|closes]]\n"), "{text}");
+        // Nested as they should be: the Story Map has nothing to say.
+        let map = crate::storymap::map(&text, &[], |_| None);
+        assert!(map.lines.iter().all(|l| l.issues.is_empty()), "{:?}", map.lines);
+    }
+
+    #[test]
     fn tags_each_once_without_pinpoints() {
         let text = "[[Mara|-3]] rows to [[Location: The Harbour]].\nThen [[mara]] and [[Old Tam]], [[ ]] and [[unclosed";
         assert_eq!(tags(text), ["Mara", "Location: The Harbour", "Old Tam"]);
@@ -499,7 +583,7 @@ mod tests {
         let circle = GUIDES.iter().find(|s| s.name == "Story Circle").unwrap();
         let answers = vec!["Mara, who has never crossed.".to_owned(), String::new(), "  The ferry leaves without her father.  ".to_owned()];
         let headings = vec![String::new(), String::new(), " The Ferry Leaves ".to_owned()];
-        let text = document(circle, &answers, &headings, None);
+        let text = document(circle, &answers, &headings, None, &[]);
         assert!(text.starts_with("<!-- Story Circle, Dan Harmon:"));
         assert!(text.contains("\n# You\n<!-- Beat: You \u{2014} Someone in their comfort zone. Who are they, and what's their everyday? -->\nMara, who has never crossed.\n"));
         // Your own heading, the beat named in its note.
@@ -521,14 +605,14 @@ mod tests {
     #[test]
     fn acts_are_headings_above_their_beats_with_word_shares() {
         let cat = GUIDES.iter().find(|s| s.name == "Save the Cat!").unwrap();
-        let text = document(cat, &[], &[], Some(90_000));
+        let text = document(cat, &[], &[], Some(90_000), &[]);
         assert!(text.contains("\n# Act One\n\n## Opening Image\n"));
         assert!(text.contains("## Catalyst\n<!-- Beat: Catalyst \u{2014} Something happens to them that changes everything. What's the life-changing event? About 10% of the way in, near word 9,000. -->"));
         let acts = break_up(&text, BreakAt::Headings(1), true);
         assert_eq!(acts.pieces.len(), 3);
         assert_eq!(break_up(&text, BreakAt::Headings(2), false).pieces.len(), 3 + 15);
         // Without a book target, just the share.
-        assert!(document(cat, &[], &[], None).contains("About 50% of the way in. -->"));
+        assert!(document(cat, &[], &[], None, &[]).contains("About 50% of the way in. -->"));
     }
 
     #[test]
@@ -553,6 +637,6 @@ mod tests {
         assert_eq!(round_words(87.0), "90");
         assert_eq!(round_words(0.0), "0");
         let cat = GUIDES.iter().find(|s| s.name == "Save the Cat!").unwrap();
-        assert!(document(cat, &[], &[], Some(90_000)).contains("Opening Image \u{2014} A snapshot of the hero's life before. What one picture shows who they are and what's wrong? At the very start. -->"));
+        assert!(document(cat, &[], &[], Some(90_000), &[]).contains("Opening Image \u{2014} A snapshot of the hero's life before. What one picture shows who they are and what's wrong? At the very start. -->"));
     }
 }

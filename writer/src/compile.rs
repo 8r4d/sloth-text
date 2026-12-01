@@ -185,6 +185,10 @@ pub struct CompileSettings {
     pub works_cited: bool,
     /// A page with the title and byline (a Word manuscript always has one).
     pub title_page: bool,
+    /// A Word manuscript in short story format: the story starts on the
+    /// first page under its title, its parts run on without new pages, and
+    /// END closes it.
+    pub short_story: bool,
     /// A copyright page: © year, the author, All rights reserved.
     pub copyright_page: bool,
     /// A contents page (not for a Word manuscript).
@@ -218,6 +222,7 @@ impl Default for CompileSettings {
             citations: Citations::default(),
             works_cited: false,
             title_page: true,
+            short_story: false,
             copyright_page: false,
             contents: false,
             front_matter: None,
@@ -244,6 +249,7 @@ pub struct Preset {
     pub citations: Citations,
     pub works_cited: bool,
     pub title_page: bool,
+    pub short_story: bool,
     pub copyright_page: bool,
     pub contents: bool,
     pub front_matter: Option<String>,
@@ -272,6 +278,7 @@ impl Preset {
             citations: s.citations,
             works_cited: s.works_cited,
             title_page: s.title_page,
+            short_story: s.short_story,
             copyright_page: s.copyright_page,
             contents: s.contents,
             front_matter: s.front_matter.clone(),
@@ -293,6 +300,7 @@ impl Preset {
         s.citations = self.citations;
         s.works_cited = self.works_cited;
         s.title_page = self.title_page;
+        s.short_story = self.short_story;
         s.copyright_page = self.copyright_page;
         s.contents = self.contents;
         s.front_matter = self.front_matter.clone();
@@ -868,14 +876,22 @@ pub fn to_docx(m: &Manuscript, settings: &CompileSettings) -> Result<Vec<u8>, St
     for line in m.contact.lines().chain(std::iter::once(m.website.as_str())).map(str::trim).filter(|l| !l.is_empty()) {
         doc = doc.add_paragraph(Paragraph::new().line_spacing(single()).add_run(run(face).add_text(line)));
     }
+    // A short story's title is a third of the way down its first page,
+    // the story starting under it; a book's is halfway down a page of its own.
+    let short = settings.short_story;
+    let title_drop = if short { 3 * INCH as u32 } else { 4 * INCH as u32 };
     doc = doc.add_paragraph(
         Paragraph::new()
             .align(AlignmentType::Center)
-            .line_spacing(LineSpacing::new().before(4 * INCH as u32).line(480))
+            .line_spacing(LineSpacing::new().before(title_drop).line(480))
             .add_run(run(face).add_text(m.title.to_uppercase())),
     );
     if !m.author.is_empty() {
         doc = doc.add_paragraph(body().align(AlignmentType::Center).add_run(run(face).add_text(format!("by {}", m.author))));
+    }
+    if short {
+        // A blank line, then the story.
+        doc = doc.add_paragraph(body());
     }
 
     // Spacing and page breaks are set on each paragraph rather than left to
@@ -938,14 +954,22 @@ pub fn to_docx(m: &Manuscript, settings: &CompileSettings) -> Result<Vec<u8>, St
     for matter in &m.front {
         doc = add_matter(doc, matter);
     }
-    for chapter in &m.chapters {
-        doc = doc.add_paragraph(new_page(&chapter.heading));
+    for (n, chapter) in m.chapters.iter().enumerate() {
+        if !short {
+            doc = doc.add_paragraph(new_page(&chapter.heading));
+        } else if n > 0 {
+            // A short story's parts run on: a break between, a heading if it has one.
+            doc = doc.add_paragraph(if chapter.heading.is_empty() { scene_break(mark, face) } else { body().align(AlignmentType::Center).add_run(run(face).add_text(&chapter.heading)) });
+        }
         for (i, scene) in chapter.scenes.iter().enumerate() {
             if break_before(i, scene) {
                 doc = doc.add_paragraph(scene_break(mark, face));
             }
             doc = add_blocks(doc, scene);
         }
+    }
+    if short {
+        doc = doc.add_paragraph(body().align(AlignmentType::Center).add_run(run(face).add_text("END")));
     }
     for matter in &m.back {
         doc = add_matter(doc, matter);
@@ -1579,6 +1603,23 @@ mod tests {
         }
         assert!(json.contains("\"italic\": true") && json.contains("\"bold\": true"));
         assert!(!json.contains("check tides"));
+    }
+
+    #[test]
+    fn a_short_story_starts_under_its_title_and_ends_with_end() {
+        let dir = TempDir::new("docx-story");
+        let p = book(&dir);
+        let settings = CompileSettings { author: "Ann Ellison".into(), short_story: true, ..Default::default() };
+        let m = gather(&p, &settings, &AuthorProfile::default(), read(&p));
+        let story = docx_rs::read_docx(&to_docx(&m, &settings).unwrap()).unwrap().json();
+        let book = docx_rs::read_docx(&to_docx(&m, &CompileSettings { short_story: false, ..settings.clone() }).unwrap()).unwrap().json();
+        assert!(story.contains("\"END\"") && !book.contains("\"END\""));
+        // A book's chapters each start a page; a story's run on.
+        let breaks = |json: &str| json.matches("\"page\"").count();
+        assert!(breaks(&story) < breaks(&book), "{} vs {}", breaks(&story), breaks(&book));
+        for text in ["THE LONG WINTER", "by Ann Ellison", "Mara was "] {
+            assert!(story.contains(text), "missing {text}");
+        }
     }
 
     #[test]

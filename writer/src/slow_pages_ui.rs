@@ -92,7 +92,8 @@ impl WriterApp {
         (!status.set_up || words < goal).then_some(status)
     }
 
-    /// The tile, on the start screen until today's words are written.
+    /// The tile on its own, for a start screen with no recent projects
+    /// (otherwise it's with the deadlines, or a card in the card file).
     pub(super) fn slow_pages_tile(&mut self, ui: &mut egui::Ui) {
         let Some(status) = self.slow_status() else { return };
         let mut todo = None;
@@ -164,7 +165,10 @@ impl WriterApp {
             .default_pos(ctx.content_rect().center())
             .show(ctx, |ui| {
                 ui.set_width(520.0);
-                ui.label(RichText::new(prompt(today)).weak().italics());
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(prompt(today)).weak().italics());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| super::about_ui::help_button(ui, "slow-pages"));
+                });
                 ui.add_space(6.0);
                 let field = ui.add(
                     egui::TextEdit::multiline(&mut popup.text)
@@ -284,7 +288,7 @@ fn hint(status: &SlowStatus) -> &'static str {
 
 /// The tile: a calendar page for today, and the words so far against the
 /// goal. Click to write; right-click for the project or Settings.
-fn tile(ui: &mut egui::Ui, status: &SlowStatus) -> Option<TileChoice> {
+pub(super) fn tile(ui: &mut egui::Ui, status: &SlowStatus) -> Option<TileChoice> {
     let (rect, response) = ui.allocate_exact_size(TILE, egui::Sense::click());
     let today = stats::today();
     let summary = status.summary();

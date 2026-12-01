@@ -90,6 +90,8 @@ impl WriterApp {
             "total": total,
             "target": goals.total,
             "deadline": goals.deadline,
+            // The project's own scene break mark, for the web to know it.
+            "scene_break": project.manifest.scene_break,
             // How paragraphs look in Settings, for the web's paragraph editor
             // (it rides along with the day's figures: the helper keeps them as sent).
             // …and the theme's colours (null for Match System).

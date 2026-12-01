@@ -77,7 +77,15 @@ const when = ms => (ms ? new Date(ms).toLocaleString() : 'never');
 // Comments ({==passage==}{>>comment<<}, from Sloth Writer) aren't words of
 // the scene, nor notes; a commented passage is.
 const withoutComments = text => text.replace(/\{>>[\s\S]*?<<\}/g, '').replace(/\{==([\s\S]*?)==\}/g, '$1');
-const words = text => (withoutComments(text).replace(/<!--[\s\S]*?(-->|$)/g, ' ').match(/\S+/g) || []).length;
+// Nor are references ([[Mara]], [[The debt|opens]]): as in Sloth Writer,
+// they're left out (with the space before them).
+const withoutReferences = text => text.replace(/[ \t]*\[\[[^\]\n]*\]\]/g, '');
+const words = text => (withoutReferences(withoutComments(text)).replace(/<!--[\s\S]*?(-->|$)/g, ' ').match(/\S+/g) || []).length;
+
+// The project's own scene break mark (Project Settings → Text in Sloth
+// Writer), as last synced, besides the usual `#`, `* * *` and `---`.
+let sceneBreak = null;
+const isSceneBreak = line => /^(#|(\*\s*){3,}|(-\s*){3,})$/.test(line) || (!!sceneBreak && line === sceneBreak);
 const fmt = n => Number(n || 0).toLocaleString();
 const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 
@@ -284,20 +292,20 @@ function autoGrow(textarea) {
 }
 
 /// The scene as it would read: italics, bold, headings, quotes, scene breaks;
-/// notes left out. Each line is a paragraph, as in Sloth Writer.
+/// notes and references left out. Each line is a paragraph, as in Sloth Writer.
 function preview(text) {
   const inline = s => esc(s)
     .replace(/\*\*\*(\S(?:.*?\S)?)\*\*\*/g, '<strong><em>$1</em></strong>')
     .replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(\S(?:.*?\S)?)\*/g, '<em>$1</em>')
     .replace(/(^|[^\w])_(\S(?:.*?\S)?)_(?!\w)/g, '$1<em>$2</em>');
-  return withoutComments(text)
+  return withoutReferences(withoutComments(text))
     .replace(/<!--[\s\S]*?(-->|$)/g, '')
     .split('\n')
     .map(line => line.trim())
     .filter(Boolean)
     .map(line => {
-      if (/^(#|(\*\s*){3,}|(-\s*){3,})$/.test(line)) return '<p class="break">#</p>';
+      if (isSceneBreak(line)) return '<p class="break">#</p>';
       const heading = line.match(/^(#{1,6})\s+(.*)$/);
       if (heading) return `<h3>${inline(heading[2])}</h3>`;
       if (line.startsWith('>')) return `<blockquote>${inline(line.slice(1).trim())}</blockquote>`;
@@ -358,6 +366,7 @@ function applyColors() {
 
 /// Keep the look (spacing, indent, colours) from a project's index.
 function keepLook(info) {
+  sceneBreak = info.stats?.scene_break || null;
   if (!info.stats?.look) return;
   store(LOOK, info.stats.look);
   applyColors();
@@ -532,7 +541,7 @@ function emphasisHtml(text) {
 /// its HTML, every character of it still there.
 function styleLine(line) {
   const trimmed = line.trim();
-  if (/^(#|(\*\s*){3,}|(-\s*){3,})$/.test(trimmed)) return { kind: 'brk', html: `<span class="mk">${esc(line)}</span>` };
+  if (isSceneBreak(trimmed)) return { kind: 'brk', html: `<span class="mk">${esc(line)}</span>` };
   let kind = '', lead = '', rest = line;
   const heading = line.match(/^(\s*#{1,6}\s+)(.*)$/);
   const quote = line.match(/^(\s*>\s?)(.*)$/);
