@@ -15,7 +15,7 @@ use super::WriterApp;
 use crate::character::{Section, Sheet};
 use crate::presence;
 use crate::project::{CHARACTERS, Place, THREADS};
-use crate::storymap::{self, FEELING_MAX, Issue, Line, Map, Mark};
+use crate::storymap::{self, FEELING_MAX, Issue, Line, Map, Mark, Shape};
 
 /// Seconds a worked-out map is kept (the text changes as you write).
 const REFRESH: f64 = 2.0;
@@ -180,7 +180,11 @@ impl WriterApp {
             }
         }
         let resolve = |inner: &str| crate::references::resolve(project, inner).filter(|t| !t.is_document()).map(|t| t.id);
-        Some(storymap::map(&text, &profiles, resolve))
+        let mut map = storymap::map(&text, &profiles, resolve);
+        if let Some(node) = project.node(doc) {
+            storymap::check_shapes(&mut map, &node.meta.shapes);
+        }
+        Some(map)
     }
 
     /// The Story Map, in place of the document's text.
@@ -223,7 +227,9 @@ impl WriterApp {
 
         let mut jump = None;
         let mut toggled: Option<String> = None;
+        let mut reshaped: Option<(String, Option<Shape>)> = None;
         let hidden = &self.feelings_hidden;
+        let chosen = self.project.as_ref().and_then(|p| p.node(doc)).map(|n| n.meta.shapes.clone()).unwrap_or_default();
         let map = &self.story_map_cache.as_ref().expect("worked out above").map;
         // Those with feelings, each with its colour.
         let feeling_lines: Vec<(usize, Color32)> =
@@ -252,11 +258,14 @@ impl WriterApp {
             }
             if !feeling_lines.is_empty() {
                 ui.add_space(14.0);
-                let (at, toggle) = draw_feelings(ui, map, &feeling_lines, hidden, &text, full, x0, x1, &x_of);
+                let story = map.story_line();
+                let (at, toggle) = draw_feelings(ui, map, &feeling_lines, &story, hidden, &chosen, &text, full, x0, x1, &x_of);
                 if at.is_some() {
                     jump = at;
                 }
                 toggled = toggle;
+                ui.add_space(10.0);
+                reshaped = shape_rows(ui, map, &feeling_lines, &story, &chosen);
             }
         });
         if let Some(key) = toggled
@@ -265,12 +274,32 @@ impl WriterApp {
             self.feelings_hidden.insert(key);
         }
 
+        if let Some((key, shape)) = reshaped {
+            self.set_story_shape(doc, &key, shape);
+        }
+
         if back {
             self.toggle_story_map();
         }
         if let Some(at) = jump {
             self.story_map_go(ui.ctx(), doc, at);
         }
+    }
+
+    /// A story shape chosen for a line of the document's Feelings (or none):
+    /// kept in its details, and the map worked out again.
+    fn set_story_shape(&mut self, doc: &str, key: &str, shape: Option<Shape>) {
+        let Some(project) = self.project.as_mut() else { return };
+        let Some(mut meta) = project.node(doc).map(|n| n.meta.clone()) else { return };
+        match shape {
+            Some(shape) => meta.shapes.insert(key.to_owned(), shape.id().to_owned()),
+            None => meta.shapes.remove(key),
+        };
+        if project.set_meta(doc, meta) {
+            self.manifest_dirty = true;
+            self.save_all();
+        }
+        self.story_map_cache = None;
     }
 
     /// From the map to a place in the text (bytes), selected.
@@ -608,7 +637,11 @@ fn snippet(text: &str, at: &std::ops::Range<usize>) -> String {
 
 /// How far in a word is, as people say it.
 fn how_far(word: usize, map: &Map) -> String {
-    format!("{}% of the way in", (word * 100) / map.words.max(1))
+    match (word * 100) / map.words.max(1) {
+        0 => "at the start".to_owned(),
+        99.. => "at the end".to_owned(),
+        n => format!("{n}% of the way in"),
+    }
 }
 
 fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
@@ -623,8 +656,127 @@ fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
         Issue::NoTurn { rising: false, from, to } => format!("Only falls, {} to {}: no relief on the way?", signed(*from), signed(*to)),
         Issue::EndsWhereItBegan(v) => format!("Ends at {}, where it began: has anything changed for them?", signed(*v)),
         Issue::Swing { word, from, to } => format!("From {} to {} in a few words, {}: meant?", signed(*from), signed(*to), how_far(*word, map)),
+        Issue::OffShape { word, shape, above } => format!(
+            "{} than {} would have it, {}: meant?",
+            if *above { "Higher" } else { "Lower" },
+            shape.name(),
+            how_far(*word, map)
+        ),
         Issue::ClosesFirst { word, inner } => format!("Closes {} while {inner}, opened inside it, is still open: threads close last-opened first", how_far(*word, map)),
     }
+}
+
+/// Under the Feelings chart: the whole story's shape and each line's, to
+/// choose, and the classic shape each reads like. Returns a line's key and
+/// a shape chosen (or `None` for none).
+fn shape_rows(
+    ui: &mut egui::Ui,
+    map: &Map,
+    lines: &[(usize, Color32)],
+    story: &[storymap::Feeling],
+    chosen: &std::collections::BTreeMap<String, String>,
+) -> Option<(String, Option<Shape>)> {
+    let mut changed = None;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Story shapes").strong());
+        ui.label(RichText::new("Hold a line up against a classic shape: it\u{2019}s drawn faintly behind it, and the map says where the line leaves it").small().weak());
+    });
+    if !story.is_empty() {
+        let color = story_color(ui);
+        // The story's own line has no row above to show where it strays: it's said here.
+        let off = chosen.get(storymap::STORY_KEY).and_then(|id| Shape::from_id(id)).and_then(|shape| {
+            let (word, above) = storymap::off_shape(story, map.words, shape)?;
+            Some(issue_text(&Issue::OffShape { word, shape, above }, &map.lines[0], map))
+        });
+        if let Some(c) = shape_row(ui, storymap::STORY_KEY, "The story", "the story", color, story, map.words, chosen, off) {
+            changed = Some(c);
+        }
+    }
+    for &(i, color) in lines {
+        let line = &map.lines[i];
+        if let Some(c) = shape_row(ui, &storymap::shape_key(line), &line.title, &line.title, color, &line.feelings(), map.words, chosen, None) {
+            changed = Some(c);
+        }
+    }
+    changed
+}
+
+/// One line's row under Story shapes: its name, a shape to choose, what it
+/// reads like (or, `off`, where it strays from the shape chosen).
+#[allow(clippy::too_many_arguments)]
+fn shape_row(
+    ui: &mut egui::Ui,
+    key: &str,
+    title: &str,
+    named: &str,
+    color: Color32,
+    feelings: &[storymap::Feeling],
+    words: usize,
+    chosen: &std::collections::BTreeMap<String, String>,
+    off: Option<String>,
+) -> Option<(String, Option<Shape>)> {
+    let current = chosen.get(key).and_then(|id| Shape::from_id(id));
+    let like = storymap::reads_like(feelings, words);
+    let mut changed = None;
+    ui.horizontal(|ui| {
+        ui.add_space(4.0);
+        let (dot, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+        ui.painter().circle_filled(dot.center(), 4.0, color);
+        ui.allocate_ui_with_layout(Vec2::new(NAMES - 40.0, 18.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.set_min_width(NAMES - 40.0);
+            ui.add(egui::Label::new(title).truncate());
+        });
+        let mut pick = current;
+        let picker = egui::ComboBox::from_id_salt(("story-shape", key))
+            .width(150.0)
+            .selected_text(current.map_or("No shape", Shape::name))
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut pick, None, "No shape");
+                for shape in Shape::ALL {
+                    let text = format!("{} \u{b7} {}", shape.name(), shape.movement());
+                    let text = if like == Some(shape) { format!("{text} (closest)") } else { text };
+                    ui.selectable_value(&mut pick, Some(shape), text);
+                }
+            });
+        // Named for VoiceOver (and tests).
+        let name = format!("Story shape for {named}");
+        picker.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
+        if pick != current {
+            changed = Some((key.to_owned(), pick));
+        }
+        match (off, like) {
+            (Some(off), _) => ui.label(RichText::new(off).small().color(AMBER)),
+            (None, Some(shape)) => ui.label(RichText::new(format!("Reads like {}: {}", shape.name(), shape.movement())).small().weak()),
+            (None, None) if feelings.len() < 3 => ui.label(RichText::new("Three feelings or more to see a shape").small().weak()),
+            (None, None) => ui.label(RichText::new("Not near a classic shape").small().weak()),
+        };
+    });
+    changed
+}
+
+/// The whole story's line: the text's own colour, so it stands apart from
+/// the characters'.
+fn story_color(ui: &egui::Ui) -> Color32 {
+    ui.visuals().text_color().gamma_multiply(0.85)
+}
+
+/// A story shape, faintly behind a line: from its first feeling to the
+/// end, between its lowest and highest.
+fn shape_band(painter: &egui::Painter, feelings: &[storymap::Feeling], shape: Shape, color: Color32, x_of: &impl Fn(usize) -> f32, x1: f32, y_of: &impl Fn(i8) -> f32) {
+    let Some(first) = feelings.first() else { return };
+    let (lo, hi) = feelings.iter().fold((i8::MAX, i8::MIN), |(lo, hi), f| (lo.min(f.value), hi.max(f.value)));
+    if lo >= hi {
+        return;
+    }
+    let (from, to) = (x_of(first.word), x1);
+    let points: Vec<Pos2> = (0..=48)
+        .map(|k| {
+            let t = k as f32 / 48.0;
+            let y = y_of(lo) + (y_of(hi) - y_of(lo)) * shape.at(t);
+            Pos2::new(from + (to - from) * t, y)
+        })
+        .collect();
+    painter.add(egui::Shape::line(points, Stroke::new(9.0, color.gamma_multiply(0.18))));
 }
 
 /// The Feelings chart: each line's numbers along the story, stepping where
@@ -636,7 +788,9 @@ fn draw_feelings(
     ui: &mut egui::Ui,
     map: &Map,
     lines: &[(usize, Color32)],
+    story: &[storymap::Feeling],
     hidden: &std::collections::HashSet<String>,
+    shapes: &std::collections::BTreeMap<String, String>,
     text: &str,
     full: f32,
     x0: f32,
@@ -650,7 +804,8 @@ fn draw_feelings(
         ui.label(RichText::new("How things stand for each, \u{2212}5 to +5: tag [[Mara|-3]], or right-click and choose Feeling").small().weak());
     });
     let steps = f32::from(FEELING_MAX) * 2.0;
-    let height = (steps * FEELING_STEP + 24.0).max(lines.len() as f32 * 22.0 + 8.0);
+    let rows = lines.len() + usize::from(!story.is_empty());
+    let height = (steps * FEELING_STEP + 24.0).max(rows as f32 * 22.0 + 8.0);
     let (area, _) = ui.allocate_exact_size(Vec2::new(full, height), Sense::hover());
     let mid = area.top() + 12.0 + f32::from(FEELING_MAX) * FEELING_STEP;
     let y_of = |v: i8| mid - f32::from(v) * FEELING_STEP;
@@ -671,8 +826,20 @@ fn draw_feelings(
     // The names, to show or hide.
     let mut toggled = None;
     let names = Rect::from_min_size(Pos2::new(area.left() + 4.0, area.top() + 4.0), Vec2::new(NAMES - 40.0, height - 8.0));
-    ui.scope_builder(egui::UiBuilder::new().max_rect(names), |ui| {
+    // A child that doesn't move the chart's cursor (what comes after goes below the chart).
+    {
+        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(names).layout(egui::Layout::top_down(egui::Align::Min)));
         ui.spacing_mut().item_spacing.y = 2.0;
+        if !story.is_empty() {
+            let mut shown = !hidden.contains(storymap::STORY_KEY);
+            ui.horizontal(|ui| {
+                let (dot, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
+                ui.painter().circle_filled(dot.center(), 4.0, if shown { story_color(ui) } else { weak.gamma_multiply(0.4) });
+                if ui.checkbox(&mut shown, RichText::new("The story")).on_hover_text("Everyone together: where they stand on average, dashed").changed() {
+                    toggled = Some(storymap::STORY_KEY.to_owned());
+                }
+            });
+        }
         for &(i, color) in lines {
             let line = &map.lines[i];
             let key = line.title.to_lowercase();
@@ -685,7 +852,26 @@ fn draw_feelings(
                 }
             });
         }
-    });
+    }
+
+    // The whole story's line first, under the rest: dashed.
+    if !story.is_empty() && !hidden.contains(storymap::STORY_KEY) {
+        let color = story_color(ui);
+        if let Some(shape) = shapes.get(storymap::STORY_KEY).and_then(|id| Shape::from_id(id)) {
+            shape_band(&painter, story, shape, color, x_of, x1, &y_of);
+        }
+        let mut points: Vec<Pos2> = Vec::new();
+        for (j, f) in story.iter().enumerate() {
+            if j > 0 {
+                points.push(Pos2::new(x_of(f.word), y_of(story[j - 1].value)));
+            }
+            points.push(Pos2::new(x_of(f.word), y_of(f.value)));
+        }
+        if let Some(last) = story.last() {
+            points.push(Pos2::new(x1, y_of(last.value)));
+        }
+        painter.extend(egui::Shape::dashed_line(&points, Stroke::new(2.0, color), 6.0, 4.0));
+    }
 
     // The lines, then their points (on top), each a place to go.
     let mut clicked = None;
@@ -695,6 +881,11 @@ fn draw_feelings(
             continue;
         }
         let feelings = line.feelings();
+        // Its story shape, if one's chosen: a faint band from its first
+        // feeling to the end, between its lowest and highest.
+        if let Some(shape) = shapes.get(&storymap::shape_key(line)).and_then(|id| Shape::from_id(id)) {
+            shape_band(&painter, &feelings, shape, color, x_of, x1, &y_of);
+        }
         let stroke = Stroke::new(2.0, color);
         for w in feelings.windows(2) {
             let (a, b) = (&w[0], &w[1]);

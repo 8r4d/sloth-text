@@ -162,6 +162,11 @@ pub struct Meta {
     /// Where a story's been sent, and what came of it, oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub submissions: Vec<Submission>,
+    /// The story shape chosen for each character's Feelings line, by the
+    /// profile's id (or the tag's name, lower case, when it names no
+    /// profile), as the shape's id ("man-in-a-hole"; see storymap.rs).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub shapes: BTreeMap<String, String>,
 }
 
 /// A story sent somewhere: a magazine, a contest, an anthology.
@@ -2515,6 +2520,7 @@ mod tests {
             resolved: vec![ResolvedComment { passage: "too late".into(), words: "Earlier?".into(), on: "2026-11-30".into() }],
             deadline: Some("2026-12-15".into()),
             submissions: Vec::new(),
+            shapes: BTreeMap::new(),
         };
         assert!(p.set_meta(&id, meta.clone()));
         assert!(!p.set_meta(&id, meta.clone()), "no change the second time");

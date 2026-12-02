@@ -2,6 +2,17 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.27.0
+
+Story shapes: hold a feeling's journey up against the classic shapes.
+
+- Under the Story Map's Feelings chart, Story shapes gives each character a choice of six: Rags to Riches (rises), Tragedy (falls), Man in a Hole (falls, then rises), Icarus (rises, then falls), Cinderella (rises, falls, rises) and Oedipus (falls, rises, falls). The chosen shape is drawn faintly behind their line, scaled to their own highs and lows, and kept with the document.
+- Beside each name it says which shape the line reads like, once it has three feelings or more.
+- If a line strays far from its chosen shape, the map says where: "Lower than Rags to Riches would have it, 89% of the way in: meant?"
+- The story as a whole: with two people or more feeling things, a dashed line shows where everyone stands on average, with a shape of its own to choose.
+- Places at the very start or end of a story read "at the start" and "at the end", not "0% of the way in".
+- Fixed: anything placed under the Feelings chart was drawn over it.
+
 ## 2.26.0
 
 The Teleprompter: read what you've written aloud.

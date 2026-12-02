@@ -5332,3 +5332,61 @@ fn hovering_a_string_shows_the_lines_it_stands_for() {
     assert_eq!(lines.1, vec![("Untitled".to_owned(), "Then arrived.".to_owned())]);
     harness.get_by_label("Then arrived.");
 }
+
+// ----- story shapes ---------------------------------------------------------------
+
+#[test]
+fn a_feelings_line_takes_a_story_shape_and_says_where_it_leaves_it() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("story-shapes");
+    let filler = |n: usize| "and the tide came in ".repeat(n);
+    let text = format!(
+        "Mara woke early. [[Mara|+1]] [[Tom|0]] {} The letter came. [[Mara|-2]] {} Tom laughed. [[Tom|+3]] {} [[Mara|-4]] {} [[Tom|+3]] {} [[Mara|+3]] [[Tom|-3]] {}",
+        filler(40), filler(30), filler(50), filler(10), filler(40), filler(20)
+    );
+    let mut harness = harness(project(&dir, &text));
+    let doc = harness.state().selected.clone().unwrap();
+    let mara = {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        let mara = project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Tom").unwrap();
+        project.save().unwrap();
+        mara
+    };
+    harness.state_mut().show_inspector = false;
+    harness.state_mut().select(doc.clone());
+    harness.run_steps(3);
+    harness.state_mut().toggle_story_map();
+    harness.run_steps(4);
+    harness.get_by_label("Story shapes");
+    harness.get_by_label("Reads like Man in a Hole: falls, then rises");
+
+    // Mara's line: Man in a Hole, the closest.
+    harness.get_by_label("Story shape for Mara").click();
+    harness.run_steps(2);
+    harness.get_by_label("Man in a Hole \u{b7} falls, then rises (closest)").click();
+    harness.run_steps(3);
+    let meta = harness.state().project.as_ref().unwrap().node(&doc).unwrap().meta.clone();
+    assert_eq!(meta.shapes.get(&mara).map(String::as_str), Some("man-in-a-hole"));
+    // It fits: nothing to look at.
+    assert!(harness.query_by_label_contains("than Man in a Hole would have it").is_none());
+
+    // Tom's: Rags to Riches, which he doesn't follow: it ends low.
+    harness.get_by_label("Story shape for Tom").click();
+    harness.run_steps(2);
+    harness.get_by_label("Rags to Riches \u{b7} rises").click();
+    harness.run_steps(3);
+    harness.get_by_label_contains("Lower than Rags to Riches would have it");
+
+    // The whole story: everyone together, a line and a shape of its own.
+    harness.get_by_role_and_label(egui::accesskit::Role::CheckBox, "The story");
+    harness.get_by_label("Story shape for the story").click();
+    harness.run_steps(2);
+    harness.get_by_label_contains("Cinderella \u{b7} rises, falls, rises").click();
+    harness.run_steps(3);
+    let meta = harness.state().project.as_ref().unwrap().node(&doc).unwrap().meta.clone();
+    assert_eq!(meta.shapes.get(crate::storymap::STORY_KEY).map(String::as_str), Some("cinderella"));
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/story-shapes.png")).unwrap();
+    }
+}

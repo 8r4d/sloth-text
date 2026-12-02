@@ -97,6 +97,9 @@ pub enum Issue {
     /// still open: threads close in the reverse order they opened, like
     /// nested brackets (the MICE Quotient).
     ClosesFirst { word: usize, inner: String },
+    /// Furthest from the story shape chosen for it at this word: above the
+    /// shape there, or below.
+    OffShape { word: usize, shape: Shape, above: bool },
 }
 
 /// A row of the map: a profile (or a tag that names none) and where it
@@ -388,6 +391,206 @@ fn feeling_issues(feelings: &[Feeling], words: usize) -> Vec<Issue> {
     out
 }
 
+// ----- story shapes ----------------------------------------------------------------
+
+/// The classic shapes a story's fortunes take (Vonnegut's, and the six
+/// Reagan and others found in thousands of stories), for a character's
+/// Feelings line to be held up against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    RagsToRiches,
+    Tragedy,
+    ManInAHole,
+    Icarus,
+    Cinderella,
+    Oedipus,
+}
+
+/// Samples a line and a shape are compared at.
+const SHAPE_SAMPLES: usize = 60;
+/// A line reads like its closest shape only this near (mean distance, on a 0–1 scale).
+const READS_LIKE: f32 = 0.22;
+/// A line has left its shape where they're this far apart (0–1).
+const OFF_SHAPE: f32 = 0.55;
+
+impl Shape {
+    pub const ALL: [Shape; 6] = [Shape::RagsToRiches, Shape::Tragedy, Shape::ManInAHole, Shape::Icarus, Shape::Cinderella, Shape::Oedipus];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Shape::RagsToRiches => "Rags to Riches",
+            Shape::Tragedy => "Tragedy",
+            Shape::ManInAHole => "Man in a Hole",
+            Shape::Icarus => "Icarus",
+            Shape::Cinderella => "Cinderella",
+            Shape::Oedipus => "Oedipus",
+        }
+    }
+
+    /// How it moves, in plain words.
+    pub fn movement(self) -> &'static str {
+        match self {
+            Shape::RagsToRiches => "rises",
+            Shape::Tragedy => "falls",
+            Shape::ManInAHole => "falls, then rises",
+            Shape::Icarus => "rises, then falls",
+            Shape::Cinderella => "rises, falls, rises",
+            Shape::Oedipus => "falls, rises, falls",
+        }
+    }
+
+    /// As kept in a document's details.
+    pub fn id(self) -> &'static str {
+        match self {
+            Shape::RagsToRiches => "rags-to-riches",
+            Shape::Tragedy => "tragedy",
+            Shape::ManInAHole => "man-in-a-hole",
+            Shape::Icarus => "icarus",
+            Shape::Cinderella => "cinderella",
+            Shape::Oedipus => "oedipus",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Shape> {
+        Shape::ALL.into_iter().find(|s| s.id() == id)
+    }
+
+    /// Its turning points, evenly spaced from start to end, 0 low to 1 high.
+    fn points(self) -> &'static [f32] {
+        match self {
+            Shape::RagsToRiches => &[0.0, 1.0],
+            Shape::Tragedy => &[1.0, 0.0],
+            Shape::ManInAHole => &[0.75, 0.0, 1.0],
+            Shape::Icarus => &[0.25, 1.0, 0.0],
+            Shape::Cinderella => &[0.0, 0.8, 0.2, 1.0],
+            Shape::Oedipus => &[1.0, 0.2, 0.8, 0.0],
+        }
+    }
+
+    /// How high it is `t` of the way along (0 to 1), 0 low to 1 high,
+    /// easing smoothly between its turning points.
+    pub fn at(self, t: f32) -> f32 {
+        let points = self.points();
+        let t = t.clamp(0.0, 1.0) * (points.len() - 1) as f32;
+        let i = (t.floor() as usize).min(points.len() - 2);
+        let f = t - i as f32;
+        let ease = (1.0 - (f * std::f32::consts::PI).cos()) / 2.0;
+        points[i] + (points[i + 1] - points[i]) * ease
+    }
+}
+
+/// A line's feelings, sampled from its first to the story's end (joined
+/// point to point, as a journey's read, and holding after the last), and
+/// scaled 0 (its lowest) to 1 (its highest).
+/// `None` when there's no journey to compare: under three feelings, or
+/// all the same.
+fn sampled(feelings: &[Feeling], words: usize) -> Option<Vec<f32>> {
+    let first = feelings.first()?;
+    let (lo, hi) = feelings.iter().fold((i8::MAX, i8::MIN), |(lo, hi), f| (lo.min(f.value), hi.max(f.value)));
+    if feelings.len() < 3 || lo == hi {
+        return None;
+    }
+    let end = words.max(feelings.last()?.word + 1);
+    let span = (end - first.word).max(1) as f32;
+    Some(
+        (0..SHAPE_SAMPLES)
+            .map(|k| {
+                let word = first.word as f32 + span * k as f32 / (SHAPE_SAMPLES - 1) as f32;
+                let after = feelings.iter().position(|f| f.word as f32 > word);
+                let value = match after {
+                    None => f32::from(feelings.last().map_or(first.value, |f| f.value)),
+                    Some(0) => f32::from(first.value),
+                    Some(j) => {
+                        let (a, b) = (&feelings[j - 1], &feelings[j]);
+                        let t = (word - a.word as f32) / (b.word - a.word).max(1) as f32;
+                        f32::from(a.value) + f32::from(b.value - a.value) * t
+                    }
+                };
+                (value - f32::from(lo)) / f32::from(hi - lo)
+            })
+            .collect(),
+    )
+}
+
+fn distance(line: &[f32], shape: Shape) -> f32 {
+    line.iter().enumerate().map(|(k, v)| (v - shape.at(k as f32 / (SHAPE_SAMPLES - 1) as f32)).abs()).sum::<f32>() / line.len() as f32
+}
+
+/// The classic shape a line of feelings is nearest, if it's near one.
+pub fn reads_like(feelings: &[Feeling], words: usize) -> Option<Shape> {
+    let line = sampled(feelings, words)?;
+    Shape::ALL.into_iter().map(|s| (s, distance(&line, s))).filter(|(_, d)| *d <= READS_LIKE).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(s, _)| s)
+}
+
+/// Where a line is furthest from the shape chosen for it, if it's far:
+/// the word, and whether the line is above the shape there.
+pub fn off_shape(feelings: &[Feeling], words: usize, shape: Shape) -> Option<(usize, bool)> {
+    let line = sampled(feelings, words)?;
+    let (k, gap) = line.iter().enumerate().map(|(k, v)| (k, v - shape.at(k as f32 / (SHAPE_SAMPLES - 1) as f32))).max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))?;
+    if gap.abs() < OFF_SHAPE {
+        return None;
+    }
+    let first = feelings.first()?.word;
+    let end = words.max(feelings.last()?.word + 1);
+    // The word the sample stands for, moved to the feeling that set it.
+    let word = first + (end - first) * k / (SHAPE_SAMPLES - 1);
+    let word = feelings.iter().rev().find(|f| f.word <= word).map_or(word, |f| f.word);
+    Some((word, gap > 0.0))
+}
+
+/// A story shape chosen for a line, by its key in a document's details.
+pub fn shape_key(line: &Line) -> String {
+    if line.id.is_empty() { line.title.to_lowercase() } else { line.id.clone() }
+}
+
+/// The key the whole story's shape is kept under in a document's details.
+pub const STORY_KEY: &str = "(the story)";
+
+impl Map {
+    /// The whole story's line: at each feeling marked, the average of
+    /// where everyone with a feeling so far stands (each holds until their
+    /// next), rounded. A point only where it changes. Empty with fewer
+    /// than two people with feelings: one person's line is theirs alone.
+    pub fn story_line(&self) -> Vec<Feeling> {
+        let lines: Vec<Vec<Feeling>> = self.lines.iter().map(Line::feelings).filter(|f| !f.is_empty()).collect();
+        if lines.len() < 2 {
+            return Vec::new();
+        }
+        let mut events: Vec<(usize, usize, &Feeling)> = lines.iter().enumerate().flat_map(|(i, l)| l.iter().map(move |f| (f.word, i, f))).collect();
+        events.sort_by_key(|(word, i, _)| (*word, *i));
+        let mut now: Vec<Option<i8>> = vec![None; lines.len()];
+        let mut out: Vec<Feeling> = Vec::new();
+        let mut k = 0;
+        while k < events.len() {
+            let word = events[k].0;
+            let at = events[k].2.at.clone();
+            while k < events.len() && events[k].0 == word {
+                now[events[k].1] = Some(events[k].2.value);
+                k += 1;
+            }
+            let known: Vec<i8> = now.iter().flatten().copied().collect();
+            let mean = known.iter().map(|&v| f32::from(v)).sum::<f32>() / known.len() as f32;
+            let value = mean.round() as i8;
+            if out.last().is_none_or(|f| f.value != value) {
+                out.push(Feeling { word, value, at });
+            }
+        }
+        out
+    }
+}
+
+/// Add the "left its shape" checks for the shapes chosen in `shapes`
+/// (a document's details).
+pub fn check_shapes(map: &mut Map, shapes: &std::collections::BTreeMap<String, String>) {
+    let words = map.words;
+    for line in &mut map.lines {
+        let Some(shape) = shapes.get(&shape_key(line)).and_then(|id| Shape::from_id(id)) else { continue };
+        if let Some((word, above)) = off_shape(&line.feelings(), words, shape) {
+            line.issues.push(Issue::OffShape { word, shape, above });
+        }
+    }
+}
+
 /// Threads that close out of order: one closing while a thread opened
 /// inside it is still open (and closes later).
 fn nesting(lines: &mut [Line], words: usize) {
@@ -590,6 +793,63 @@ mod tests {
         assert_eq!(open, ["The debt", "The tide"]);
         assert_eq!(threads_at(text, at("C."), &threads).1, ["The tide"]);
         assert!(threads_at(text, 0, &threads).1.is_empty());
+    }
+
+    fn journey(values: &[(usize, i8)]) -> Vec<Feeling> {
+        values.iter().map(|&(word, value)| Feeling { word, value, at: 0..0 }).collect()
+    }
+
+    #[test]
+    fn shapes_ease_between_their_turns() {
+        assert_eq!(Shape::ManInAHole.at(0.5), 0.0);
+        assert_eq!(Shape::RagsToRiches.at(0.0), 0.0);
+        assert_eq!(Shape::RagsToRiches.at(1.0), 1.0);
+        assert!((Shape::Tragedy.at(0.5) - 0.5).abs() < 1e-6);
+        for s in Shape::ALL {
+            assert_eq!(Shape::from_id(s.id()), Some(s));
+        }
+    }
+
+    #[test]
+    fn a_line_reads_like_its_nearest_shape() {
+        let hole = journey(&[(0, 2), (300, -1), (500, -4), (700, 0), (900, 4)]);
+        assert_eq!(reads_like(&hole, 1000), Some(Shape::ManInAHole));
+        let icarus = journey(&[(0, -2), (300, 2), (500, 5), (700, 0), (900, -5)]);
+        assert_eq!(reads_like(&icarus, 1000), Some(Shape::Icarus));
+        let rise = journey(&[(0, -4), (400, -1), (800, 3)]);
+        assert_eq!(reads_like(&rise, 1000), Some(Shape::RagsToRiches));
+        // Not a journey: too few, or never moving.
+        assert_eq!(reads_like(&journey(&[(0, -4), (500, 4)]), 1000), None);
+        assert_eq!(reads_like(&journey(&[(0, 1), (500, 1), (900, 1)]), 1000), None);
+    }
+
+    #[test]
+    fn a_line_off_its_shape_says_where() {
+        // Meant as Man in a Hole, but up again at the bottom of it.
+        let bump = journey(&[(0, 4), (200, 1), (350, 0), (450, 5), (550, 0), (700, 2), (850, 4), (950, 5)]);
+        let (word, above) = off_shape(&bump, 1000, Shape::ManInAHole).expect("off its shape");
+        assert!(above, "higher than the hole");
+        assert_eq!(word, 450, "at the feeling that rose");
+        let hole = journey(&[(0, 2), (300, -1), (500, -4), (700, 0), (900, 4)]);
+        assert_eq!(off_shape(&hole, 1000, Shape::ManInAHole), None);
+    }
+
+    #[test]
+    fn the_story_line_averages_everyone_so_far() {
+        let line = |title: &str, feels: &[(usize, i8)]| Line {
+            id: String::new(),
+            title: title.into(),
+            item: String::new(),
+            thread: false,
+            hits: feels.iter().map(|&(word, v)| Hit { at: word..word + 1, word, mark: Mark::Feels(v) }).collect(),
+            issues: Vec::new(),
+        };
+        let mut map = Map { words: 1000, ticks: Vec::new(), lines: vec![line("Mara", &[(0, 2), (500, -4)]), line("Tom", &[(100, 4), (800, 4)])], parts: Vec::new() };
+        let story: Vec<(usize, i8)> = map.story_line().iter().map(|f| (f.word, f.value)).collect();
+        // Mara alone at first; then both (3); Mara falls ((−4+4)/2 = 0); Tom's same again: no new point.
+        assert_eq!(story, [(0, 2), (100, 3), (500, 0)]);
+        map.lines.pop();
+        assert!(map.story_line().is_empty(), "one person isn't the whole story");
     }
 
     #[test]
