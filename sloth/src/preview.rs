@@ -151,10 +151,14 @@ fn with_whole_image_paths(text: &str, folder: &Path) -> String {
                 (&rest[..end], end, false)
             }
         };
-        let whole = !path.is_empty() && !path.contains("://") && !path.starts_with('/') && !path.starts_with('#') && !path.starts_with("data:");
+        let whole = !path.is_empty()
+            && !path.contains("://")
+            && !path.starts_with('/')
+            && !path.starts_with('#')
+            && !path.starts_with("data:")
+            && !Path::new(path).is_absolute();
         if whole {
-            let full = folder.join(path);
-            let full = full.to_string_lossy();
+            let full = file_uri_path(&folder.join(path));
             if angled || full.contains(' ') {
                 out.push_str(&format!("<{full}>"));
             } else {
@@ -167,6 +171,18 @@ fn with_whole_image_paths(text: &str, folder: &Path) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// A path as the part of a `file://` address after the `file://`: on
+/// Windows, `C:\Notes\a.png` is `/C:/Notes/a.png`, as the image loader reads it.
+fn file_uri_path(path: &Path) -> String {
+    let full = path.to_string_lossy();
+    if cfg!(windows) {
+        let full = full.replace('\\', "/");
+        if full.starts_with('/') { full } else { format!("/{full}") }
+    } else {
+        full.into_owned()
+    }
 }
 
 /// Where the preview should be scrolled to for the editor's `top_line`:

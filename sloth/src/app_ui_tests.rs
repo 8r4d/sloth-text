@@ -402,11 +402,13 @@ fn close_other_tabs_asks_about_unsaved_ones() {
 fn switching_to_an_installed_font_and_tab_width() {
     let mut harness = harness(Settings::default(), vec![]);
     let families = crate::fonts::scan_for_tests();
-    let menlo = families.iter().position(|f| f == "Menlo").expect("Menlo is installed");
+    // Menlo on a Mac; whatever fixed-width font there is elsewhere.
+    let font = families.iter().position(|f| f == "Menlo").unwrap_or(0);
+    let name = families.get(font).cloned().expect("a fixed-width font is installed");
 
-    execute(&mut harness, Command::SetFont(menlo as u16));
+    execute(&mut harness, Command::SetFont(font as u16));
     execute(&mut harness, Command::SetTabWidth(8));
-    assert_eq!(harness.state().settings.editor.font.as_deref(), Some("Menlo"));
+    assert_eq!(harness.state().settings.editor.font.as_deref(), Some(name.as_str()));
     assert_eq!(harness.state().settings.editor.tab_width, 8);
 }
 
