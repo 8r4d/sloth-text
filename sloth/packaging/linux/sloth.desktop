@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sloth
+GenericName=Text Editor
+Comment=A simple plain-text editor
+Exec=sloth %F
+Icon=sloth
+Terminal=false
+Categories=Utility;TextEditor;Development;
+MimeType=text/plain;text/markdown;application/json;application/xml;application/x-shellscript;
+StartupWMClass=sloth

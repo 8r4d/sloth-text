@@ -1768,7 +1768,7 @@ impl SlothApp {
                 ui.label(format!("Version {}", version::VERSION));
                 ui.label(RichText::new(version::build_info()).weak().small());
                 ui.add_space(8.0);
-                ui.label("A simple plain-text editor for macOS.");
+                ui.label("A simple plain-text editor.");
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     if ui.button("Release Notes").clicked() {

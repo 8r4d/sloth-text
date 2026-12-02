@@ -5,9 +5,10 @@ macOS, and then syncing a project between computers through the web helper.
 Nothing here is built yet. Sizes are rough, as in ROADMAP.md: **S** is an
 hour or two, **M** about a day, **L** several days.
 
-The plain-text editor (Sloth) shares `core`, so it benefits from part of this
-work, but it relies more on macOS (native menus, opening files from Finder,
-printing). It isn't covered here.
+The plain-text editor (Sloth) runs on all three too, from 1.3.0: it's built
+and tested on each system with Writer, and released the same way (tag
+`sloth-v…`). Off the Mac it has a menu bar in the window, opens files passed
+to it (Explorer's Open with, a Linux desktop entry), and can't print yet.
 
 ## Where things stand
 

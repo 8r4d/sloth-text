@@ -409,6 +409,7 @@ impl Command {
     }
 
     /// Commands shown with a check mark reflecting current state.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // used by the native menu
     pub fn is_checkable(self) -> bool {
         matches!(
             self,
@@ -445,15 +446,18 @@ impl Command {
     }
 
     /// On macOS these live in the application menu rather than where `MENUS` puts them.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // used by the native menu
     pub fn in_app_menu_on_macos(self) -> bool {
         matches!(self, Command::About | Command::Settings | Command::Quit)
     }
 
     /// Stable string id, used for native menu items.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // used by the native menu
     pub fn id(self) -> String {
         format!("{self:?}")
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // used by the native menu
     pub fn from_id(id: &str) -> Option<Command> {
         all().into_iter().find(|c| c.id() == id)
     }

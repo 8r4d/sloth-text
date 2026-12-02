@@ -1,7 +1,6 @@
-# Builds and tests Sloth Writer (and the shared core) on macOS, Windows and
-# Linux on every push, so a change that breaks one of them shows straight
-# away. See CROSS-PLATFORM.md, phase 1a. Sloth (the plain-text editor) is
-# Mac-only for now, so it's built and tested on macOS alone.
+# Builds and tests Sloth Writer, Sloth and the shared core on macOS, Windows
+# and Linux on every push, so a change that breaks one of them shows
+# straight away. See CROSS-PLATFORM.md, phase 1a.
 name: Build
 
 on:
@@ -30,10 +29,10 @@ jobs:
             packages: -p sloth-core -p sloth-writer -p sloth
           - name: Windows
             os: windows-latest
-            packages: -p sloth-core -p sloth-writer
+            packages: -p sloth-core -p sloth-writer -p sloth
           - name: Linux
             os: ubuntu-latest
-            packages: -p sloth-core -p sloth-writer
+            packages: -p sloth-core -p sloth-writer -p sloth
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5

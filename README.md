@@ -1,15 +1,19 @@
 # Sloth
 
-Two Mac apps written in Rust, sharing one core editor, and a small web service:
+Two apps written in Rust, sharing one core editor, and a small web service:
 
-- **Sloth** (1.2.0): a small plain-text editor.
+- **Sloth** (1.3.0): a small plain-text editor. Multi-platform for Mac, Windows and Linux.
 - **Sloth Writer** (2.24.0): an app for writing long projects such as novels, chaptered writing, or writing collections. A project is a collection of plain Markdown files organized in a binder structure with robust metadata systems. The editor uses very simple Markdown text formatting so it's focus is the words, not the look and layout. Add and interconnect meta documents for characters, themes, and many more supporting texts. Multi-platform for Mac, Windows and Linux.
 - **The Writer helper** (`helper/`): a PHP service on ordinary web hosting
   that lets you write in a web browser and stay synced with Sloth Writer. This versatile web "helper" app can be "added to home screen" or used in a browser to act as a mobile writing tool (on a tablet or phone) and as a cross-syncing system for connected desktops/laptops running the Sloth Writer software (requires PHP/MySQL hosting.)
 
 ## Installing
 
-Both apps build into `.app` bundles with cargo-bundle:
+Ready-made downloads for Mac, Windows and Linux are on the GitHub releases
+page: tags `sloth-v…` for Sloth and `writer-v…` for Sloth Writer (see
+`.github/workflows/release.yml`).
+
+On a Mac, both apps also build into `.app` bundles with cargo-bundle:
 
 ```sh
 cargo install cargo-bundle --locked   # once
@@ -27,7 +31,9 @@ cargo run --release -p sloth-writer         # Sloth Writer
 
 After installing, Sloth appears in Finder's **Open With** menu for text files.
 To make it the default for a type, select a file, choose **File → Get Info**,
-pick Sloth under **Open with**, and click **Change All**.
+pick Sloth under **Open with**, and click **Change All**. On Windows, the
+installer adds Sloth to Explorer's **Open with** menu for text files; on
+Linux, the desktop entry offers it for text files.
 
 ## Sloth
 
@@ -67,7 +73,8 @@ pick Sloth under **Open with**, and click **Change All**.
   options (`$1` in replacements), recent searches (↑/↓), and Find in All Tabs
 - Save dialog offers Plain Text (.txt), Markdown (.md) or Any Format, and adds the
   extension if you type a name without one
-- Native macOS menu bar (Sloth, File, Edit, View, Window, Help menus)
+- Native macOS menu bar (Sloth, File, Edit, View, Window, Help menus); a menu bar
+  in the window on Windows and Linux
 - About window (version and build) and Help window (shortcuts and release notes)
 - 26 colour themes (View → Theme, shared with Sloth Writer), as well as Match
   System. Light: Light, Paper, Sepia, Solarized, GitHub, One, Gruvbox, Catppuccin
@@ -77,7 +84,7 @@ pick Sloth under **Open with**, and click **Change All**.
 - Remembers theme, line numbers, word wrap, text size and window size between launches
 - Line-number gutter (also works with word wrap on)
 - Cursor line/column and line count in the status bar
-- Native macOS open/save dialogs
+- Each system's own open/save dialogs
 - Drag files onto the window to open them, or open them from Finder
 - File → Open Recent (also in the Dock icon's menu), and the tabs you had open
   are reopened at launch, untitled ones included

@@ -1,3 +1,6 @@
+// No console window behind the app on Windows (release builds).
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 mod commands;
 mod help;
@@ -23,6 +26,7 @@ fn main() -> eframe::Result {
     // `sloth a.txt b.md` opens each file in its own tab.
     let files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
 
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))] // only the Mac changes it
     let mut options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Sloth")

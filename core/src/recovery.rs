@@ -1,5 +1,6 @@
 //! Crash recovery: every few seconds, copies of documents with unsaved
-//! changes are written to `~/Library/Application Support/Sloth/recovery/`.
+//! changes are written to a `recovery` folder in the app's settings folder
+//! (on the Mac, `~/Library/Application Support/Sloth/recovery/`).
 //!
 //! Each running Sloth writes into its own folder (named after its process
 //! id). A clean quit deletes it. A folder whose process is no longer running
@@ -188,6 +189,25 @@ fn hash_of(doc: &Document) -> u64 {
     h.finish()
 }
 
+#[cfg(windows)]
+fn process_is_running(pid: u32) -> bool {
+    // Windows has no `kill`: ask `tasklist` for that one process. It lists
+    // it (with its pid) if it's running, and prints only a notice if not.
+    // A failure to ask counts as running, so another Sloth's work is never
+    // taken for a crash's leftovers.
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let Ok(out) = std::process::Command::new("tasklist")
+        .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    else {
+        return true;
+    };
+    String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+}
+
+#[cfg(not(windows))]
 fn process_is_running(pid: u32) -> bool {
     // `kill -0` checks whether a process exists without signalling it.
     std::process::Command::new("kill")
@@ -212,6 +232,12 @@ mod tests {
         d.path = path.map(PathBuf::from);
         d.text = text.to_owned();
         d
+    }
+
+    #[test]
+    fn a_running_process_is_told_from_one_that_has_gone() {
+        assert!(process_is_running(std::process::id()));
+        assert!(!process_is_running(999_999_999));
     }
 
     #[test]

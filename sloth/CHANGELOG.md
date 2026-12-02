@@ -2,6 +2,10 @@
 
 Sloth uses semantic versioning (major.minor.patch).
 
+## 1.3.0
+
+- Sloth runs on Windows and Linux as well as the Mac, with downloads for each: a Windows installer (which adds Sloth to Explorer's Open with menu for text files) or zip, and a Linux AppImage or .tar.gz. There the menus are in the window and shortcuts use Ctrl. Printing is Mac-only for now.
+
 ## 1.2.0
 
 - Twenty more colour themes, 26 in all, in View → Theme and Settings, grouped into light and dark. New light ones: Paper, GitHub Light, One Light, Gruvbox Light, Catppuccin Latte, Rosé Pine Dawn, Everforest Light and High Contrast Light. New dark ones: Lamplight (warm and low-glare), GitHub Dark, One Dark, Nord, Dracula, Gruvbox Dark, Tokyo Night, Catppuccin Mocha, Rosé Pine, Everforest Dark, Monokai and High Contrast Dark.
