@@ -4660,7 +4660,6 @@ fn a_story_map_follows_threads_and_tracked_words_through_one_document() {
         project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
         let preset = crate::project::profile_presets().into_iter().map(|(k, _)| k).find(|k| k.id == THREADS).unwrap();
         project.add_profile_folder(preset).unwrap();
-        project.add_document(&Place::Into(THREADS.into()), "The debt").unwrap();
         project.save().unwrap();
     }
     harness.state_mut().select(doc.clone());
@@ -5388,5 +5387,54 @@ fn a_feelings_line_takes_a_story_shape_and_says_where_it_leaves_it() {
     assert_eq!(meta.shapes.get(crate::storymap::STORY_KEY).map(String::as_str), Some("cinderella"));
     if let Ok(dir) = std::env::var("SHOT_DIR") {
         harness.render().unwrap().save(format!("{dir}/story-shapes.png")).unwrap();
+    }
+}
+
+// ----- the Story Map by part --------------------------------------------------------
+
+#[test]
+fn the_story_map_by_part_shows_who_is_in_each_part_and_plans_go_in_the_text() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("story-by-part");
+    let text = "<!-- part: The quay -->\nMara waited on the quay. [[The debt|opens]] Tom was late. [[Mara|-1]]\n\n<!-- part: The crossing -->\nThe ferry rolled. [[Mara]] Mara held on.\n\n<!-- Tom: owes the ferryman -->\n\n<!-- part: The storm -->\n\n<!-- part: Home -->\nShe paid what she owed. [[The debt|closes]] [[Mara|+3]]\n";
+    let mut harness = harness(project(&dir, text));
+    let doc = harness.state().selected.clone().unwrap();
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Tom").unwrap();
+        project.save().unwrap();
+    }
+    harness.state_mut().show_inspector = false;
+    harness.state_mut().select(doc.clone());
+    harness.run_steps(3);
+    harness.state_mut().toggle_story_map();
+    harness.run_steps(3);
+    harness.get_by_label("By Part").click();
+    harness.run_steps(3);
+    assert!(harness.state().story_map_by_part);
+    harness.get_by_label("Notes").click();
+    harness.run_steps(3);
+    // The planned part is there, unwritten.
+    let map = harness.state().story_map_cache.as_ref().unwrap().map.clone();
+    assert_eq!(map.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["The quay", "The crossing", "The storm", "Home"]);
+    assert_eq!(map.parts[2].words(), 0);
+    harness.get_by_label("planned, not written");
+
+    // A note for Mara in the storm, through the note box.
+    let mara = map.lines.iter().position(|l| l.title == "Mara").unwrap();
+    harness.state_mut().start_plan(&doc, &map, 2, mara);
+    harness.run_steps(2);
+    harness.get_by_label("Mara in The storm");
+    harness.event(egui::Event::Text("nearly drowns".into()));
+    harness.run_steps(1);
+    harness.get_by_label("Save").click();
+    harness.run_steps(3);
+    let now = current_text(&mut harness).unwrap();
+    assert!(now.contains("<!-- part: The storm -->\n\n<!-- Mara: nearly drowns -->\n\n<!-- part: Home -->"), "{now}");
+    let map = harness.state_mut().work_out_story_map(&doc).unwrap();
+    assert_eq!(map.notes.len(), 2);
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/story-by-part.png")).unwrap();
     }
 }

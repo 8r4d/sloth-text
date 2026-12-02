@@ -13,6 +13,7 @@ The web helper is a small service you run on your own web hosting (PHP and MySQL
 - Tick **Available on the web** in a document's inspector (on a folder: everything in it).
 - Writer syncs as you work; **Sync** in the toolbar syncs now, and its tip says when each of your computers last synced.
 - On the web, documents are in their folders, with their notes, word counts, the day's goal ring and streak, in your theme's colours.
+- [Slow Pages](slow-pages) has a card of its own above your projects, to keep it up away from your Mac.
 
 ## When both sides change
 

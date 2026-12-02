@@ -87,6 +87,8 @@ mod split_ui;
 mod strays_ui;
 #[path = "sync_ui.rs"]
 mod sync_ui;
+#[path = "parts_grid_ui.rs"]
+mod parts_grid_ui;
 #[path = "teleprompter_ui.rs"]
 mod teleprompter_ui;
 #[path = "views.rs"]
@@ -209,6 +211,11 @@ pub struct WriterApp {
     /// Slow Pages: today's words so far (and the day they're for), the
     /// popup when it's open, and words written in it but not yet saved.
     slow_words: Option<(chrono::NaiveDate, usize, u32)>,
+    /// Slow Pages and the web helper (see slow_pages_ui.rs): a sync under
+    /// way, when the last began, and whether to sync again soon.
+    slow_web: Option<std::sync::mpsc::Receiver<Result<usize, String>>>,
+    slow_web_at: Option<f64>,
+    slow_web_soon: bool,
     slow_popup: Option<slow_pages_ui::SlowPopup>,
     slow_draft: Option<String>,
     /// New Short Story's window, while it's open.
@@ -326,6 +333,11 @@ pub struct WriterApp {
     /// The document showing its Story Map in place of its text (⌘4).
     story_map: Option<String>,
     story_map_cache: Option<storymap_ui::Cached>,
+    /// The Story Map by part (the grid), and with the notes' words in it.
+    story_map_by_part: bool,
+    story_map_notes: bool,
+    /// A note being written for someone in a part (see parts_grid_ui.rs).
+    plan_edit: Option<parts_grid_ui::PlanEdit>,
     /// The Story Map's Feelings: lines hidden (by name, lower case).
     feelings_hidden: std::collections::HashSet<String>,
     /// The Track This box, while it's open.
@@ -402,6 +414,9 @@ impl WriterApp {
             tracker: None,
             story_map: None,
             story_map_cache: None,
+            story_map_by_part: false,
+            story_map_notes: false,
+            plan_edit: None,
             feelings_hidden: Default::default(),
             tracking: None,
             tracker_kind: None,
@@ -475,6 +490,9 @@ impl WriterApp {
             renaming_project: None,
             tile_facts: HashMap::new(),
             slow_words: None,
+            slow_web: None,
+            slow_web_at: None,
+            slow_web_soon: false,
             slow_popup: None,
             story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
@@ -2279,6 +2297,7 @@ impl eframe::App for WriterApp {
         self.open_anyway_dialog(&ctx);
         self.lock_tick(now);
 
+        self.slow_web_tick(&ctx, now);
         if self.project.is_none() {
             self.start_screen(ui);
             self.slow_pages_popup(&ctx);
@@ -2322,6 +2341,7 @@ impl eframe::App for WriterApp {
         self.glossary_window(&ctx);
         self.walk_window(&ctx);
         self.bookends_window(&ctx);
+        self.plan_window(&ctx);
         self.style_window(&ctx);
         self.verbs_window(&ctx);
         self.track_this_window(&ctx);

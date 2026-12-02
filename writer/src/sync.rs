@@ -705,6 +705,8 @@ impl Http {
             .as_array()
             .map(|list| {
                 list.iter()
+                    // Not Slow Pages: its days come in as entries, not documents to fetch (see slow_pages.rs).
+                    .filter(|p| p.get("slowPages").is_none())
                     .filter_map(|p| {
                         Some(RemoteProject { id: p["id"].as_str()?.to_owned(), title: p["title"].as_str()?.to_owned(), documents: p["scenes"].as_u64().unwrap_or(0) })
                     })

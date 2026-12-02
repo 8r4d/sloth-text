@@ -69,7 +69,9 @@ pub fn day_words(text: &str, date: NaiveDate) -> usize {
 }
 
 /// The month's text with `entry` added to the day: at the end of its
-/// section if it has one already, or under a new heading at the end.
+/// section if it has one already, or under a new heading in date order
+/// (at the end, unless a later day's already there: an entry written on
+/// the web can come in after the days since).
 pub fn add_entry(text: &str, date: NaiveDate, entry: &str) -> String {
     let entry = entry.trim();
     if entry.is_empty() {
@@ -83,6 +85,12 @@ pub fn add_entry(text: &str, date: NaiveDate, entry: &str) -> String {
             format!("{before}\n\n{entry}\n{rest}")
         }
         None => {
+            let later = date.iter_days().skip(1).take_while(|d| d.month() == date.month()).find_map(|d| day_section(text, d));
+            if let Some(next) = later {
+                let before = text[..next.start].trim_end();
+                let gap = if before.is_empty() { "" } else { "\n\n" };
+                return format!("{before}{gap}{}\n{entry}\n\n{}", day_heading(date), &text[next.start..]);
+            }
             let before = text.trim_end();
             let gap = if before.is_empty() { "" } else { "\n\n" };
             format!("{before}{gap}{}\n{entry}\n", day_heading(date))
@@ -159,6 +167,59 @@ pub fn write_entry(root: &Path, date: NaiveDate, entry: &str) -> io::Result<usiz
     Ok(words)
 }
 
+// ----- on the web ----------------------------------------------------------------
+//
+// The web helper has a Slow Pages card too (helper/public/app.js). What's
+// written there goes to the helper's inbox for this project, named with
+// its day ("Slow Pages 2026-12-02"); Writer brings it in as if written in
+// the popup, under that day, so the streak counts the day it was written.
+// Writer sends the day's figures (words today, the goal, the streak) for
+// the card, marked `slowPages` so the web knows the project for what it is.
+
+/// The start of an entry's title, as the web sends it.
+pub const WEB_PREFIX: &str = "Slow Pages ";
+
+/// The day an entry from the web was written, from its title.
+pub fn web_date(title: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(title.strip_prefix(WEB_PREFIX)?.trim(), "%Y-%m-%d").ok()
+}
+
+/// The day's figures, for the web's card.
+pub fn web_figures(root: &Path, today: NaiveDate, goal: u32) -> serde_json::Value {
+    serde_json::json!({
+        "slowPages": true,
+        "date": crate::stats::key(today),
+        "today": words_on(root, today).unwrap_or(0),
+        "goal": goal,
+        "streak": streak(root, today, goal),
+    })
+}
+
+/// Sync the Slow Pages project at `root` with the helper: the day's figures
+/// out, then entries written on the web in (in that order, as a whole sync
+/// does, so the web never counts an entry twice). Returns how many came in.
+pub fn sync_web(remote: &mut impl crate::sync::Remote, root: &Path, today: NaiveDate, goal: u32) -> Result<usize, String> {
+    let mut project = Project::open(root).map_err(|e| e.to_string())?;
+    let had_id = project.manifest.sync_id.is_some();
+    let id = project.sync_id();
+    if !had_id {
+        project.save().map_err(|e| e.to_string())?;
+    }
+    let title = project.title().to_owned();
+    remote.put_index(&id, &title, &[], &web_figures(root, today, goal)).map_err(|e| e.to_string())?;
+    let mut done = Vec::new();
+    for item in remote.inbox(&id).map_err(|e| e.to_string())? {
+        // Not one of ours (a document sent from the web's New Document, say): today's.
+        let day = web_date(&item.title).unwrap_or(today);
+        write_entry(root, day, &item.text).map_err(|e| e.to_string())?;
+        done.push(item.id);
+    }
+    if !done.is_empty() {
+        remote.collect(&id, &done).map_err(|e| e.to_string())?;
+    }
+    Ok(done.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,6 +259,102 @@ mod tests {
         assert_eq!(day_words(text, day(1)), 3);
         assert_eq!(day_words(text, day(2)), 2);
         assert_eq!(day_words(text, day(3)), 0);
+    }
+
+    #[test]
+    fn a_day_that_comes_in_late_goes_in_its_place() {
+        let text = "## Tuesday, 1 December\nOne.\n\n## Thursday, 3 December\nThree.\n";
+        assert_eq!(add_entry(text, day(2), "Two."), "## Tuesday, 1 December\nOne.\n\n## Wednesday, 2 December\nTwo.\n\n## Thursday, 3 December\nThree.\n");
+    }
+
+    /// The helper, standing in: an inbox, and what was sent.
+    #[derive(Default)]
+    struct Helper {
+        inbox: Vec<crate::sync::InboxItem>,
+        collected: Vec<i64>,
+        figures: Vec<serde_json::Value>,
+    }
+
+    impl crate::sync::Remote for Helper {
+        fn put_index(&mut self, _: &str, _: &str, _: &[serde_json::Value], stats: &serde_json::Value) -> Result<(), crate::sync::SyncError> {
+            self.figures.push(stats.clone());
+            Ok(())
+        }
+        fn changes(&mut self, _: &str, _: i64) -> Result<(Vec<crate::sync::Change>, i64), crate::sync::SyncError> {
+            Ok((Vec::new(), 0))
+        }
+        fn put_scene(&mut self, _: &str, _: &str, _: &str, _: u32) -> Result<crate::sync::Put, crate::sync::SyncError> {
+            unreachable!("Slow Pages sends no documents")
+        }
+        fn inbox(&mut self, _: &str) -> Result<Vec<crate::sync::InboxItem>, crate::sync::SyncError> {
+            Ok(self.inbox.iter().filter(|i| !self.collected.contains(&i.id)).cloned().collect())
+        }
+        fn collect(&mut self, _: &str, ids: &[i64]) -> Result<(), crate::sync::SyncError> {
+            self.collected.extend(ids);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn entries_from_the_web_come_in_under_their_own_days() {
+        let dir = std::env::temp_dir().join(format!("slow-pages-web-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("Slow Pages");
+        create(&root, 3).unwrap();
+        write_entry(&root, day(3), "Home again today.").unwrap();
+        let item = |id, title: &str, text: &str| crate::sync::InboxItem { id, title: title.into(), text: text.into() };
+        let mut helper = Helper { inbox: vec![item(1, "Slow Pages 2026-12-01", "Rain on the ferry."), item(2, "Slow Pages 2026-12-02", "Fog, all day long.")], ..Default::default() };
+
+        assert_eq!(sync_web(&mut helper, &root, day(3), 3).unwrap(), 2);
+        assert_eq!(helper.collected, [1, 2]);
+        // Figures first (before what came in), marked as Slow Pages.
+        assert_eq!(helper.figures[0]["slowPages"], true);
+        assert_eq!(helper.figures[0]["streak"], 1);
+        assert_eq!(words_on(&root, day(1)), Some(4));
+        // In date order, and three days in a row now.
+        let project = Project::open(&root).unwrap();
+        let id = find_month(&project, day(1)).unwrap();
+        let text = std::fs::read_to_string(project.file_path(&id).unwrap()).unwrap();
+        assert!(text.find("1 December").unwrap() < text.find("2 December").unwrap() && text.find("2 December").unwrap() < text.find("3 December").unwrap(), "{text}");
+        assert_eq!(streak(&root, day(3), 3), 3);
+        // The next sync sends that, and brings nothing in twice; the project keeps its id.
+        assert_eq!(sync_web(&mut helper, &root, day(3), 3).unwrap(), 0);
+        assert_eq!(helper.figures[1]["streak"], 3);
+        assert!(Project::open(&root).unwrap().manifest.sync_id.is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Written on the web and brought in, through the real helper
+    /// (helper/tests/run.sh runs this, with HELPER_URL and a token).
+    #[test]
+    #[ignore]
+    fn slow_pages_through_the_real_helper() {
+        let url = std::env::var("HELPER_URL").expect("HELPER_URL");
+        let token = std::env::var("HELPER_TOKEN").expect("HELPER_TOKEN");
+        let dir = std::env::temp_dir().join(format!("slow-pages-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("Slow Pages");
+        create(&root, 3).unwrap();
+        let mut helper = crate::sync::Http::new(&url, &token);
+        // The first sync gives it an id on the helper, marked as Slow Pages.
+        assert_eq!(sync_web(&mut helper, &root, day(2), 3).unwrap(), 0);
+        let id = Project::open(&root).unwrap().manifest.sync_id.clone().unwrap();
+        assert!(helper.projects().unwrap().iter().all(|p| p.id != id), "not a project to fetch");
+
+        // Written on the web (as the page sends it).
+        let base = if url.ends_with('/') { url.clone() } else { format!("{url}/") };
+        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        let sent = agent
+            .post(&format!("{base}api.php?action=inbox_add&p={id}"))
+            .header("Authorization", &format!("Bearer {token}"))
+            .send_json(serde_json::json!({ "title": "Slow Pages 2026-12-01", "text": "Rain on the ferry, all the way." }))
+            .unwrap();
+        assert_eq!(sent.status().as_u16(), 200);
+
+        assert_eq!(sync_web(&mut helper, &root, day(2), 3).unwrap(), 1);
+        assert_eq!(words_on(&root, day(1)), Some(7));
+        assert_eq!(sync_web(&mut helper, &root, day(2), 3).unwrap(), 0, "once only");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

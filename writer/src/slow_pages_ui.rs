@@ -12,6 +12,10 @@ use crate::project::Kind;
 use crate::slow_pages;
 use crate::stats;
 
+/// How often Slow Pages syncs with the web helper, in seconds (and when
+/// Writer starts, and soon after anything's written).
+const WEB_SECONDS: f64 = 300.0;
+
 /// Where words written but not yet added are kept between runs.
 pub(super) const DRAFT_KEY: &str = "slow_pages_draft";
 
@@ -216,6 +220,50 @@ impl WriterApp {
         }
     }
 
+    /// Now and then, Slow Pages with the web helper: today's figures out,
+    /// what was written on the web in (see `slow_pages::sync_web`). On a
+    /// thread, so the window never waits. Not while the project's open,
+    /// here or on another computer: what's in it is theirs to change.
+    pub(super) fn slow_web_tick(&mut self, ctx: &egui::Context, now: f64) {
+        if let Some(running) = &self.slow_web {
+            match running.try_recv() {
+                Ok(Ok(came_in)) => {
+                    self.slow_web = None;
+                    if came_in > 0 {
+                        // Read again, and the web sent the figures with them in.
+                        self.slow_words = None;
+                        if let Some(root) = self.slow_root() {
+                            self.tile_facts.remove(&root);
+                        }
+                        self.slow_web_soon = true;
+                    }
+                }
+                // Offline, or the helper said no: try again next time.
+                Ok(Err(_)) | Err(std::sync::mpsc::TryRecvError::Disconnected) => self.slow_web = None,
+                Err(std::sync::mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(500)),
+            }
+            return;
+        }
+        if !self.settings.slow_pages || self.settings.helper_url.trim().is_empty() || self.helper_token.trim().is_empty() {
+            return;
+        }
+        let Some(root) = self.slow_root() else { return };
+        let due = std::mem::take(&mut self.slow_web_soon) || self.slow_web_at.is_none_or(|at| now - at >= WEB_SECONDS);
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(WEB_SECONDS));
+        if !due || self.project.as_ref().is_some_and(|p| p.root == root) || matches!(crate::lock::holder(&root), crate::lock::Holder::Other(_)) {
+            return;
+        }
+        self.slow_web_at = Some(now);
+        let (url, token) = (self.settings.helper_url.clone(), self.helper_token.clone());
+        let goal = self.settings.slow_pages_goal.max(1);
+        let (send, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut helper = crate::sync::Http::new(&url, &token);
+            let _ = send.send(slow_pages::sync_web(&mut helper, &root, stats::today(), goal));
+        });
+        self.slow_web = Some(result);
+    }
+
     /// Done: the words into the month's document, under today.
     fn save_slow_entry(&mut self) {
         let Some(root) = self.slow_root() else {
@@ -240,6 +288,8 @@ impl WriterApp {
                 let streak = slow_pages::streak(&root, today, goal);
                 self.slow_words = Some((today, words, streak));
                 self.tile_facts.remove(&root);
+                // The web's card catches up.
+                self.slow_web_soon = true;
                 // Short of the goal, the tile says how far; met, it's gone, so say so.
                 if words >= goal as usize {
                     let run = if streak > 1 { format!(" That\u{2019}s {streak} days in a row.") } else { String::new() };

@@ -158,6 +158,10 @@ pub struct Tick {
     pub word: usize,
     /// A heading's words, or empty for a scene break.
     pub label: String,
+    /// The byte its line starts at.
+    pub at: usize,
+    /// A part note (`<!-- part: … -->`), not a heading or a break.
+    pub note: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -168,6 +172,66 @@ pub struct Map {
     /// The story in its parts, from part notes, headings and scene breaks
     /// (none if it has none).
     pub parts: Vec<StoryPart>,
+    /// Notes about someone, written into the text: `<!-- Mara: lies about
+    /// the letter -->`, a plan for them in that part.
+    pub notes: Vec<PlanNote>,
+}
+
+/// A note about someone in the text (`<!-- Mara: … -->`): which row it's
+/// for, where, and what it says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlanNote {
+    /// Its row: the profile's id.
+    pub id: String,
+    pub word: usize,
+    pub text: String,
+    /// The whole note's bytes.
+    pub at: Range<usize>,
+}
+
+/// A note's words as a plan for someone: `<!-- Mara: lies -->` →
+/// ("Mara", "lies"). Not a part note's, and only a name before the colon
+/// (a few words, no full stop).
+pub fn plan_note(note: &str) -> Option<(&str, &str)> {
+    let inner = note.strip_prefix("<!--")?.strip_suffix("-->").unwrap_or(note.strip_prefix("<!--")?).trim();
+    let (name, said) = inner.split_once(':')?;
+    let name = name.trim();
+    if name.is_empty() || name.eq_ignore_ascii_case("part") || name.contains(['.', '\n']) || name.split_whitespace().count() > 5 {
+        return None;
+    }
+    Some((name, said.trim()))
+}
+
+/// The note for someone in a part, written into the text: added at the
+/// end of the part (before the next part's mark), changed where it is, or
+/// taken out when `said` is empty. Returns the new text.
+pub fn set_plan_note(text: &str, part: &StoryPart, existing: Option<&PlanNote>, name: &str, said: &str) -> String {
+    let said = said.split_whitespace().collect::<Vec<_>>().join(" ").replace("-->", "\u{2014}>");
+    match existing {
+        Some(note) if said.is_empty() => {
+            // The note's line too, if it's the only thing on it.
+            let start = text[..note.at.start].rfind('\n').map_or(0, |i| i + 1);
+            let end = text[note.at.end..].find('\n').map_or(text.len(), |i| note.at.end + i + 1);
+            if text[start..note.at.start].trim().is_empty() && text[note.at.end..end].trim().is_empty() {
+                // One blank line where it was, not two.
+                let before = &text[..start];
+                let after = if before.ends_with("\n\n") || before.is_empty() { text[end..].trim_start_matches('\n') } else { &text[end..] };
+                format!("{before}{after}")
+            } else {
+                format!("{}{}", &text[..note.at.start], &text[note.at.end..])
+            }
+        }
+        Some(note) => format!("{}<!-- {name}: {said} -->{}", &text[..note.at.start], &text[note.at.end..]),
+        None if said.is_empty() => text.to_owned(),
+        None => {
+            let end = part.at.end.min(text.len());
+            let before = text[..end].trim_end_matches('\n');
+            let after = &text[end..];
+            let gap = if before.is_empty() { "" } else { "\n\n" };
+            let tail = if after.is_empty() { "\n".to_owned() } else { format!("\n\n{}", after.trim_start_matches('\n')) };
+            format!("{before}{gap}<!-- {name}: {said} -->{tail}")
+        }
+    }
 }
 
 /// One part of the story: from a part note (`<!-- part: The ferry -->`),
@@ -179,6 +243,8 @@ pub struct StoryPart {
     /// From this word to that (not including it).
     pub from: usize,
     pub to: usize,
+    /// Its bytes in the text: from its mark's line to the next part's.
+    pub at: Range<usize>,
 }
 
 impl StoryPart {
@@ -199,36 +265,44 @@ pub fn part_note(line: &str) -> Option<String> {
 }
 
 /// The parts the ticks make: one from each tick to the next, and one
-/// before the first if there are words before it.
-fn parts(ticks: &[Tick], words: usize) -> Vec<StoryPart> {
+/// before the first if there are words before it. A part note with no
+/// words under it yet is a part still (planned, not written); a part note
+/// over a heading or a break is one part with the note's name.
+fn parts(ticks: &[Tick], words: usize, len: usize) -> Vec<StoryPart> {
     if ticks.is_empty() {
         return Vec::new();
     }
-    let mut starts: Vec<(usize, String)> = Vec::new();
+    // (word, name, byte, from a part note)
+    let mut starts: Vec<(usize, String, usize, bool)> = Vec::new();
     if ticks[0].word > 0 {
-        starts.push((0, String::new()));
+        starts.push((0, String::new(), 0, false));
     }
     for t in ticks {
         match starts.last_mut() {
-            // Two marks at the same place (a part note over a heading): one part, the first name that has one.
-            Some(last) if last.0 == t.word => {
+            Some(last) if last.0 == t.word && !(last.3 && t.note) => {
                 if last.1.is_empty() {
                     last.1 = t.label.clone();
                 }
+                last.3 |= t.note;
             }
-            _ => starts.push((t.word, t.label.clone())),
+            _ => starts.push((t.word, t.label.clone(), t.at, t.note)),
         }
     }
     let count = starts.len();
     starts
         .iter()
         .enumerate()
-        .map(|(i, (from, name))| StoryPart {
-            name: if name.is_empty() { format!("Part {}", i + 1) } else { name.clone() },
-            from: *from,
-            to: starts.get(i + 1).map_or(words, |n| n.0),
+        .map(|(i, (from, name, at, note))| {
+            let part = StoryPart {
+                name: if name.is_empty() { format!("Part {}", i + 1) } else { name.clone() },
+                from: *from,
+                to: starts.get(i + 1).map_or(words, |n| n.0),
+                at: *at..starts.get(i + 1).map_or(len, |n| n.2),
+            };
+            (part, *note)
         })
-        .filter(|p| p.to > p.from || count == 1)
+        .filter(|(p, note)| p.to > p.from || *note || count == 1)
+        .map(|(p, _)| p)
         .collect()
 }
 
@@ -298,12 +372,25 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         lines[i].hits.extend(found.into_iter().map(|r| Hit { word: word_at(r.start), at: r, mark: Mark::Mention }));
     }
 
+    // Notes about someone: a row for them, even before they're in the text.
+    let mut part_notes = Vec::new();
+    for note in &notes {
+        let Some((name, said)) = plan_note(&text[note.clone()]) else { continue };
+        let Some(p) = resolve(name).and_then(|id| profiles.iter().find(|p| p.id == id)) else { continue };
+        line_for(&p.id, &p.title, &p.item, &mut lines);
+        part_notes.push(PlanNote { id: p.id.clone(), word: word_at(note.start), text: said.to_owned(), at: note.clone() });
+    }
+
     let words = starts.len();
     let quiet = (words / 3).max(QUIET_AT_LEAST);
     for line in &mut lines {
         line.hits.sort_by_key(|h| h.at.start);
         let kind = profiles.iter().find(|p| p.id == line.id).map(|p| p.kind.as_str());
         line.thread = kind == Some(THREADS) || line.hits.iter().any(|h| matches!(h.mark, Mark::Opens | Mark::Closes));
+        // Only planned so far: nothing to check yet.
+        if line.hits.is_empty() {
+            continue;
+        }
         line.issues = issues(line, kind, words, quiet);
         line.issues.extend(feeling_issues(&line.feelings(), words));
     }
@@ -325,8 +412,8 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
     };
     lines.sort_by_key(|l| (kind_rank(l), l.hits.first().map_or(0, |h| h.word)));
     let ticks = ticks(text, &word_at);
-    let parts = parts(&ticks, words);
-    Map { words, ticks, lines, parts }
+    let parts = parts(&ticks, words, text.len());
+    Map { words, ticks, lines, parts, notes: part_notes }
 }
 
 /// The threads tagged in `text` (by name, as first written, in order),
@@ -670,11 +757,11 @@ fn ticks(text: &str, word_at: &impl Fn(usize) -> usize) -> Vec<Tick> {
     for line in text.split_inclusive('\n') {
         let trimmed = line.trim();
         if let Some(name) = part_note(trimmed) {
-            out.push(Tick { word: word_at(at), label: name });
+            out.push(Tick { word: word_at(at), label: name, at, note: true });
         } else if sloth_core::markdown::heading_level(trimmed).is_some() {
-            out.push(Tick { word: word_at(at), label: trimmed.trim_start_matches('#').trim().to_owned() });
+            out.push(Tick { word: word_at(at), label: trimmed.trim_start_matches('#').trim().to_owned(), at, note: false });
         } else if !trimmed.is_empty() && sloth_core::markdown::is_scene_break(trimmed) {
-            out.push(Tick { word: word_at(at), label: String::new() });
+            out.push(Tick { word: word_at(at), label: String::new(), at, note: false });
         }
         at += line.len();
     }
@@ -736,12 +823,41 @@ mod tests {
         assert_eq!(
             m.parts,
             [
-                StoryPart { name: "Part 1".into(), from: 0, to: 3 },
-                StoryPart { name: "The ferry".into(), from: 3, to: 5 },
-                StoryPart { name: "Part 3".into(), from: 5, to: 9 },
+                StoryPart { name: "Part 1".into(), from: 0, to: 3, at: 0..15 },
+                StoryPart { name: "The ferry".into(), from: 3, to: 5, at: 15..51 },
+                StoryPart { name: "Part 3".into(), from: 5, to: 9, at: 51..74 },
             ]
         );
         assert!(map("No parts here.", &[], |_| None).parts.is_empty());
+    }
+
+    #[test]
+    fn notes_about_someone_are_plans_in_their_part() {
+        assert_eq!(plan_note("<!-- Mara: lies about the letter -->"), Some(("Mara", "lies about the letter")));
+        assert_eq!(plan_note("<!-- part: The ferry -->"), None);
+        assert_eq!(plan_note("<!-- Fix this. Then: that -->"), None, "a sentence, not a name");
+        let text = "<!-- part: Setup -->\nMara woke.\n\n<!-- Tom: arrives late -->\n\n<!-- part: The storm -->\n\n<!-- part: After -->\nShe slept.\n";
+        let profiles = [profile("m", "Mara", CHARACTERS, &["Mara"]), profile("t", "Tom", CHARACTERS, &["Tom"])];
+        let m = map(text, &profiles, |inner| profiles.iter().find(|p| p.title.eq_ignore_ascii_case(inner)).map(|p| p.id.clone()));
+        // The storm is planned but not written: a part still.
+        assert_eq!(m.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Setup", "The storm", "After"]);
+        // Tom's only in a note: a row, with nothing to warn about.
+        let tom = m.lines.iter().find(|l| l.title == "Tom").expect("a row for Tom");
+        assert!(tom.hits.is_empty() && tom.issues.is_empty());
+        assert_eq!(m.notes.len(), 1);
+        assert_eq!((m.notes[0].id.as_str(), m.notes[0].text.as_str()), ("t", "arrives late"));
+
+        // Write one into the storm, change it, take it out.
+        let storm = &m.parts[1];
+        let planned = set_plan_note(text, storm, None, "Mara", "nearly  drowns");
+        assert!(planned.contains("<!-- part: The storm -->\n\n<!-- Mara: nearly drowns -->\n\n<!-- part: After -->"), "{planned}");
+        let m2 = map(&planned, &profiles, |inner| profiles.iter().find(|p| p.title.eq_ignore_ascii_case(inner)).map(|p| p.id.clone()));
+        let note = m2.notes.iter().find(|n| n.id == "m").unwrap();
+        let changed = set_plan_note(&planned, &m2.parts[1], Some(note), "Mara", "drowns");
+        assert!(changed.contains("<!-- Mara: drowns -->") && !changed.contains("nearly"));
+        let m3 = map(&changed, &profiles, |inner| profiles.iter().find(|p| p.title.eq_ignore_ascii_case(inner)).map(|p| p.id.clone()));
+        let gone = set_plan_note(&changed, &m3.parts[1], m3.notes.iter().find(|n| n.id == "m"), "Mara", "  ");
+        assert_eq!(gone, text, "back as it was");
     }
 
     #[test]
@@ -844,7 +960,7 @@ mod tests {
             hits: feels.iter().map(|&(word, v)| Hit { at: word..word + 1, word, mark: Mark::Feels(v) }).collect(),
             issues: Vec::new(),
         };
-        let mut map = Map { words: 1000, ticks: Vec::new(), lines: vec![line("Mara", &[(0, 2), (500, -4)]), line("Tom", &[(100, 4), (800, 4)])], parts: Vec::new() };
+        let mut map = Map { words: 1000, ticks: Vec::new(), lines: vec![line("Mara", &[(0, 2), (500, -4)]), line("Tom", &[(100, 4), (800, 4)])], parts: Vec::new(), notes: Vec::new() };
         let story: Vec<(usize, i8)> = map.story_line().iter().map(|f| (f.word, f.value)).collect();
         // Mara alone at first; then both (3); Mara falls ((−4+4)/2 = 0); Tom's same again: no new point.
         assert_eq!(story, [(0, 2), (100, 3), (500, 0)]);
@@ -893,6 +1009,6 @@ mod tests {
     #[test]
     fn headings_and_breaks_are_ticks() {
         let m = map("# One\n\nFirst part.\n\n* * *\n\nSecond part.", &[], |_| None);
-        assert_eq!(m.ticks, [Tick { word: 0, label: "One".into() }, Tick { word: 3, label: String::new() }]);
+        assert_eq!(m.ticks.iter().map(|t| (t.word, t.label.as_str())).collect::<Vec<_>>(), [(0, "One"), (3, "")]);
     }
 }

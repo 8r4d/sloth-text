@@ -780,3 +780,27 @@ test("the day's goal as a ring, and the streak", { skip }, async () => {
   assert.match(await page.eval(`document.querySelector('.figures').textContent`), /Today \d+ \/ 500\s*5 days in a row/);
   await snap('ring');
 });
+
+test("Slow Pages: a card above the projects, and today's words sent to the Mac under today", { skip }, async () => {
+  const slow = newProject();
+  await theMac.call('index_put', { title: 'Slow Pages', index: [], stats: { slowPages: true, date: localDay(), today: 40, goal: 50, streak: 3 } }, `&p=${slow}`);
+  await go(`#/`);
+  await page.waitFor(`document.querySelector('.slow-card')`, { what: 'the Slow Pages card' });
+  assert.match(await page.eval(`document.querySelector('.slow-card').textContent`), /Today 40 \/ 50\s*3 days in a row/);
+  assert.ok(!(await page.eval(`[...document.querySelectorAll('ul.projects strong')].some(s => s.textContent === 'Slow Pages')`)), 'not in the list too');
+  await snap('slow-pages-card');
+
+  await page.eval(`document.querySelector('.slow-card').click()`);
+  await page.waitFor(`document.getElementById('app').dataset.shown === '#/slow/${slow}'`, { what: 'the Slow Pages page' });
+  await page.waitFor(`document.getElementById('send')`);
+  await typeAtEnd('The river was high this morning and the ferry ran late again.');
+  await page.waitFor(`document.getElementById('count').textContent.includes('52 / 50')`, { what: 'the count with these words' });
+  await snap('slow-pages-writing');
+  await page.eval(`document.getElementById('send').click()`);
+  await page.waitFor(`location.hash === '#/' && document.querySelector('.slow-card.met')`, { what: 'back, with today met' });
+  // Met here before the Mac knows: the streak counts today.
+  assert.match(await page.eval(`document.querySelector('.slow-card').textContent`), /4 days in a row/);
+  const inbox = (await theMac.call('inbox', undefined, `&p=${slow}`)).body;
+  assert.deepEqual(inbox.map(i => [i.title, i.text]), [[`Slow Pages ${localDay()}`, 'The river was high this morning and the ferry ran late again.']]);
+  assert.deepEqual(page.errors, [], 'no errors on the page');
+});

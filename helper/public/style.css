@@ -59,6 +59,17 @@ ul.projects a.notepad-link { flex: none; display: flex; align-items: center; jus
   border: 1px solid var(--line); border-radius: 10px; color: var(--accent); }
 ul.projects a.notepad-link:active, ul.projects a.notepad-link:hover { background: var(--tint); }
 
+/* Slow Pages: a card above the projects. */
+a.slow-card { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 18px; padding: 14px 16px; border: 1px solid var(--line);
+  border-left: 4px solid var(--accent); border-radius: 10px; color: inherit; }
+a.slow-card:active, a.slow-card:hover { background: var(--tint); }
+a.slow-card.met { border-left-color: var(--line); }
+a.slow-card .quiet { font-size: 0.9em; }
+.slow-figures { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85em; color: var(--quiet); }
+.slow-day { font-weight: 600; }
+.tools button.primary { margin-top: 0; }
+.small { font-size: 0.85em; }
+
 /* The writing bar stays at the top while the page scrolls. */
 .scene-head { position: sticky; top: 0; background: var(--bg); padding: 4px 0 8px; border-bottom: 1px solid var(--line); z-index: 1; }
 .scene-head h1 { margin: 4px 0; font-size: 1.5em; }

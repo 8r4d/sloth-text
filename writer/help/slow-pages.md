@@ -22,6 +22,14 @@ The river was high this morning.
 
 It's an ordinary project: open it from the tile's right-click menu to read back. Its words count in its writing log, so the tile and the project's own tile show how many days in a row you've kept it up.
 
+## On the web
+
+With the [Web Helper](web-helper) set up, Slow Pages is on the web too: a card above your projects, with the day's prompt, today's words against the goal, and how many days in a row. Tap it to write, then **Done**.
+
+What you write there goes to your Mac. Writer picks it up within a few minutes while it's open (on the start screen or in any project but Slow Pages itself) and adds it under the day you wrote it, making the month's page if it's new. So a week away keeps your streak, and the days land in order even if they come in late.
+
+Nothing to tick: once Slow Pages and the Web Helper are both set up, the card's there.
+
 ## Settings
 
 App Settings → Slow Pages: turn it on or off, set the daily goal (150 words to begin with), or **Choose…** another project for it.

@@ -515,15 +515,22 @@ function scene_id(): string {
 }
 
 function list_projects(int $userId): array {
-    $stmt = db()->prepare('SELECT p.uid, p.title, UNIX_TIMESTAMP(p.updated_at) AS updated,
+    $stmt = db()->prepare('SELECT p.id, p.uid, p.title, p.index_json, p.seq, UNIX_TIMESTAMP(p.updated_at) AS updated,
                                   (SELECT COUNT(*) FROM {scenes} s WHERE s.project_id = p.id
                                      AND s.scene_id NOT LIKE \'%-notes\' AND s.scene_id <> \'notepad\'
                                      AND s.scene_id NOT LIKE \'\\_%\') AS scenes
                            FROM {projects} p WHERE p.user_id = ? ORDER BY p.updated_at DESC');
     $stmt->execute([$userId]);
-    return array_map(fn($p) => [
-        'id' => $p['uid'], 'title' => $p['title'], 'scenes' => (int) $p['scenes'], 'updatedAt' => (int) $p['updated'] * 1000,
-    ], $stmt->fetchAll());
+    return array_map(function ($p) {
+        $row = ['id' => $p['uid'], 'title' => $p['title'], 'scenes' => (int) $p['scenes'], 'updatedAt' => (int) $p['updated'] * 1000];
+        // Slow Pages (Writer's daily journal) shows as a card of its own,
+        // with the day's figures, so they're kept with the list offline.
+        $kept = stored_index($p);
+        if (!empty($kept['stats']['slowPages'])) {
+            $row['slowPages'] = ['stats' => $kept['stats'], 'countedFrom' => $kept['countedFrom']];
+        }
+        return $row;
+    }, $stmt->fetchAll());
 }
 
 // Writer sends the list of scenes marked for the web (titles, chapters,

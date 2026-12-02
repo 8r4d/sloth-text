@@ -248,3 +248,17 @@ test("a scene's notes are a scene of their own, not counted as one", async () =>
   const listed = (await b.call('projects')).body.find(x => x.id === p);
   assert.equal(listed.scenes, 1);
 });
+
+test('Slow Pages: the project list marks it, with its day', async () => {
+  const m = await mac();
+  const b = await browser();
+  const p = newProject();
+  const stats = { slowPages: true, date: '2026-12-02', today: 40, goal: 150, streak: 3 };
+  await m.call('index_put', { title: 'Slow Pages', index: [], stats }, `&p=${p}`);
+  const listed = (await b.call('projects')).body.find(x => x.id === p);
+  assert.deepEqual(listed.slowPages.stats, stats);
+  // Any other project isn't.
+  const other = newProject();
+  await m.call('index_put', { title: 'A Novel', index: [], stats: { date: '2026-12-02', today: 0 } }, `&p=${other}`);
+  assert.equal((await b.call('projects')).body.find(x => x.id === other).slowPages, undefined);
+});

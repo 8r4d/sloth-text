@@ -29,7 +29,7 @@ const ROW: f32 = 34.0;
 const PARTS: f32 = 34.0;
 const ISSUE: f32 = 16.0;
 /// What wants looking at.
-const AMBER: Color32 = Color32::from_rgb(0xc9, 0x8a, 0x22);
+pub(super) const AMBER: Color32 = Color32::from_rgb(0xc9, 0x8a, 0x22);
 /// The Feelings chart: the height of one step of the scale.
 const FEELING_STEP: f32 = 13.0;
 
@@ -165,7 +165,7 @@ impl WriterApp {
         self.shows_story_map() && self.selected.as_deref().is_some_and(|id| self.mappable(id))
     }
 
-    fn work_out_story_map(&self, doc: &str) -> Option<Map> {
+    pub(super) fn work_out_story_map(&self, doc: &str) -> Option<Map> {
         let project = self.project.as_ref()?;
         let text = self.document_text(doc)?;
         let mut profiles = Vec::new();
@@ -213,12 +213,53 @@ impl WriterApp {
                 }
             });
         });
-        legend(ui);
+        // Along the story, or by part (the Tracker's grid, for a story in one document).
+        let mut by_part = self.story_map_by_part;
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut by_part, false, "Along the Story");
+            let parts = !map.parts.is_empty();
+            let by = ui.selectable_value(&mut by_part, true, "By Part");
+            by.on_hover_text(if parts { "A column for each part: who's in it, and your notes for it" } else { "A column for each part. Mark the parts first: right-click \u{2192} Start a Part Here" });
+            if by_part {
+                ui.add_space(12.0);
+                ui.checkbox(&mut self.story_map_notes, "Notes").on_hover_text("Each note's words in its square, to read the grid as a plan");
+            }
+        });
+        self.story_map_by_part = by_part;
+        ui.add_space(4.0);
+        if by_part {
+            super::parts_grid_ui::grid_legend(ui);
+        } else {
+            legend(ui);
+        }
         ui.add_space(8.0);
 
         if map.lines.is_empty() && map.parts.is_empty() {
             let hint = "Tag a thread where it starts with [[The debt|opens]], where it moves along with [[The debt]], and where it's answered with [[The debt|closes]]. Characters show wherever their names are, and how things stand for them with a number, \u{2212}5 to +5: [[Mara|-3]]. Or select words in the text, right-click and choose Track This\u{2026} or Feeling. Right-click \u{2192} Start a Part Here marks where each part of the story begins.";
             self.empty_state(ui, super::sloth_ui::Pose::Reading, "Nothing to map yet", hint);
+            if back {
+                self.toggle_story_map();
+            }
+            return;
+        }
+
+        if by_part {
+            let map = &self.story_map_cache.as_ref().expect("worked out above").map;
+            if map.parts.is_empty() {
+                let hint = "A story in parts shows here as a grid: a column for each part, a row for each character and thread. Right-click at the start of a paragraph \u{2192} Start a Part Here to mark where each part begins (headings and scene breaks count too). A part note with nothing under it yet is a part too, to plan before you write.";
+                self.empty_state(ui, super::sloth_ui::Pose::Reading, "No parts yet", hint);
+            } else {
+                let notes = self.story_map_notes;
+                let action = egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| super::parts_grid_ui::draw_grid(ui, map, &text, target, notes)).inner;
+                match action {
+                    Some(super::parts_grid_ui::GridAction::Go(at)) => self.story_map_go(ui.ctx(), doc, at),
+                    Some(super::parts_grid_ui::GridAction::Plan { part, line }) => {
+                        let map = self.story_map_cache.as_ref().expect("worked out above").map.clone();
+                        self.start_plan(doc, &map, part, line);
+                    }
+                    None => {}
+                }
+            }
             if back {
                 self.toggle_story_map();
             }
@@ -454,7 +495,7 @@ fn legend(ui: &mut egui::Ui) {
 }
 
 /// A mark on the map.
-fn draw_mark(painter: &egui::Painter, c: Pos2, mark: Mark, accent: Color32, weak: Color32) {
+pub(super) fn draw_mark(painter: &egui::Painter, c: Pos2, mark: Mark, accent: Color32, weak: Color32) {
     match mark {
         Mark::Mention => {
             painter.circle_stroke(c, 3.0, Stroke::new(1.2, weak));
@@ -503,7 +544,7 @@ fn draw_ruler(ui: &egui::Ui, rect: Rect, map: &Map, x0: f32, x1: f32, x_of: &imp
 }
 
 /// A part's budget: an even share of the target (if there is one).
-fn budget(target: Option<u32>, parts: usize) -> Option<usize> {
+pub(super) fn budget(target: Option<u32>, parts: usize) -> Option<usize> {
     target.map(|t| (t as usize).div_ceil(parts.max(1)))
 }
 
@@ -602,6 +643,17 @@ fn draw_line(ui: &mut egui::Ui, row: Rect, line: &Line, map: &Map, text: &str, i
         }
     }
 
+    // Notes about them (plans): small hollow squares, each a place to go.
+    for (j, note) in map.notes.iter().filter(|n| !line.id.is_empty() && n.id == line.id).enumerate() {
+        let c = Pos2::new(x_of(note.word), y - 9.0);
+        painter.rect_stroke(Rect::from_center_size(c, Vec2::splat(7.0)), 1.0, Stroke::new(1.2, accent), egui::StrokeKind::Inside);
+        let response = ui.interact(Rect::from_center_size(c, Vec2::splat(11.0)), ui.scope_id().with(("story-map-note", index, j)), Sense::click());
+        if response.clicked() {
+            clicked = Some(note.at.clone());
+        }
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!("Note: {}", note.text));
+    }
+
     // What wants looking at, under the track (as labels, for VoiceOver).
     if !line.issues.is_empty() {
         let area = Rect::from_min_max(Pos2::new(row.left() + 4.0, row.top() + ROW), Pos2::new(x1, row.bottom()));
@@ -616,7 +668,7 @@ fn draw_line(ui: &mut egui::Ui, row: Rect, line: &Line, map: &Map, text: &str, i
 }
 
 /// A few words either side of a place, on one line.
-fn snippet(text: &str, at: &std::ops::Range<usize>) -> String {
+pub(super) fn snippet(text: &str, at: &std::ops::Range<usize>) -> String {
     let floor = |mut i: usize| {
         while !text.is_char_boundary(i) {
             i -= 1;

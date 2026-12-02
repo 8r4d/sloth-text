@@ -18,4 +18,4 @@ For a story in many documents: select a folder (the Manuscript, or a chapter) an
 
 Right-click a name to choose: away for some number of scenes or more, a thread quiet too long, never closed, or closing out of order. See [Threads](threads).
 
-> For a story in one document, ⌘4 shows its [Story Map](story-map) instead.
+> For a story in one document, ⌘4 shows its [Story Map](story-map) instead; its **By Part** view is this grid for the story's parts.

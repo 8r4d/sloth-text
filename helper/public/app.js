@@ -10,6 +10,7 @@
 //                               #/p/ID/s/SCENE    writing a document, with its notes above it
 //                               #/p/ID/f/FOLDER   the project, at that folder
 //                               #/p/ID/new        a new document (goes to the Mac's inbox)
+//                               #/slow/ID         Slow Pages: today's words (go to the Mac's inbox)
 //                               #/account         tokens for the Mac, password, sign out
 //
 // Signed out: Sign In, with Forgot Password? (the setup password from
@@ -723,6 +724,7 @@ async function route() {
   const [kind, project, sub, scene] = location.hash.replace(/^#\/?/, '').split('/');
   try {
     if (kind === 'account') return await showAccount();
+    if (kind === 'slow') return await showSlowPages(project);
     if (kind === 'p' && sub === 's') return await showScene(project, scene);
     if (kind === 'p' && sub === 'new') return showNewScene(project);
     if (kind === 'p' && sub === 'f') return await showProject(project, decodeURIComponent(scene || ''));
@@ -746,10 +748,14 @@ async function showProjects() {
     if (!offline(err) || !from) throw err;
     projects = from.list;
   }
+  // Slow Pages is a card of its own, above the projects.
+  const slow = projects.filter(p => p.slowPages);
+  projects = projects.filter(p => !p.slowPages);
   render(`${nav()}
     ${from ? offlineNote(from.at) : ''}
     <h1>Sloth Writer</h1>
-    ${projects.length ? '' : `<p class="quiet">Nothing here yet. In Sloth Writer on your Mac, tick <em>Available on the web</em>
+    ${slow.map(slowCard).join('')}
+    ${projects.length || slow.length ? '' : `<p class="quiet">Nothing here yet. In Sloth Writer on your Mac, tick <em>Available on the web</em>
       in a document's or folder's inspector, and put this page's address and a token (from <a href="#/account">Account</a>) in its Settings.</p>`}
     <ul class="list projects">
       ${projects.map(p => `<li><a class="project" href="#/p/${encodeURIComponent(p.id)}"><strong>${esc(p.title)}</strong>
@@ -1375,9 +1381,114 @@ function showNewScene(project) {
   };
 }
 
+// ----- Slow Pages ------------------------------------------------------------------
+// Writer's daily journal. Today's words are written here as in Writer's
+// popup and sent to the Mac's inbox named with their day ("Slow Pages
+// 2026-12-02"); the Mac adds them under that day in the month's document
+// (making it if need be), so the streak counts the day they were written.
+// The Mac sends the day's figures with the project list (`slowPages`).
+
+const SLOW_PROMPTS = [
+  "What's on your mind this morning?",
+  'Start with what you can hear right now.',
+  "What's been hanging around in your head?",
+  'Write down yesterday, slowly.',
+  'What are you putting off, and why?',
+  'Something small you noticed lately.',
+  'Keep the pen moving. Anything will do.',
+];
+
+/// Today's nudge: the same as Writer's for the day.
+function slowPrompt(d = new Date()) {
+  const dayOfYear = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 86400000);
+  return SLOW_PROMPTS[dayOfYear % SLOW_PROMPTS.length];
+}
+
+/// "Wednesday, 2 December", as Writer heads a day.
+function slowDay(d = new Date()) {
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'long' });
+  const month = d.toLocaleDateString('en-GB', { month: 'long' });
+  return `${weekday}, ${d.getDate()} ${month}`;
+}
+
+/// Where today stands: words (the Mac's count, and what's been sent from
+/// here since), the goal, and days in a row (today's too, once it's met here).
+function slowFigures(project, slowPages) {
+  const stats = slowPages?.stats || {};
+  const { words: done } = today(project, { stats, countedFrom: slowPages?.countedFrom });
+  const goal = stats.goal || 150;
+  const day = localDay();
+  const yesterday = localDay(new Date(Date.now() - 86400000));
+  const macsToday = stats.date === day ? stats.today || 0 : 0;
+  const base = stats.date === day || stats.date === yesterday ? stats.streak || 0 : 0;
+  const streak = base + (done >= goal && macsToday < goal ? 1 : 0);
+  return { done, goal, streak };
+}
+
+function slowCard(p) {
+  const { done, goal, streak } = slowFigures(p.id, p.slowPages);
+  const met = done >= goal;
+  return `<a class="slow-card${met ? ' met' : ''}" href="#/slow/${encodeURIComponent(p.id)}">
+    <strong>Slow Pages</strong>
+    <span class="quiet">${met ? 'Today\'s are written. Add more?' : esc(slowPrompt())}</span>
+    <span class="slow-figures">${todayHtml({ words: done, goal })}${streak >= 2 ? `<span class="streak">${fmt(streak)} days in a row</span>` : ''}</span>
+  </a>`;
+}
+
+async function showSlowPages(project) {
+  // The day's figures: from the helper, or the list as kept offline.
+  let slowPages = null;
+  try {
+    const list = await api('projects');
+    store(KEPT_PROJECTS, { list, at: Date.now() });
+    slowPages = list.find(p => p.id === project)?.slowPages;
+  } catch (err) {
+    if (!offline(err)) throw err;
+    slowPages = load(KEPT_PROJECTS, { list: [] }).list.find(p => p.id === project)?.slowPages;
+  }
+  const key = `${project}/slow`;
+  // A draft keeps the day it was begun, and its name for the inbox.
+  const draft = drafts()[key] || { text: '', date: localDay(), key: newKey() };
+  const begun = new Date(`${draft.date}T12:00:00`);
+  const { done, goal } = slowFigures(project, slowPages);
+  // The day, the count and Done in the bar at the top, in reach above a phone's keyboard.
+  render(`${nav({ href: '#/', label: 'Projects' })}
+    <div class="scene-head">
+      <h1>Slow Pages</h1>
+      <div class="tools"><span class="slow-day">${esc(slowDay(begun))}</span><span id="count"></span>
+        <button id="send" class="primary">Done</button></div>
+    </div>
+    <p class="error" id="error"></p>
+    <p class="quiet">${esc(slowPrompt(begun))}</p>
+    ${writingArea({ label: 'Slow Pages', placeholder: 'Write slowly\u2026' })}
+    <p class="quiet small">It goes to your Mac, which adds it to this month's page under ${esc(slowDay(begun))} at its next look (every few minutes while Writer's open).</p>`);
+  const text = setUpWriting(document.getElementById('text'), draft.text);
+  const count = () => {
+    const now = done + words(text.value);
+    document.getElementById('count').innerHTML = todayHtml({ words: now, goal });
+  };
+  count();
+  text.addEventListener('input', () => {
+    setDraft(key, { ...draft, text: text.value });
+    count();
+  });
+  document.getElementById('send').onclick = async () => {
+    const written = text.value.trim();
+    if (!written) return;
+    try {
+      await api('inbox_add', { title: `Slow Pages ${draft.date}`, text: written, key: draft.key }, q(project));
+      noteWritten(project, words(written), Date.now());
+      setDraft(key, null);
+      location.hash = '#/';
+    } catch (err) {
+      document.getElementById('error').textContent = offline(err) ? 'Offline: kept on this device. Press Done again when you\'re back online.' : err.message;
+    }
+  };
+}
+
 /// No connection: the scenes with unsaved words can still be opened.
 function showOffline() {
-  const waiting = Object.entries(drafts()).filter(([key]) => !key.endsWith('/new') && !key.endsWith('-notes'));
+  const waiting = Object.entries(drafts()).filter(([key]) => !key.endsWith('/new') && !key.endsWith('-notes') && !key.endsWith('/slow'));
   render(`<h1>Sloth Writer</h1><p class="quiet">Offline, and this isn't kept on this device yet: projects are kept
     here once they've been opened with a connection. Documents you were writing here can still be opened;
     they're saved when you're back online.</p>

@@ -2,6 +2,22 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.28.0
+
+Slow Pages on the web: keep it up away from your Mac.
+
+- With the Web Helper set up, Slow Pages is a card above your projects on the web, with the day's prompt, today's words against the goal and how many days in a row. Tap it, write, and press Done (offline, it waits on the device).
+- Writer picks up what you wrote there every few minutes (on the start screen, or in any project but Slow Pages itself) and adds it under the day you wrote it, making the month's page if it's new. Your streak counts those days, however late they come in.
+- A day that comes in after later days goes in its place, in date order.
+- The web helper needs updating for this (api.php, app.js and style.css).
+
+The Story Map by part: the Tracker's grid for a story in one document.
+
+- Choose By Part above the Story Map: a column for each part of the story (with its words against its budget), a row for each character and thread. Filled where they're tagged, half filled where they're only named, with threads' opening and closing marks, a band where a thread is open, and feelings.
+- Double-click a square (or right-click → Write a Note…) to plan what someone does in that part. The note goes into the text at the end of the part, as <!-- Mara: nearly drowns -->, so it moves with it. Planned but not written yet shows as a hollow square; Notes shows their words in the grid.
+- A part note with nothing under it yet is a part of its own, to plan a story's parts before writing them. Two part notes in a row are two parts now (a part note over a heading is still one).
+- Notes about someone show as small squares on their rows along the story too.
+
 ## 2.27.0
 
 Story shapes: hold a feeling's journey up against the classic shapes.
