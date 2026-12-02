@@ -15,7 +15,7 @@ use super::WriterApp;
 use crate::character::{Section, Sheet};
 use crate::presence;
 use crate::project::{CHARACTERS, Place, THREADS};
-use crate::storymap::{self, FEELING_MAX, Issue, Line, Map, Mark, Shape};
+use crate::storymap::{self, Beat, FEELING_MAX, Issue, Line, Map, Mark, Shape};
 
 /// Seconds a worked-out map is kept (the text changes as you write).
 const REFRESH: f64 = 2.0;
@@ -50,11 +50,89 @@ pub(super) fn signed(value: i8) -> String {
     }
 }
 
+/// How the Story Map is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum MapView {
+    #[default]
+    Along,
+    ByPart,
+    Threads,
+}
+
+/// A bracket's row, and the room for its name above it.
+const BRACKET_ROW: f32 = 30.0;
+
+/// The threads as brackets along the story (see `storymap::brackets`):
+/// each from where it opens to where it closes, nested ones on rows under
+/// what holds them, crossing ones in amber. Returns a place clicked.
+fn draw_threads(ui: &mut egui::Ui, map: &Map) -> Option<std::ops::Range<usize>> {
+    let brackets = storymap::brackets(map);
+    if brackets.is_empty() {
+        return None;
+    }
+    let visuals = ui.visuals().clone();
+    let accent = visuals.hyperlink_color;
+    let full = ui.available_width();
+    let (ruler, _) = ui.allocate_exact_size(Vec2::new(full, RULER), Sense::hover());
+    let (x0, x1) = (ruler.left() + 12.0, ruler.right() - 12.0);
+    let x_of = |word: usize| x0 + (x1 - x0) * (word as f32 / map.words.max(1) as f32).min(1.0);
+    draw_ruler(ui, ruler, map, x0, x1, &x_of);
+    let rows = brackets.iter().map(|b| b.row).max().unwrap_or(0) + 1;
+    let (area, _) = ui.allocate_exact_size(Vec2::new(full, rows as f32 * BRACKET_ROW + 12.0), Sense::hover());
+    let painter = ui.painter().clone();
+    let mut clicked = None;
+    for (k, b) in brackets.iter().enumerate() {
+        let line = &map.lines[b.line];
+        let crossed = !b.crosses.is_empty();
+        let color = if crossed { AMBER } else { accent.gamma_multiply(0.55 + 0.45 / (b.depth as f32 + 1.0)) };
+        let y = area.top() + 18.0 + b.row as f32 * BRACKET_ROW;
+        let (xa, xb) = (x_of(b.from), x_of(b.to).max(x_of(b.from) + 6.0));
+        let stroke = Stroke::new(2.0, color);
+        // ┌──┐: a bar with its ends turned down; open at the end, a dashed tail and a ?
+        painter.line_segment([Pos2::new(xa, y + 7.0), Pos2::new(xa, y)], stroke);
+        if b.closed {
+            painter.line_segment([Pos2::new(xa, y), Pos2::new(xb, y)], stroke);
+            painter.line_segment([Pos2::new(xb, y), Pos2::new(xb, y + 7.0)], stroke);
+        } else {
+            painter.extend(egui::Shape::dashed_line(&[Pos2::new(xa, y), Pos2::new(xb, y)], stroke, 6.0, 4.0));
+            painter.text(Pos2::new(xb + 4.0, y), egui::Align2::LEFT_CENTER, "?", egui::FontId::proportional(12.0), AMBER);
+        }
+        // Its name, above the bar at its start.
+        let galley = painter.layout_no_wrap(line.title.clone(), egui::FontId::proportional(11.5), visuals.text_color());
+        let name_at = Pos2::new(xa + 3.0, y - 15.0);
+        let hot = Rect::from_min_size(name_at, galley.size()).union(Rect::from_min_max(Pos2::new(xa, y - 2.0), Pos2::new(xb, y + 8.0)));
+        painter.galley(name_at, galley, visuals.text_color());
+        let response = ui.interact(hot, ui.scope_id().with(("bracket", k)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        if response.clicked() {
+            clicked = line.hits.iter().find(|h| h.word >= b.from).map(|h| h.at.clone());
+        }
+        if response.hovered() {
+            let pct = |w: usize| (w * 100) / map.words.max(1);
+            let mut hover = format!("{}: opens {}% of the way in", line.title, pct(b.from));
+            hover.push_str(&if b.closed { format!(", closes at {}%", pct(b.to)) } else { ", and never closes".to_owned() });
+            let inside: Vec<&str> = brackets.iter().filter(|a| a.from >= b.from && a.to <= b.to && a.depth > b.depth && !std::ptr::eq(*a, b)).map(|a| map.lines[a.line].title.as_str()).collect();
+            if !inside.is_empty() {
+                hover.push_str(&format!("\nOpened inside it: {}", inside.join(", ")));
+            }
+            for j in &b.crosses {
+                let other = &map.lines[brackets[*j].line].title;
+                hover.push_str(&format!("\nCrosses {other}: one opens inside the other but closes after it"));
+            }
+            response.on_hover_text(hover);
+        }
+    }
+    clicked
+}
+
 /// A map worked out, for a document, when.
 pub(super) struct Cached {
     doc: String,
     at: f64,
     pub(super) map: Map,
+    /// The text mapped: the document's, or a folder's documents joined.
+    text: String,
+    /// For a folder, where each document is in `text`.
+    segments: Vec<storymap::Segment>,
 }
 
 /// The Track This box.
@@ -165,9 +243,27 @@ impl WriterApp {
         self.shows_story_map() && self.selected.as_deref().is_some_and(|id| self.mappable(id))
     }
 
+    #[cfg(test)]
     pub(super) fn work_out_story_map(&self, doc: &str) -> Option<Map> {
+        self.work_out(doc).map(|(map, _, _)| map)
+    }
+
+    /// The map of a document, or of a folder's documents read as one story
+    /// (each a part), with the text mapped and where each document is in it.
+    pub(super) fn work_out(&self, doc: &str) -> Option<(Map, String, Vec<storymap::Segment>)> {
         let project = self.project.as_ref()?;
-        let text = self.document_text(doc)?;
+        let folder = project.node(doc).is_some_and(|n| n.is_folder());
+        let (text, segments) = if folder {
+            let docs: Vec<(String, String, String)> = project
+                .documents_under(doc)
+                .into_iter()
+                .filter(|n| !n.is_file())
+                .map(|n| (n.id.clone(), n.title.clone(), self.document_text(&n.id).unwrap_or_default()))
+                .collect();
+            storymap::joined(&docs)
+        } else {
+            (self.document_text(doc)?, Vec::new())
+        };
         let mut profiles = Vec::new();
         for kind in project.profile_kinds() {
             for node in project.profile_items(&kind.id) {
@@ -176,29 +272,34 @@ impl WriterApp {
                 // A thread's title is a description, not a name: only its
                 // Also known as is looked for.
                 let names = if kind.id == THREADS { presence::names("", &aliases) } else { presence::names(&node.title, &aliases) };
-                profiles.push(storymap::Profile { id: node.id.clone(), title: node.title.clone(), kind: kind.id.clone(), item: kind.item.clone(), names });
+                profiles.push(storymap::Profile { id: node.id.clone(), title: node.title.clone(), kind: kind.id.clone(), item: kind.item.clone(), names, away: node.meta.tracker.away });
             }
         }
         let resolve = |inner: &str| crate::references::resolve(project, inner).filter(|t| !t.is_document()).map(|t| t.id);
-        let mut map = storymap::map(&text, &profiles, resolve);
+        let marks: Vec<usize> = segments.iter().map(|s| s.mark).collect();
+        let mut map = storymap::map_with(&text, &profiles, resolve, folder.then_some(marks.as_slice()));
         if let Some(node) = project.node(doc) {
             storymap::check_shapes(&mut map, &node.meta.shapes);
         }
-        Some(map)
+        Some((map, text, segments))
     }
 
     /// The Story Map, in place of the document's text.
     pub(super) fn story_map_view(&mut self, ui: &mut egui::Ui, doc: &str) {
+        if let Some(structure) = self.story_map_plot_pick.take() {
+            self.set_story_structure(doc, &structure);
+        }
         let now = ui.input(|i| i.time);
         if self.story_map_cache.as_ref().is_none_or(|c| c.doc != doc || now - c.at > REFRESH) {
-            let Some(map) = self.work_out_story_map(doc) else { return };
-            self.story_map_cache = Some(Cached { doc: doc.to_owned(), at: now, map });
+            let Some((map, text, segments)) = self.work_out(doc) else { return };
+            self.story_map_cache = Some(Cached { doc: doc.to_owned(), at: now, map, text, segments });
         }
         ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(REFRESH));
         let Some(cached) = self.story_map_cache.as_ref() else { return };
         let map = &cached.map;
         let title = self.project.as_ref().and_then(|p| p.node(doc)).map(|n| n.title.clone()).unwrap_or_default();
-        let text = self.document_text(doc).unwrap_or_default();
+        let text = cached.text.clone();
+        let folder = !cached.segments.is_empty() || self.project.as_ref().and_then(|p| p.node(doc)).is_some_and(|n| n.is_folder());
         // The document's target, shared among its parts as their budgets.
         let target = self.project.as_ref().and_then(|p| p.node(doc)).and_then(|n| n.meta.target_words).filter(|t| *t > 0);
 
@@ -208,35 +309,81 @@ impl WriterApp {
             ui.label(RichText::new(format!("{title} \u{b7} {} words", crate::stats::thousands(map.words as u32))).weak());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 super::about_ui::help_button(ui, "story-map");
-                if ui.button("Back to the Text").on_hover_text(sloth_core::keys::shown("\u{2318}4")).clicked() {
+                let back_to = if folder { "Back to the Tracker" } else { "Back to the Text" };
+                if ui.button(back_to).on_hover_text(sloth_core::keys::shown("\u{2318}4")).clicked() {
                     back = true;
                 }
             });
         });
-        // Along the story, or by part (the Tracker's grid, for a story in one document).
-        let mut by_part = self.story_map_by_part;
+        // Along the story, by part (the Tracker's grid, for a story in one
+        // document), or its threads as nested brackets.
+        let mut view = self.story_map_mode;
+        let structure = self.project.as_ref().and_then(|p| p.node(doc)).map(|n| n.meta.structure.clone()).unwrap_or_default();
+        let mut picked = structure.clone();
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut by_part, false, "Along the Story");
+            ui.label("Plot");
+            egui::ComboBox::from_id_salt("story-map-plot")
+                .selected_text(if picked.is_empty() { "None" } else { picked.as_str() })
+                .width(170.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut picked, String::new(), "None");
+                    for guide in storymap::structures() {
+                        ui.selectable_value(&mut picked, guide.name.to_owned(), guide.name);
+                    }
+                })
+                .response
+                .on_hover_text("Hold the story up against a plot structure: where its beats fall, and whether parts named for them start near there")
+                // Named for VoiceOver (and tests).
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Plot structure"));
+            ui.add_space(16.0);
+            ui.selectable_value(&mut view, MapView::Along, "Along the Story");
             let parts = !map.parts.is_empty();
-            let by = ui.selectable_value(&mut by_part, true, "By Part");
+            let by = ui.selectable_value(&mut view, MapView::ByPart, "By Part");
             by.on_hover_text(if parts { "A column for each part: who's in it, and your notes for it" } else { "A column for each part. Mark the parts first: right-click \u{2192} Start a Part Here" });
-            if by_part {
+            ui.selectable_value(&mut view, MapView::Threads, "Threads")
+                .on_hover_text("Each thread as a bracket from where it opens to where it closes, those opened inside others nested under them");
+            if view == MapView::ByPart {
                 ui.add_space(12.0);
                 ui.checkbox(&mut self.story_map_notes, "Notes").on_hover_text("Each note's words in its square, to read the grid as a plan");
             }
         });
-        self.story_map_by_part = by_part;
+        self.story_map_mode = view;
+        let by_part = view == MapView::ByPart;
+        if picked != structure {
+            // Kept now, the map's worked out again next frame.
+            self.story_map_plot_pick = Some(picked.clone());
+        }
+        let beats = storymap::beats(&picked);
         ui.add_space(4.0);
-        if by_part {
-            super::parts_grid_ui::grid_legend(ui);
-        } else {
-            legend(ui);
+        match view {
+            MapView::ByPart => super::parts_grid_ui::grid_legend(ui),
+            MapView::Threads => {
+                ui.label(RichText::new("Threads close in the reverse order they open, like brackets: the last opened closes first. Amber where two cross. Click a thread's name to go to where it opens.").small().weak());
+            }
+            MapView::Along => legend(ui),
         }
         ui.add_space(8.0);
 
         if map.lines.is_empty() && map.parts.is_empty() {
             let hint = "Tag a thread where it starts with [[The debt|opens]], where it moves along with [[The debt]], and where it's answered with [[The debt|closes]]. Characters show wherever their names are, and how things stand for them with a number, \u{2212}5 to +5: [[Mara|-3]]. Or select words in the text, right-click and choose Track This\u{2026} or Feeling. Right-click \u{2192} Start a Part Here marks where each part of the story begins.";
             self.empty_state(ui, super::sloth_ui::Pose::Reading, "Nothing to map yet", hint);
+            if back {
+                self.toggle_story_map();
+            }
+            return;
+        }
+
+        if view == MapView::Threads {
+            let map = &self.story_map_cache.as_ref().expect("worked out above").map;
+            let jump = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| draw_threads(ui, map)).inner;
+            let none = !map.lines.iter().any(|l| l.thread);
+            if none {
+                let hint = "Tag where a thread opens with [[The debt|opens]] and where it's answered with [[The debt|closes]] (or make a Threads profile). Here each shows as a bracket, the ones opened inside others nested under them.";
+                self.empty_state(ui, super::sloth_ui::Pose::Reading, "No threads yet", hint);
+            }
+            if let Some(at) = jump {
+                self.story_map_go(ui.ctx(), doc, at);
+            }
             if back {
                 self.toggle_story_map();
             }
@@ -250,7 +397,7 @@ impl WriterApp {
                 self.empty_state(ui, super::sloth_ui::Pose::Reading, "No parts yet", hint);
             } else {
                 let notes = self.story_map_notes;
-                let action = egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| super::parts_grid_ui::draw_grid(ui, map, &text, target, notes)).inner;
+                let action = egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| super::parts_grid_ui::draw_grid(ui, map, &text, target, notes, &beats)).inner;
                 match action {
                     Some(super::parts_grid_ui::GridAction::Go(at)) => self.story_map_go(ui.ctx(), doc, at),
                     Some(super::parts_grid_ui::GridAction::Plan { part, line }) => {
@@ -287,6 +434,17 @@ impl WriterApp {
                 draw_parts(ui, strip, map, target, &x_of);
                 ui.add_space(6.0);
             }
+            if !beats.is_empty() {
+                let (strip, _) = ui.allocate_exact_size(Vec2::new(full, BEATS), Sense::hover());
+                draw_beats(ui, strip, &beats, &picked, map.words, &x_of);
+                for p in storymap::pacing(map, &beats) {
+                    ui.horizontal(|ui| {
+                        ui.add_space(NAMES);
+                        ui.label(RichText::new(pacing_text(&p, map)).size(12.0).color(AMBER));
+                    });
+                }
+                ui.add_space(6.0);
+            }
             for (i, line) in map.lines.iter().enumerate() {
                 let height = ROW + ISSUE * line.issues.len() as f32 + 6.0;
                 let (row, _) = ui.allocate_exact_size(Vec2::new(full, height), Sense::hover());
@@ -300,13 +458,13 @@ impl WriterApp {
             if !feeling_lines.is_empty() {
                 ui.add_space(14.0);
                 let story = map.story_line();
-                let (at, toggle) = draw_feelings(ui, map, &feeling_lines, &story, hidden, &chosen, &text, full, x0, x1, &x_of);
+                let (at, toggle) = draw_feelings(ui, map, &feeling_lines, &story, &beats, hidden, &chosen, &text, full, x0, x1, &x_of);
                 if at.is_some() {
                     jump = at;
                 }
                 toggled = toggle;
                 ui.add_space(10.0);
-                reshaped = shape_rows(ui, map, &feeling_lines, &story, &chosen);
+                reshaped = shape_rows(ui, map, &feeling_lines, &story, &chosen, &picked);
             }
         });
         if let Some(key) = toggled
@@ -343,8 +501,30 @@ impl WriterApp {
         self.story_map_cache = None;
     }
 
+    /// The plot structure the story's held up against (or none).
+    fn set_story_structure(&mut self, doc: &str, structure: &str) {
+        let Some(project) = self.project.as_mut() else { return };
+        let Some(mut meta) = project.node(doc).map(|n| n.meta.clone()) else { return };
+        meta.structure = structure.to_owned();
+        if project.set_meta(doc, meta) {
+            self.manifest_dirty = true;
+            self.save_all();
+        }
+        self.story_map_cache = None;
+    }
+
     /// From the map to a place in the text (bytes), selected.
     pub(super) fn story_map_go(&mut self, ctx: &egui::Context, doc: &str, at: std::ops::Range<usize>) {
+        // A folder's map: to the document the place is in, at its own place.
+        let segments = self.story_map_cache.as_ref().filter(|c| c.doc == doc).map(|c| c.segments.clone()).unwrap_or_default();
+        if !segments.is_empty() {
+            let Some((id, local)) = storymap::place_in(&segments, &at) else { return };
+            self.story_map = None;
+            self.select(id.clone());
+            self.ensure_open(&id);
+            return self.story_map_go(ctx, &id, local);
+        }
+        self.ensure_open(doc);
         let Some(tab) = self.tab_of(doc) else { return };
         let text = &tab.doc.text;
         let floor = |mut i: usize| {
@@ -543,6 +723,45 @@ fn draw_ruler(ui: &egui::Ui, rect: Rect, map: &Map, x0: f32, x1: f32, x_of: &imp
     }
 }
 
+/// The beats' strip.
+const BEATS: f32 = 30.0;
+
+/// A part named for a beat, starting far from where the beat falls.
+pub(super) fn pacing_text(p: &storymap::Pacing, map: &Map) -> String {
+    let part = map.parts.get(p.part).map_or("", |x| x.name.as_str());
+    let pct = |share: f32| (share * 100.0).round() as u32;
+    let way = if p.at > p.meant { "late" } else { "early" };
+    format!("{part} starts {}% of the way in; {} usually falls near {}%: {way}?", pct(p.at), p.beat, pct(p.meant))
+}
+
+/// Under the parts: the plot's beats, where each falls, a diamond each,
+/// named where there's room. Hover for what happens there.
+fn draw_beats(ui: &egui::Ui, rect: Rect, beats: &[Beat], structure: &str, words: usize, x_of: &impl Fn(usize) -> f32) {
+    let painter = ui.painter();
+    let visuals = ui.visuals();
+    let weak = visuals.weak_text_color();
+    let accent = visuals.hyperlink_color;
+    painter.text(Pos2::new(rect.left() + 4.0, rect.center().y), egui::Align2::LEFT_CENTER, "Beats", egui::FontId::proportional(12.0), weak);
+    let y = rect.top() + 8.0;
+    let at = |b: &Beat| x_of((b.share * words as f32).round() as usize);
+    for (i, beat) in beats.iter().enumerate() {
+        let x = at(beat);
+        let r = 4.0;
+        let points = vec![Pos2::new(x, y - r), Pos2::new(x + r, y), Pos2::new(x, y + r), Pos2::new(x - r, y)];
+        painter.add(egui::Shape::convex_polygon(points, accent.gamma_multiply(0.8), Stroke::NONE));
+        // Its name, as far as the next beat allows.
+        let room = beats.get(i + 1).map_or(rect.right() - x, |n| at(n) - x) - 6.0;
+        if room > 24.0 {
+            let mut job = egui::text::LayoutJob::simple_singleline(beat.name.to_owned(), egui::FontId::proportional(10.5), weak);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+            painter.galley(Pos2::new(x + 2.0, y + 5.0), ui.fonts_mut(|f| f.layout_job(job)), weak);
+        }
+        let place = if beat.paced { format!("about {}% of the way in", (beat.share * 100.0).round() as u32) } else { format!("spread evenly ({structure} doesn't say where)") };
+        let hover = format!("{}: {place}\n{}", beat.name, beat.about);
+        ui.interact(Rect::from_center_size(Pos2::new(x, y), Vec2::splat(12.0)), ui.scope_id().with(("beat", i)), Sense::hover()).on_hover_text(hover);
+    }
+}
+
 /// A part's budget: an even share of the target (if there is one).
 pub(super) fn budget(target: Option<u32>, parts: usize) -> Option<usize> {
     target.map(|t| (t as usize).div_ceil(parts.max(1)))
@@ -696,7 +915,7 @@ fn how_far(word: usize, map: &Map) -> String {
     }
 }
 
-fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
+pub(super) fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
     match issue {
         Issue::LeftOpen(w) => format!("Opened {} and never closed", how_far(*w, map)),
         Issue::NotOpened(w) => format!("Closed {}, but it wasn't open", how_far(*w, map)),
@@ -714,6 +933,15 @@ fn issue_text(issue: &Issue, line: &Line, map: &Map) -> String {
             shape.name(),
             how_far(*word, map)
         ),
+        Issue::Away { from, to } => {
+            let name = |j: usize| map.parts.get(j).map_or(String::new(), |p| p.name.clone());
+            let parts = to - from + 1;
+            if from == to {
+                format!("Away for a part, {}: still in the story?", name(*from))
+            } else {
+                format!("Away for {parts} parts, {} to {}: still in the story?", name(*from), name(*to))
+            }
+        }
         Issue::ClosesFirst { word, inner } => format!("Closes {} while {inner}, opened inside it, is still open: threads close last-opened first", how_far(*word, map)),
     }
 }
@@ -727,8 +955,10 @@ fn shape_rows(
     lines: &[(usize, Color32)],
     story: &[storymap::Feeling],
     chosen: &std::collections::BTreeMap<String, String>,
+    structure: &str,
 ) -> Option<(String, Option<Shape>)> {
     let mut changed = None;
+    let suggested = storymap::structure_shape(structure).map(|shape| (shape, structure));
     ui.horizontal(|ui| {
         ui.label(RichText::new("Story shapes").strong());
         ui.label(RichText::new("Hold a line up against a classic shape: it\u{2019}s drawn faintly behind it, and the map says where the line leaves it").small().weak());
@@ -740,13 +970,15 @@ fn shape_rows(
             let (word, above) = storymap::off_shape(story, map.words, shape)?;
             Some(issue_text(&Issue::OffShape { word, shape, above }, &map.lines[0], map))
         });
-        if let Some(c) = shape_row(ui, storymap::STORY_KEY, "The story", "the story", color, story, map.words, chosen, off) {
+        if let Some(c) = shape_row(ui, storymap::STORY_KEY, "The story", "the story", color, story, map.words, chosen, off, suggested, true) {
             changed = Some(c);
         }
     }
-    for &(i, color) in lines {
+    for (n, &(i, color)) in lines.iter().enumerate() {
         let line = &map.lines[i];
-        if let Some(c) = shape_row(ui, &storymap::shape_key(line), &line.title, &line.title, color, &line.feelings(), map.words, chosen, None) {
+        // With no line for the story as a whole, the first line stands for it.
+        let say = story.is_empty() && n == 0;
+        if let Some(c) = shape_row(ui, &storymap::shape_key(line), &line.title, &line.title, color, &line.feelings(), map.words, chosen, None, suggested, say) {
             changed = Some(c);
         }
     }
@@ -766,6 +998,8 @@ fn shape_row(
     words: usize,
     chosen: &std::collections::BTreeMap<String, String>,
     off: Option<String>,
+    suggested: Option<(Shape, &str)>,
+    say_suggested: bool,
 ) -> Option<(String, Option<Shape>)> {
     let current = chosen.get(key).and_then(|id| Shape::from_id(id));
     let like = storymap::reads_like(feelings, words);
@@ -787,6 +1021,10 @@ fn shape_row(
                 for shape in Shape::ALL {
                     let text = format!("{} \u{b7} {}", shape.name(), shape.movement());
                     let text = if like == Some(shape) { format!("{text} (closest)") } else { text };
+                    let text = match suggested {
+                        Some((s, structure)) if s == shape => format!("{text} ({structure})"),
+                        _ => text,
+                    };
                     ui.selectable_value(&mut pick, Some(shape), text);
                 }
             });
@@ -796,8 +1034,12 @@ fn shape_row(
         if pick != current {
             changed = Some((key.to_owned(), pick));
         }
+        // The plot's shape, for the story as a whole, until one's chosen.
+        let plot = suggested.filter(|_| say_suggested && current.is_none()).map(|(shape, structure)| format!(" \u{b7} {structure} has the shape of {}", shape.name())).unwrap_or_default();
         match (off, like) {
             (Some(off), _) => ui.label(RichText::new(off).small().color(AMBER)),
+            (None, Some(shape)) if !plot.is_empty() => ui.label(RichText::new(format!("Reads like {}: {}{plot}", shape.name(), shape.movement())).small().weak()),
+            (None, None) if !plot.is_empty() => ui.label(RichText::new(plot.trim_start_matches(" \u{b7} ").to_owned()).small().weak()),
             (None, Some(shape)) => ui.label(RichText::new(format!("Reads like {}: {}", shape.name(), shape.movement())).small().weak()),
             (None, None) if feelings.len() < 3 => ui.label(RichText::new("Three feelings or more to see a shape").small().weak()),
             (None, None) => ui.label(RichText::new("Not near a classic shape").small().weak()),
@@ -841,6 +1083,7 @@ fn draw_feelings(
     map: &Map,
     lines: &[(usize, Color32)],
     story: &[storymap::Feeling],
+    beats: &[Beat],
     hidden: &std::collections::HashSet<String>,
     shapes: &std::collections::BTreeMap<String, String>,
     text: &str,
@@ -873,6 +1116,12 @@ fn draw_feelings(
     for tick in &map.ticks {
         let x = x_of(tick.word);
         painter.line_segment([Pos2::new(x, y_of(FEELING_MAX)), Pos2::new(x, y_of(-FEELING_MAX))], Stroke::new(1.0, weak.gamma_multiply(0.15)));
+    }
+    // The plot's beats: faint dashes, to see whether the turns land on them.
+    for beat in beats {
+        let x = x_of((beat.share * map.words as f32).round() as usize);
+        let dashes = egui::Shape::dashed_line(&[Pos2::new(x, y_of(FEELING_MAX)), Pos2::new(x, y_of(-FEELING_MAX))], Stroke::new(1.0, visuals.hyperlink_color.gamma_multiply(0.35)), 3.0, 4.0);
+        painter.extend(dashes);
     }
 
     // The names, to show or hide.

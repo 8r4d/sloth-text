@@ -225,7 +225,12 @@ impl WriterApp {
         let mut kind = self.tracker_kind();
         let threads = kind == THREADS;
         let mut notes = self.tracker_notes;
+        let mut story_map = false;
         ui.horizontal_wrapped(|ui| {
+            if ui.button("Story Map").on_hover_text("The folder's documents read as one story, each a part: feelings, story shapes, a plot's beats, threads as brackets").clicked() {
+                story_map = true;
+            }
+            ui.add_space(8.0);
             let name = kinds.iter().find(|(id, _)| *id == kind).map(|(_, n)| n.clone()).unwrap_or_default();
             egui::ComboBox::from_id_salt("tracker-kind").selected_text(name).show_ui(ui, |ui| {
                 for (id, name) in &kinds {
@@ -238,6 +243,10 @@ impl WriterApp {
             legend(ui, threads, notes);
         });
         self.tracker_notes = notes;
+        if story_map {
+            self.story_map = Some(folder.to_owned());
+            return;
+        }
         if kind != self.tracker_kind() {
             self.tracker_kind = Some(kind.clone());
             self.tracker = None;

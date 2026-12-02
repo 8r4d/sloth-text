@@ -334,8 +334,10 @@ pub struct WriterApp {
     story_map: Option<String>,
     story_map_cache: Option<storymap_ui::Cached>,
     /// The Story Map by part (the grid), and with the notes' words in it.
-    story_map_by_part: bool,
+    story_map_mode: storymap_ui::MapView,
     story_map_notes: bool,
+    /// A plot structure just picked on the Story Map, kept next frame.
+    story_map_plot_pick: Option<String>,
     /// A note being written for someone in a part (see parts_grid_ui.rs).
     plan_edit: Option<parts_grid_ui::PlanEdit>,
     /// The Story Map's Feelings: lines hidden (by name, lower case).
@@ -414,8 +416,9 @@ impl WriterApp {
             tracker: None,
             story_map: None,
             story_map_cache: None,
-            story_map_by_part: false,
+            story_map_mode: Default::default(),
             story_map_notes: false,
+            story_map_plot_pick: None,
             plan_edit: None,
             feelings_hidden: Default::default(),
             tracking: None,
@@ -2006,6 +2009,11 @@ impl WriterApp {
             .frame(egui::Frame::NONE.fill(ui.visuals().extreme_bg_color).inner_margin(egui::Margin::symmetric(24, 16)))
             .show(ui, |ui| {
                 ui.set_opacity(self.view_opacity);
+                // A folder's Story Map (from the Tracker), in place of its view.
+                if let Some(folder) = folder.as_ref().filter(|f| self.story_map.as_deref() == Some(f.as_str())) {
+                    self.story_map_view(ui, folder);
+                    return;
+                }
                 if let Some(folder) = &folder {
                     self.folder_view(ui, folder);
                     return;

@@ -2,6 +2,17 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.29.0
+
+The Story Map: a plot's beats, threads as brackets, and whole folders.
+
+- Plot, above the Story Map: hold the story up against any Build a Plot structure. Its beats show under the parts (a diamond where each falls; spread evenly, and said so, for structures that don't say where), as faint dashes through the Feelings chart, and over the parts in By Part.
+- A part named for a beat that starts more than a tenth of the story from where the beat usually falls is pointed out: "Midpoint starts 63% of the way in; Midpoint usually falls near 50%: late?"
+- The structure's shape, where it has a clear one, is offered under Story shapes (Save the Cat! is a Cinderella, the Hero's Journey a Man in a Hole).
+- Threads, beside Along the Story and By Part: each thread as a bracket from where it opens to where it closes, the ones opened inside others nested under them, crossing ones in amber.
+- Away: someone gone for half the story's parts or more after turning up (or the limit set for them in the Tracker) is pointed out, and framed in amber in By Part. Not threads: they have their own check.
+- A Story Map for a folder: Story Map, above the Tracker, reads a folder's documents as one story, each a part, with everything above (feelings, shapes, beats, By Part, threads). A click goes to the place in its document, and a note goes at the end of its document.
+
 ## 2.28.0
 
 Slow Pages on the web: keep it up away from your Mac.

@@ -5165,7 +5165,8 @@ fn the_guide_opens_at_whats_showing_and_follows_its_links() {
         harness.render().unwrap().save(format!("{dir}/guide.png")).unwrap();
     }
     // A link to another page, and back.
-    harness.get_all_by_label("Threads").last().unwrap().click();
+    // (The Guide's link, not the Story Map's Threads view behind it.)
+    harness.get_all_by_role_and_label(egui::accesskit::Role::Link, "Threads").last().unwrap().click();
     harness.run_steps(3);
     assert_eq!(harness.state().help_topic, "threads");
     harness.get_by_label("\u{2190} Back").click();
@@ -5412,7 +5413,7 @@ fn the_story_map_by_part_shows_who_is_in_each_part_and_plans_go_in_the_text() {
     harness.run_steps(3);
     harness.get_by_label("By Part").click();
     harness.run_steps(3);
-    assert!(harness.state().story_map_by_part);
+    assert_eq!(harness.state().story_map_mode, super::storymap_ui::MapView::ByPart);
     harness.get_by_label("Notes").click();
     harness.run_steps(3);
     // The planned part is there, unwritten.
@@ -5437,4 +5438,113 @@ fn the_story_map_by_part_shows_who_is_in_each_part_and_plans_go_in_the_text() {
     if let Ok(dir) = std::env::var("SHOT_DIR") {
         harness.render().unwrap().save(format!("{dir}/story-by-part.png")).unwrap();
     }
+}
+
+#[test]
+fn the_story_map_holds_a_story_up_against_a_plot_and_draws_its_threads() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("story-plot-threads");
+    let words = |n: usize| "the tide came in and ".repeat(n);
+    let text = format!(
+        "<!-- part: Opening Image -->\nMara on the quay. [[The debt|opens]] [[Mara|+1]] {}\n<!-- part: Catalyst -->\nThe letter. [[The lie|opens]] {}\n<!-- part: Fun and Games -->\nThe ferry. {}\n<!-- part: Midpoint -->\nThe storm breaks. [[The debt|closes]] [[Mara|-4]] {}\n<!-- part: Finale -->\nMara at home. [[The lie|closes]] [[Mara|+3]] {}\n",
+        words(10), words(10), words(50), words(30), words(10)
+    );
+    let mut harness = harness(project(&dir, &text));
+    let doc = harness.state().selected.clone().unwrap();
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        project.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+        let mut meta = project.node(&doc).unwrap().meta.clone();
+        meta.structure = "Save the Cat!".into();
+        project.set_meta(&doc, meta);
+        project.save().unwrap();
+    }
+    harness.state_mut().show_inspector = false;
+    harness.state_mut().show_binder = false;
+    harness.state_mut().select(doc.clone());
+    harness.run_steps(3);
+    harness.state_mut().toggle_story_map();
+    harness.run_steps(4);
+    // Along the story: the beats, and the Midpoint part starting late.
+    harness.get_by_label("Plot structure");
+    harness.get_by_label_contains("Midpoint starts 63% of the way in; Midpoint usually falls near 50%: late?");
+    // Away: Mara's gone from Catalyst to Fun and Games? (Two of five: half is three, so no.)
+    assert!(harness.query_by_label_contains("Away for").is_none());
+    // The plot's shape, offered for the story.
+    harness.get_by_label_contains("Save the Cat! has the shape of Cinderella");
+    let shots = std::env::var("SHOT_DIR").ok();
+    if let Some(dir) = &shots {
+        harness.render().unwrap().save(format!("{dir}/plot-along.png")).unwrap();
+    }
+    harness.get_by_label("By Part").click();
+    harness.run_steps(3);
+    if let Some(dir) = &shots {
+        harness.render().unwrap().save(format!("{dir}/plot-by-part.png")).unwrap();
+    }
+    harness.get_by_label("Threads").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().story_map_mode, super::storymap_ui::MapView::Threads);
+    let map = harness.state().story_map_cache.as_ref().unwrap().map.clone();
+    let brackets = crate::storymap::brackets(&map);
+    assert_eq!(brackets.len(), 2);
+    assert!(brackets.iter().all(|b| b.crosses.len() == 1), "the lie opens inside the debt and closes after it");
+    if let Some(dir) = &shots {
+        harness.render().unwrap().save(format!("{dir}/plot-threads.png")).unwrap();
+    }
+}
+
+#[test]
+fn a_folder_has_a_story_map_from_the_tracker_each_scene_a_part() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("folder-story-map");
+    let (mut p, chapter, scenes) = chapter_project(&dir);
+    let filler = "and the tide came in ".repeat(5);
+    let texts = [format!("Mara reached the quay {filler}. [[Mara|+2]]"), format!("The letter came {filler}. [[Mara|-3]]"), format!("# A heading inside\nShe sailed home {filler}. [[Mara|+4]]")];
+    for (id, text) in scenes.iter().zip(&texts) {
+        fs::write(p.file_path(id).unwrap(), text).unwrap();
+    }
+    p.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+    p.save().unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().show_inspector = false;
+    harness.state_mut().folder_views.insert(chapter.clone(), super::views::FolderView::Tracker);
+    harness.state_mut().select(chapter.clone());
+    harness.run_steps(3);
+    harness.get_by_label("Story Map").click();
+    harness.run_steps(4);
+    harness.get_by_label("Back to the Tracker");
+    let map = harness.state().story_map_cache.as_ref().unwrap().map.clone();
+    assert_eq!(map.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Arrival", "Letter", "Harbour"]);
+    let mara = map.lines.iter().find(|l| l.title == "Mara").unwrap();
+    assert_eq!(mara.feelings().iter().map(|f| f.value).collect::<Vec<_>>(), [2, -3, 4]);
+    // Reads like Man in a Hole across the scenes.
+    assert_eq!(crate::storymap::reads_like(&mara.feelings(), map.words), Some(crate::storymap::Shape::ManInAHole));
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/folder-story-map.png")).unwrap();
+    }
+
+    // A plan for her in the Letter: at the end of that scene.
+    let row = map.lines.iter().position(|l| l.title == "Mara").unwrap();
+    harness.state_mut().start_plan(&chapter, &map, 1, row);
+    harness.run_steps(2);
+    harness.event(egui::Event::Text("burns it".into()));
+    harness.run_steps(1);
+    harness.get_by_label("Save").click();
+    harness.run_steps(3);
+    harness.state_mut().save_all();
+    let letter = fs::read_to_string(harness.state().project.as_ref().unwrap().file_path(&scenes[1]).unwrap()).unwrap();
+    assert_eq!(letter, format!("{}\n\n<!-- Mara: burns it -->\n", texts[1]));
+
+    // From the map (as it is now, with the note) to a place in a scene: that scene, at its place.
+    harness.run_steps(2);
+    let map = harness.state().story_map_cache.as_ref().unwrap().map.clone();
+    let feeling = map.lines[row].hits.iter().find(|h| h.mark == crate::storymap::Mark::Feels(4)).unwrap().at.clone();
+    let ctx = harness.ctx.clone();
+    harness.state_mut().story_map_go(&ctx, &chapter, feeling);
+    harness.run_steps(2);
+    assert_eq!(harness.state().selected.as_deref(), Some(scenes[2].as_str()));
+    let tab = harness.state_mut().current().unwrap().id;
+    let at = texts[2].find("[[Mara|+4]]").unwrap();
+    let at = texts[2][..at].chars().count();
+    assert_eq!(sloth_core::editor::selection(&harness.ctx, tab).map(|s| s.start), Some(at));
 }

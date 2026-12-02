@@ -1,6 +1,6 @@
 # The Tracker
 
-For a story in many documents: select a folder (the Manuscript, or a chapter) and press **⌘4**. A row for each character, a column for each scene in order under its chapter, and a mark where they're in it. Pick Locations, Objects, Threads or any other kind above it.
+For a story in many documents: select a folder (the Manuscript, or a chapter) and press **⌘4**. **Story Map** above the grid reads the folder's documents as one story, for feelings, story shapes, a plot's beats and threads as brackets: see [The Story Map](story-map). A row for each character, a column for each scene in order under its chapter, and a mark where they're in it. Pick Locations, Objects, Threads or any other kind above it.
 
 ## The marks
 

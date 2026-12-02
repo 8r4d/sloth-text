@@ -167,6 +167,10 @@ pub struct Meta {
     /// profile), as the shape's id ("man-in-a-hole"; see storymap.rs).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub shapes: BTreeMap<String, String>,
+    /// The plot structure the Story Map holds the story up against (a
+    /// Build a Plot structure's name), for its beats and its shape.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub structure: String,
 }
 
 /// A story sent somewhere: a magazine, a contest, an anthology.
@@ -2521,6 +2525,7 @@ mod tests {
             deadline: Some("2026-12-15".into()),
             submissions: Vec::new(),
             shapes: BTreeMap::new(),
+            structure: String::new(),
         };
         assert!(p.set_meta(&id, meta.clone()));
         assert!(!p.set_meta(&id, meta.clone()), "no change the second time");

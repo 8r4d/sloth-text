@@ -100,6 +100,9 @@ pub enum Issue {
     /// Furthest from the story shape chosen for it at this word: above the
     /// shape there, or below.
     OffShape { word: usize, shape: Shape, above: bool },
+    /// Gone from the story for these parts (by index, from and to, both
+    /// included), after turning up before them.
+    Away { from: usize, to: usize },
 }
 
 /// A row of the map: a profile (or a tag that names none) and where it
@@ -307,6 +310,7 @@ fn parts(ticks: &[Tick], words: usize, len: usize) -> Vec<StoryPart> {
 }
 
 /// A profile, as the map needs it.
+#[derive(Clone, Debug)]
 pub struct Profile {
     pub id: String,
     pub title: String,
@@ -316,6 +320,9 @@ pub struct Profile {
     /// The names it's mentioned by (none for a thread unless it has an
     /// Also known as: a thread's title is a description, not a name).
     pub names: Vec<String>,
+    /// Its away limit (the Tracker's, right-click its name there): parts
+    /// gone before it's said. `None`: half the story's parts; 0: never.
+    pub away: Option<usize>,
 }
 
 /// The words a thread can go without turning up before it's called
@@ -325,7 +332,15 @@ const QUIET_AT_LEAST: usize = 250;
 /// The map of `text`. `profiles` are in the order their rows should come
 /// (by kind, then as the binder has them); `resolve` says which profile a
 /// tag's inside (`The debt|opens`) names, if any.
+#[cfg(test)]
 pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<String>) -> Map {
+    map_with(text, profiles, resolve, None)
+}
+
+/// The map, with its parts only where `parts_at` says (the bytes their
+/// marks' lines start at), for a folder's documents read as one story:
+/// each document a part, whatever headings are inside them.
+pub fn map_with(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<String>, parts_at: Option<&[usize]>) -> Map {
     let notes = sloth_core::markdown::note_ranges(text);
     let in_note = |at: usize| notes.iter().any(|n| n.start <= at && at < n.end);
     let tags = sloth_core::markdown::references(text);
@@ -383,6 +398,11 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
 
     let words = starts.len();
     let quiet = (words / 3).max(QUIET_AT_LEAST);
+    let mut ticks = ticks(text, &word_at);
+    if let Some(starts) = parts_at {
+        ticks.retain(|t| starts.contains(&t.at));
+    }
+    let parts = parts(&ticks, words, text.len());
     for line in &mut lines {
         line.hits.sort_by_key(|h| h.at.start);
         let kind = profiles.iter().find(|p| p.id == line.id).map(|p| p.kind.as_str());
@@ -393,6 +413,13 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         }
         line.issues = issues(line, kind, words, quiet);
         line.issues.extend(feeling_issues(&line.feelings(), words));
+        let limit = profiles.iter().find(|p| p.id == line.id).and_then(|p| p.away);
+        let planned: Vec<usize> = part_notes.iter().filter(|n| n.id == line.id).map(|n| n.at.start).collect();
+        // Threads have their own check (quiet while open), and an outer
+        // one's meant to stay away while the inner ones play out.
+        if !line.thread {
+            line.issues.extend(away_issues(line, &parts, &planned, limit));
+        }
     }
     nesting(&mut lines, words);
     // Rows by kind (in the profiles' order), tags naming nothing last;
@@ -411,8 +438,6 @@ pub fn map(text: &str, profiles: &[Profile], resolve: impl Fn(&str) -> Option<St
         .unwrap_or(usize::MAX)
     };
     lines.sort_by_key(|l| (kind_rank(l), l.hits.first().map_or(0, |h| h.word)));
-    let ticks = ticks(text, &word_at);
-    let parts = parts(&ticks, words, text.len());
     Map { words, ticks, lines, parts, notes: part_notes }
 }
 
@@ -476,6 +501,47 @@ fn feeling_issues(feelings: &[Feeling], words: usize) -> Vec<Issue> {
         }
     }
     out
+}
+
+// ----- a folder as one story ------------------------------------------------------
+
+/// One document of a folder read as one story: its id, and where its own
+/// text is in the whole (after the part note naming it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Segment {
+    pub id: String,
+    pub at: Range<usize>,
+    /// Where its part note's line starts.
+    pub mark: usize,
+}
+
+/// A folder's documents (id, title, text) as one story: each starts with a
+/// part note naming it, so each is a part. Returns the text and where each
+/// document is in it.
+pub fn joined(docs: &[(String, String, String)]) -> (String, Vec<Segment>) {
+    let mut out = String::new();
+    let mut segments = Vec::new();
+    for (id, title, text) in docs {
+        let mark = out.len();
+        let name = title.replace("-->", "\u{2014}>").replace('\n', " ");
+        out.push_str(&format!("<!-- part: {} -->\n", name.trim()));
+        let start = out.len();
+        out.push_str(text);
+        let end = out.len();
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push('\n');
+        segments.push(Segment { id: id.clone(), at: start..end, mark });
+    }
+    (out, segments)
+}
+
+/// A place in the joined text as a document and a place in its own text.
+pub fn place_in(segments: &[Segment], at: &Range<usize>) -> Option<(String, Range<usize>)> {
+    let s = segments.iter().rev().find(|s| s.mark <= at.start)?;
+    let local = |b: usize| b.saturating_sub(s.at.start).min(s.at.len());
+    Some((s.id.clone(), local(at.start)..local(at.end.max(at.start))))
 }
 
 // ----- story shapes ----------------------------------------------------------------
@@ -678,6 +744,182 @@ pub fn check_shapes(map: &mut Map, shapes: &std::collections::BTreeMap<String, S
     }
 }
 
+/// The part a byte of the text is in.
+pub fn part_at(parts: &[StoryPart], byte: usize) -> Option<usize> {
+    parts.iter().position(|p| p.at.contains(&byte)).or_else(|| parts.last().filter(|p| byte >= p.at.end).map(|_| parts.len() - 1))
+}
+
+/// Stretches of parts someone's gone from, after first turning up: as
+/// many as `limit` parts or more (by default, half the story's parts, two
+/// at least). A part not written yet doesn't count either way; a note
+/// planning them into a part (`planned`, its bytes) counts as there.
+fn away_issues(line: &Line, parts: &[StoryPart], planned: &[usize], limit: Option<usize>) -> Vec<Issue> {
+    let limit = match limit {
+        Some(0) => return Vec::new(),
+        Some(n) => n,
+        None => parts.len().div_ceil(2).max(2),
+    };
+    if parts.len() < 2 {
+        return Vec::new();
+    }
+    let mut here = vec![false; parts.len()];
+    for at in line.hits.iter().map(|h| h.at.start).chain(planned.iter().copied()) {
+        if let Some(j) = part_at(parts, at) {
+            here[j] = true;
+        }
+    }
+    let Some(first) = here.iter().position(|&h| h) else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut run: Option<(usize, usize, usize)> = None; // (from, to, parts counted)
+    for j in first + 1..parts.len() {
+        if here[j] {
+            if let Some((from, to, n)) = run.take()
+                && n >= limit
+            {
+                out.push(Issue::Away { from, to });
+            }
+        } else if parts[j].words() > 0 {
+            run = Some(match run {
+                Some((from, _, n)) => (from, j, n + 1),
+                None => (j, j, 1),
+            });
+        }
+    }
+    if let Some((from, to, n)) = run
+        && n >= limit
+    {
+        out.push(Issue::Away { from, to });
+    }
+    out
+}
+
+// ----- a plot's beats ----------------------------------------------------------------
+
+/// A beat of a plot structure, and where it falls: a share of the way in.
+/// `paced`: the structure says where; otherwise its beats are spread evenly.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Beat {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub share: f32,
+    pub paced: bool,
+}
+
+/// The Build a Plot structures the Story Map can hold a story up against
+/// (not the Snowflake Method: its steps are a way of working, not beats).
+pub fn structures() -> impl Iterator<Item = &'static crate::guide::Guide> {
+    crate::plot::GUIDES.iter().filter(|g| !g.name.starts_with("The Snowflake"))
+}
+
+/// A structure's beats, by its name.
+pub fn beats(structure: &str) -> Vec<Beat> {
+    let Some(guide) = structures().find(|g| g.name == structure) else { return Vec::new() };
+    let steps = guide.steps();
+    let paced = steps.iter().any(|(_, s)| s.share.is_some());
+    let n = steps.len().max(1);
+    steps
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (_, s))| {
+            let share = if paced { s.share? } else { i as f32 / n as f32 };
+            Some(Beat { name: s.name, about: s.about, share, paced })
+        })
+        .collect()
+}
+
+/// The classic shape a structure's story takes, where it has a clear one.
+pub fn structure_shape(structure: &str) -> Option<Shape> {
+    match structure {
+        "Story Circle" | "The Hero's Journey" => Some(Shape::ManInAHole),
+        "Freytag's Pyramid" => Some(Shape::Icarus),
+        "Save the Cat!" | "Romancing the Beat" => Some(Shape::Cinderella),
+        "Seven Points" => Some(Shape::RagsToRiches),
+        _ => None,
+    }
+}
+
+/// A part named for a beat that starts far from where the beat falls.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pacing {
+    pub part: usize,
+    pub beat: &'static str,
+    /// Where the beat's meant to fall, and where the part starts, as shares.
+    pub meant: f32,
+    pub at: f32,
+}
+
+/// How far from its beat a part can start before it's said: a tenth of the story.
+const PACING_SLACK: f32 = 0.10;
+
+/// The parts named for beats (as Build a Plot's headings name them) that
+/// start more than a tenth of the story away from where the beat falls.
+pub fn pacing(map: &Map, beats: &[Beat]) -> Vec<Pacing> {
+    if map.words == 0 || !beats.iter().any(|b| b.paced) {
+        return Vec::new();
+    }
+    map.parts
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.words() > 0 || p.from > 0)
+        .filter_map(|(i, p)| {
+            let beat = beats.iter().find(|b| b.name.eq_ignore_ascii_case(p.name.trim()))?;
+            let at = p.from as f32 / map.words as f32;
+            ((at - beat.share).abs() > PACING_SLACK).then_some(Pacing { part: i, beat: beat.name, meant: beat.share, at })
+        })
+        .collect()
+}
+
+// ----- threads as brackets -------------------------------------------------------------
+
+/// A thread's open stretch, laid out as a bracket: which row of the map
+/// it's from, its words, whether it closes, how deep it's nested, the
+/// row it's drawn on, and the stretches it crosses (by index: they
+/// overlap without one holding the other, so they close out of order).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bracket {
+    pub line: usize,
+    pub from: usize,
+    pub to: usize,
+    pub closed: bool,
+    pub depth: usize,
+    pub row: usize,
+    pub crosses: Vec<usize>,
+}
+
+/// The threads' open stretches as nested brackets: an outer one on a row
+/// above those opened inside it, side by side where they don't overlap.
+pub fn brackets(map: &Map) -> Vec<Bracket> {
+    let mut out: Vec<Bracket> = map
+        .lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.thread)
+        .flat_map(|(i, l)| l.open_stretches(map.words).into_iter().map(move |(from, to, closed)| Bracket { line: i, from, to, closed, depth: 0, row: 0, crosses: Vec::new() }))
+        .collect();
+    // Outer first: by where they open, the longer first.
+    out.sort_by_key(|b| (b.from, std::cmp::Reverse(b.to)));
+    let holds = |a: &Bracket, b: &Bracket| a.from <= b.from && b.to <= a.to && (a.from, a.to) != (b.from, b.to);
+    for i in 0..out.len() {
+        let (depth, crosses): (usize, Vec<usize>) = {
+            let b = &out[i];
+            let depth = out.iter().filter(|a| holds(a, b)).count();
+            let crosses = out.iter().enumerate().filter(|(j, a)| *j != i && a.from < b.to && b.from < a.to && !holds(a, b) && !holds(b, a)).map(|(j, _)| j).collect();
+            (depth, crosses)
+        };
+        // Below whatever holds it, on the first row free over its stretch.
+        let below = out[..i].iter().filter(|a| holds(a, &out[i])).map(|a| a.row + 1).max().unwrap_or(0);
+        let mut row = below;
+        while out[..i].iter().any(|a| a.row == row && a.from < out[i].to && out[i].from < a.to) {
+            row += 1;
+        }
+        let b = &mut out[i];
+        b.depth = depth;
+        b.crosses = crosses;
+        b.row = row;
+    }
+    out
+}
+
 /// Threads that close out of order: one closing while a thread opened
 /// inside it is still open (and closes later).
 fn nesting(lines: &mut [Line], words: usize) {
@@ -773,7 +1015,7 @@ mod tests {
     use super::*;
 
     fn profile(id: &str, title: &str, kind: &str, names: &[&str]) -> Profile {
-        Profile { id: id.into(), title: title.into(), kind: kind.into(), item: String::new(), names: names.iter().map(|s| s.to_string()).collect() }
+        Profile { id: id.into(), title: title.into(), kind: kind.into(), item: String::new(), names: names.iter().map(|s| s.to_string()).collect(), away: None }
     }
 
     fn resolver(profiles: &[Profile]) -> impl Fn(&str) -> Option<String> + '_ {
@@ -858,6 +1100,76 @@ mod tests {
         let m3 = map(&changed, &profiles, |inner| profiles.iter().find(|p| p.title.eq_ignore_ascii_case(inner)).map(|p| p.id.clone()));
         let gone = set_plan_note(&changed, &m3.parts[1], m3.notes.iter().find(|n| n.id == "m"), "Mara", "  ");
         assert_eq!(gone, text, "back as it was");
+    }
+
+    #[test]
+    fn someone_gone_for_parts_is_noticed() {
+        let text = "<!-- part: One -->\nMara woke.\n<!-- part: Two -->\nRain fell.\n<!-- part: Three -->\nWind blew.\n<!-- part: Four -->\nFog came.\n<!-- part: Five -->\nMara slept.\n";
+        let profiles = [profile("m", "Mara", CHARACTERS, &["Mara"])];
+        let m = map(text, &profiles, |_| None);
+        let mara = &m.lines[0];
+        assert_eq!(mara.issues, [Issue::Away { from: 1, to: 3 }], "gone for three of five");
+        // Her own limit: four or more, so not this time; 0 never.
+        let mut strict = profiles.clone();
+        strict[0].away = Some(4);
+        assert!(map(text, &strict, |_| None).lines[0].issues.is_empty());
+        // Planned into a part: there.
+        let planned = text.replace("Wind blew.", "Wind blew.\n<!-- Mara: dreams of the sea -->");
+        let m = map(&planned, &profiles, |inner| (inner == "Mara").then(|| "m".to_owned()));
+        assert!(m.lines[0].issues.is_empty(), "{:?}", m.lines[0].issues);
+    }
+
+    #[test]
+    fn a_plots_beats_and_where_parts_named_for_them_fall() {
+        let cat = beats("Save the Cat!");
+        assert!(cat.len() > 10 && cat.iter().all(|b| b.paced));
+        let midpoint = cat.iter().find(|b| b.name == "Midpoint").expect("a midpoint");
+        assert!((midpoint.share - 0.5).abs() < 0.01);
+        // Not paced: spread evenly.
+        let spine = beats("Story Spine");
+        assert!(!spine.is_empty() && spine.iter().all(|b| !b.paced));
+        assert_eq!(spine[0].share, 0.0);
+        assert!(beats("The Snowflake Method").is_empty());
+        assert_eq!(structure_shape("Story Circle"), Some(Shape::ManInAHole));
+
+        // A part named Midpoint, starting at 80%: far from where it falls.
+        let text = format!("<!-- part: Opening Image -->\n{}\n<!-- part: Midpoint -->\n{}\n", "word ".repeat(80), "word ".repeat(20));
+        let m = map(&text, &[], |_| None);
+        let off = pacing(&m, &cat);
+        assert_eq!(off.len(), 1);
+        assert_eq!((off[0].part, off[0].beat), (1, "Midpoint"));
+        assert!((off[0].at - 0.8).abs() < 0.01);
+    }
+
+    #[test]
+    fn threads_as_nested_brackets() {
+        let text = "[[Outer|opens]] a b [[Inner|opens]] c [[Inner|closes]] d [[Other|opens]] e [[Outer|closes]] f [[Other|closes]] g";
+        let m = map(text, &[], |_| None);
+        let b = brackets(&m);
+        let by = |name: &str| b.iter().find(|x| m.lines[x.line].title == name).unwrap();
+        assert_eq!((by("Outer").depth, by("Outer").row), (0, 0));
+        assert_eq!((by("Inner").depth, by("Inner").row), (1, 1));
+        // Other opens inside Outer and closes after it: they cross.
+        assert_eq!(by("Other").crosses.len(), 1);
+        assert!(by("Other").row >= 1);
+        assert!(by("Outer").crosses.len() == 1 && by("Inner").crosses.is_empty());
+    }
+
+    #[test]
+    fn a_folder_read_as_one_story_has_a_part_per_document() {
+        let docs = vec![
+            ("a".to_owned(), "The Quay".to_owned(), "# A heading inside\nMara woke.".to_owned()),
+            ("b".to_owned(), "The Storm".to_owned(), "Rain. [[Mara|-2]]\n".to_owned()),
+        ];
+        let (text, segments) = joined(&docs);
+        let starts: Vec<usize> = segments.iter().map(|s| s.mark).collect();
+        let m = map_with(&text, &[], |_| None, Some(&starts));
+        assert_eq!(m.parts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["The Quay", "The Storm"], "not the heading inside");
+        // The feeling's place, back in its own document.
+        let feel = m.lines[0].hits[0].at.clone();
+        let (doc, local) = place_in(&segments, &feel).unwrap();
+        assert_eq!(doc, "b");
+        assert_eq!(&docs[1].2[local], "[[Mara|-2]]");
     }
 
     #[test]

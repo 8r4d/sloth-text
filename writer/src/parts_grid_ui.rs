@@ -58,10 +58,7 @@ struct Cell {
     first: Option<std::ops::Range<usize>>,
 }
 
-/// The part a byte of the text is in.
-fn part_of(parts: &[StoryPart], byte: usize) -> Option<usize> {
-    parts.iter().position(|p| p.at.contains(&byte)).or_else(|| parts.last().filter(|p| byte >= p.at.end).map(|_| parts.len() - 1))
-}
+use crate::storymap::part_at as part_of;
 
 fn cell(line: &Line, parts: &[StoryPart], part: usize) -> Cell {
     let mut c = Cell::default();
@@ -100,7 +97,7 @@ fn open_over(line: &Line, map: &Map, part: &StoryPart) -> bool {
 }
 
 /// The grid. `notes`: the notes' words in their squares.
-pub(super) fn draw_grid(ui: &mut egui::Ui, map: &Map, text: &str, target: Option<u32>, notes: bool) -> Option<GridAction> {
+pub(super) fn draw_grid(ui: &mut egui::Ui, map: &Map, text: &str, target: Option<u32>, notes: bool, beats: &[crate::storymap::Beat]) -> Option<GridAction> {
     let visuals = ui.visuals().clone();
     let (accent, weak, strong) = (visuals.hyperlink_color, visuals.weak_text_color(), visuals.strong_text_color());
     let column = if notes { COLUMN_NOTES } else { COLUMN };
@@ -108,6 +105,38 @@ pub(super) fn draw_grid(ui: &mut egui::Ui, map: &Map, text: &str, target: Option
     let budget = budget(target, map.parts.len());
     let mut action = None;
     let width = NAMES + column * map.parts.len() as f32;
+    let x_at = |left: f32, j: usize| left + NAMES + column * j as f32;
+
+    // The plot's beats over the parts they fall in, and any part named
+    // for a beat that starts far from it.
+    if !beats.is_empty() {
+        let (row, _) = ui.allocate_exact_size(Vec2::new(width, 20.0), Sense::hover());
+        let painter = ui.painter();
+        painter.text(Pos2::new(row.left() + 4.0, row.center().y), egui::Align2::LEFT_CENTER, "Beats", egui::FontId::proportional(12.0), weak);
+        let pacing = crate::storymap::pacing(map, beats);
+        for (j, part) in map.parts.iter().enumerate() {
+            let here: Vec<&str> = beats
+                .iter()
+                .filter(|b| {
+                    let w = (b.share * map.words as f32).round() as usize;
+                    part.to > part.from && w >= part.from && (w < part.to || j + 1 == map.parts.len())
+                })
+                .map(|b| b.name)
+                .collect();
+            let off = pacing.iter().find(|p| p.part == j);
+            let cell = Rect::from_min_size(Pos2::new(x_at(row.left(), j) + 4.0, row.top()), Vec2::new(column - 8.0, row.height()));
+            let color = if off.is_some() { AMBER } else { weak };
+            let label = if off.is_some() { format!("\u{26a0} {}", here.join(", ")) } else { here.join(", ") };
+            let mut job = egui::text::LayoutJob::simple_singleline(label, egui::FontId::proportional(10.5), color);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(cell.width());
+            painter.galley(Pos2::new(cell.left(), cell.center().y - 6.0), ui.fonts_mut(|f| f.layout_job(job)), color);
+            let mut hover = if here.is_empty() { "No beats fall in this part".to_owned() } else { format!("Beats that fall here: {}", here.join(", ")) };
+            if let Some(off) = off {
+                hover.push_str(&format!("\n{}", super::storymap_ui::pacing_text(off, map)));
+            }
+            ui.interact(cell, ui.scope_id().with(("grid-beats", j)), Sense::hover()).on_hover_text(hover);
+        }
+    }
     let (head, _) = ui.allocate_exact_size(Vec2::new(width, HEAD), Sense::hover());
     let painter = ui.painter().clone();
     let x_of = |j: usize| head.left() + NAMES + column * j as f32;
@@ -209,6 +238,8 @@ pub(super) fn draw_grid(ui: &mut egui::Ui, map: &Map, text: &str, target: Option
             }
 
             let response = ui.interact(square, ui.scope_id().with(("grid-cell", i, j)), Sense::click());
+            // Inside a stretch they're away for: say so.
+            let away = line.issues.iter().find(|issue| matches!(issue, crate::storymap::Issue::Away { from, to } if (*from..=*to).contains(&j)));
             if response.clicked()
                 && let Some(at) = c.first.clone().or_else(|| note.map(|n| n.at.clone()))
             {
@@ -218,6 +249,9 @@ pub(super) fn draw_grid(ui: &mut egui::Ui, map: &Map, text: &str, target: Option
                 action = Some(GridAction::Plan { part: j, line: i });
             }
             let response = if present || note.is_some() { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
+            if let (Some(issue), true) = (away, !present && note.is_none()) {
+                response.clone().on_hover_text(super::storymap_ui::issue_text(issue, line, map));
+            }
             if response.hovered() && (present || note.is_some()) {
                 let mut hover = format!("{} in {}", line.title, part.name);
                 let mut said = Vec::new();
@@ -262,6 +296,13 @@ pub(super) fn draw_grid(ui: &mut egui::Ui, map: &Map, text: &str, target: Option
                         ui.close();
                     }
                 });
+            }
+        }
+        // Away for a stretch of parts: an amber frame round it.
+        for issue in &line.issues {
+            if let crate::storymap::Issue::Away { from, to } = issue {
+                let frame = Rect::from_min_max(Pos2::new(x_of(*from) + 1.0, row.top() + 1.0), Pos2::new(x_of(*to + 1) - 1.0, row.bottom() - 1.0));
+                painter.rect_stroke(frame, 4.0, Stroke::new(1.2, AMBER), egui::StrokeKind::Inside);
             }
         }
     }
@@ -360,12 +401,22 @@ impl WriterApp {
         let Some(edit) = self.plan_edit.take() else { return };
         let Some(said) = result else { return };
         // Against the text as it is now.
-        let Some(map) = self.work_out_story_map(&edit.doc) else { return };
+        let Some((map, _, segments)) = self.work_out(&edit.doc) else { return };
         let Some(part) = map.parts.get(edit.part) else { return };
-        let existing = note_in(&map, &edit.id, edit.part);
-        let Some(tab_id) = self.ensure_open(&edit.doc) else { return };
+        let existing = note_in(&map, &edit.id, edit.part).cloned();
+        // A folder's map: the part is a document, the note goes at its end.
+        let (doc, part, existing) = match segments.get(edit.part).filter(|_| !segments.is_empty()) {
+            Some(seg) => {
+                let local = |b: usize| b.saturating_sub(seg.at.start).min(seg.at.len());
+                let part = StoryPart { at: 0..seg.at.len(), ..part.clone() };
+                let existing = existing.map(|n| PlanNote { at: local(n.at.start)..local(n.at.end), ..n });
+                (seg.id.clone(), part, existing)
+            }
+            None => (edit.doc.clone(), part.clone(), existing),
+        };
+        let Some(tab_id) = self.ensure_open(&doc) else { return };
         let Some(tab) = self.docs.get_mut(tab_id) else { return };
-        let new = crate::storymap::set_plan_note(&tab.doc.text, part, existing, &edit.name, &said);
+        let new = crate::storymap::set_plan_note(&tab.doc.text, &part, existing.as_ref(), &edit.name, &said);
         sloth_core::editor::apply_edit(ctx, tab_id, &mut tab.doc.text, |_, selection| sloth_core::editing::Edit { text: new, selection });
         self.story_map_cache = None;
     }

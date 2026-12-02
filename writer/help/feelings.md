@@ -36,6 +36,8 @@ If the line strays far from the shape you chose, the map says where, under that 
 
 Each character has a shape of their own, kept with the document.
 
+With a plot chosen on the [Story Map](story-map), its shape is offered too: marked in the menu, and named beside the story's line (or the only line, if there's one).
+
 ## The story as a whole
 
 With two people or more feeling things, the chart also draws **The story**, dashed: at each point, where everyone with a feeling so far stands on average. It has a shape of its own to choose, and says where it strays from it in its row.
