@@ -162,6 +162,10 @@ pub struct Input {
     pub today: String,
     /// A whole project's Canvas as it is here.
     pub canvas: Option<crate::canvas::Canvas>,
+    /// This computer's copy was just restored from a backup: it's the
+    /// newest. The helper's versions become the base, so everything here
+    /// that differs is sent, whatever the sync record said before.
+    pub rebase: bool,
 }
 
 /// The mobile notepad's id on the helper. Ids here are six letters and
@@ -274,8 +278,9 @@ pub trait Remote {
 
 /// Sync once. See the module's description for the rules.
 pub fn run(remote: &mut dyn Remote, input: Input) -> Result<Outcome, SyncError> {
-    let Input { project, title, index, scenes, state, stats, binder, today, canvas } = input;
+    let Input { project, title, index, scenes, state, stats, binder, today, canvas, rebase } = input;
     let mut out = Outcome { state, ..Outcome::default() };
+    let whole = binder.is_some();
 
     remote.put_index(&project, &title, &index, &stats)?;
     // Inbox items taken in last time can now be marked collected.
@@ -283,6 +288,23 @@ pub fn run(remote: &mut dyn Remote, input: Input) -> Result<Outcome, SyncError> 
         let ids: Vec<i64> = out.state.imported.iter().copied().collect();
         remote.collect(&project, &ids)?;
         out.state.imported.clear();
+    }
+
+    // Restored from a backup: start from the helper as it is now, so what's
+    // here counts as changed here (and is sent), not as out of date.
+    if rebase {
+        let (all, seq) = remote.changes(&project, 0)?;
+        for c in all {
+            let synced = Synced { version: c.version, text: c.text };
+            match c.id.as_str() {
+                BINDER => out.state.binder = Some(synced),
+                CANVAS => out.state.canvas = Some(synced),
+                _ => {
+                    out.state.scenes.insert(c.id, synced);
+                }
+            }
+        }
+        out.state.seq = seq;
     }
 
     let (changes, seq) = remote.changes(&project, out.state.seq)?;
@@ -298,6 +320,22 @@ pub fn run(remote: &mut dyn Remote, input: Input) -> Result<Outcome, SyncError> 
             None => match theirs {
                 Some(t) if t.text == *mine => {
                     out.state.scenes.insert(id.clone(), Synced { version: t.version, text: t.text.clone() });
+                }
+                // A whole project this computer has no record of syncing (a
+                // copied folder, or settings made new): its copy may be old,
+                // so the helper's wins and this computer's is kept as a
+                // snapshot. (It once went the other way, and an old copy
+                // went out over everything newer.)
+                Some(t) if whole && !id.starts_with('_') && id != NOTEPAD && notes_of(id).is_none() => {
+                    out.actions.push(Action::Snapshot { id: id.clone(), text: mine.clone(), name: "this computer's, before it first synced".to_owned() });
+                    out.actions.push(if t.from_web {
+                        Action::Replace { id: id.clone(), was: mine.clone(), text: t.text.clone() }
+                    } else {
+                        Action::FromComputer { id: id.clone(), was: mine.clone(), text: t.text.clone() }
+                    });
+                    out.state.scenes.insert(id.clone(), Synced { version: t.version, text: t.text.clone() });
+                    out.received += 1;
+                    out.clashes += 1;
                 }
                 Some(t) => both_changed(remote, &project, &mut out, id, "", mine, t)?,
                 None => pending.push((id.clone(), mine.clone(), 0)),
@@ -840,6 +878,13 @@ pub mod fake {
         pub fn text(&self, id: &str) -> Option<&str> {
             self.scenes.get(id).map(|s| s.0.as_str())
         }
+
+        /// An edit sent by another computer, from the version it read.
+        pub fn computer_edit(&mut self, id: &str, text: &str) {
+            let version = self.scenes.get(id).map_or(0, |s| s.1);
+            assert_eq!(self.put_scene("p", id, text, version).unwrap(), Put::Saved { version: version + 1 });
+            self.by_web.remove(id);
+        }
     }
 
     impl Remote for Fake {
@@ -900,6 +945,7 @@ mod tests {
             binder: None,
             today: "2026-11-25".into(),
             canvas: None,
+            rebase: false,
         }
     }
 
@@ -937,6 +983,7 @@ mod tests {
             binder: Some(SharedBinder { from: host.into(), manifest: p.manifest.clone() }),
             today: "2026-11-25".into(),
             canvas: Some(crate::canvas::Canvas::load(&p.root)),
+            rebase: std::mem::take(&mut REBASE.with(|r| r.replace(false))),
         };
         let out = run(helper, input).unwrap();
         for action in out.actions {
@@ -954,6 +1001,92 @@ mod tests {
             }
         }
         *state = out.state;
+    }
+
+    /// A folder for a test, removed after it.
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("sloth-writer-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// A copy of a folder, as copying it by hand would make.
+    fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let path = entry.unwrap().path();
+            let target = to.join(path.file_name().unwrap());
+            if path.is_dir() {
+                copy_dir(&path, &target);
+            } else {
+                std::fs::copy(&path, &target).unwrap();
+            }
+        }
+    }
+
+    thread_local! {
+        /// The next `sync_to` is a computer's first after restoring a backup.
+        static REBASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    #[test]
+    fn an_old_copy_with_no_sync_record_takes_the_helpers_and_keeps_its_own_as_a_snapshot() {
+        let dir = TempDir::new("no-record");
+        let mut helper = Fake::default();
+        let mut mac = crate::project::Project::create(&dir.0.join("mac"), "Book").unwrap();
+        mac.manifest.whole_sync = true;
+        let doc = mac.add_document(&crate::project::Place::Into("manuscript".into()), "Chapter").unwrap();
+        std::fs::write(mac.file_path(&doc).unwrap(), "The old draft.").unwrap();
+        // A copy of the folder, made now, goes to the PC (without a record of its own).
+        copy_dir(&mac.root, &dir.0.join("pc"));
+        let mut mac_state = SyncState::default();
+        sync_computer(&mut helper, &mut mac, &mut mac_state, "Mac");
+        std::fs::write(mac.file_path(&doc).unwrap(), "The new draft, written since.").unwrap();
+        sync_computer(&mut helper, &mut mac, &mut mac_state, "Mac");
+
+        let mut pc = crate::project::Project::open(&dir.0.join("pc")).unwrap();
+        sync_computer(&mut helper, &mut pc, &mut SyncState::default(), "PC");
+        assert_eq!(helper.text(&doc), Some("The new draft, written since."), "the old copy didn't go out over it");
+        assert_eq!(text(&pc, "Chapter"), "The new draft, written since.");
+        let kept = crate::snapshots::list(&pc.root, &doc);
+        assert!(kept.iter().any(|s| s.text().unwrap() == "The old draft."), "the PC's own kept");
+    }
+
+    #[test]
+    fn a_restored_backup_goes_out_as_the_newest() {
+        let dir = TempDir::new("restored");
+        let mut helper = Fake::default();
+        let mut mac = crate::project::Project::create(&dir.0.join("mac"), "Book").unwrap();
+        mac.manifest.whole_sync = true;
+        let doc = mac.add_document(&crate::project::Place::Into("manuscript".into()), "Chapter").unwrap();
+        std::fs::write(mac.file_path(&doc).unwrap(), "The good draft.").unwrap();
+        let mut state = SyncState::default();
+        sync_computer(&mut helper, &mut mac, &mut state, "Mac");
+        let backed_up = state.clone();
+        // Something sends an old draft over it, and the Mac takes it.
+        helper.computer_edit(&doc, "A reverted draft.");
+        sync_computer(&mut helper, &mut mac, &mut state, "Mac");
+        assert_eq!(text(&mac, "Chapter"), "A reverted draft.");
+
+        // The backup's put back, its old sync record with it: without the
+        // restore's note, the helper's newer version would win again.
+        std::fs::write(mac.file_path(&doc).unwrap(), "The good draft.").unwrap();
+        let mut restored = backed_up;
+        REBASE.with(|r| r.set(true));
+        sync_computer(&mut helper, &mut mac, &mut restored, "Mac");
+        assert_eq!(text(&mac, "Chapter"), "The good draft.");
+        assert_eq!(helper.text(&doc), Some("The good draft."), "sent as the newest");
     }
 
     fn text(p: &crate::project::Project, title: &str) -> String {

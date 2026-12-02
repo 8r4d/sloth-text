@@ -87,6 +87,8 @@ mod split_ui;
 mod strays_ui;
 #[path = "sync_ui.rs"]
 mod sync_ui;
+#[path = "restore_ui.rs"]
+mod restore_ui;
 #[path = "parts_grid_ui.rs"]
 mod parts_grid_ui;
 #[path = "teleprompter_ui.rs"]
@@ -351,6 +353,8 @@ pub struct WriterApp {
     /// The Bookends window: open, and what it last read.
     show_bookends: bool,
     bookends: Option<bookends_ui::Bookends>,
+    /// A backup chosen to restore, waiting on the person's say-so (see restore_ui.rs).
+    restoring: Option<restore_ui::Restoring>,
     /// The Teleprompter, while it's showing (see teleprompter_ui.rs).
     prompter: Option<teleprompter_ui::Prompter>,
     /// Style findings in the open document, and the Style window's figures.
@@ -427,6 +431,7 @@ impl WriterApp {
             tracker_edit: None,
             show_bookends: false,
             prompter: None,
+            restoring: None,
             bookends: None,
             style: Default::default(),
             show_style_window: false,
@@ -1800,6 +1805,10 @@ impl WriterApp {
                 self.back_up_dialog(now);
                 ui.close();
             }
+            if ui.button("Restore from Backup\u{2026}").on_hover_text("Put the project back as it was in a backup; with syncing, it goes to the helper and your other computers as the newest").clicked() {
+                self.restore_dialog();
+                ui.close();
+            }
             if ui.add(egui::Button::new("App Settings\u{2026}").shortcut_text(sloth_core::keys::shown("\u{2318},"))).clicked() {
                 self.settings_open = true;
                 ui.close();
@@ -2350,6 +2359,7 @@ impl eframe::App for WriterApp {
         self.walk_window(&ctx);
         self.bookends_window(&ctx);
         self.plan_window(&ctx);
+        self.restore_window(&ctx);
         self.style_window(&ctx);
         self.verbs_window(&ctx);
         self.track_this_window(&ctx);

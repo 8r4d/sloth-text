@@ -34,6 +34,7 @@ pub const TOPICS: &[Topic] = &[
     topic!("views", "Slothenings, Corkboard and Outline", "Basics"),
     topic!("find", "Find and Replace", "Basics"),
     topic!("compile", "Compile", "Basics"),
+    topic!("backups", "Backups and Restoring", "Basics"),
     topic!("build-a-plot", "Build a Plot", "Builders"),
     topic!("build-a-character", "Build a Character", "Builders"),
     topic!("build-an-essay", "Build an Essay", "Builders"),

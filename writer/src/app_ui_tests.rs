@@ -5548,3 +5548,38 @@ fn a_folder_has_a_story_map_from_the_tracker_each_scene_a_part() {
     let at = texts[2][..at].chars().count();
     assert_eq!(sloth_core::editor::selection(&harness.ctx, tab).map(|s| s.start), Some(at));
 }
+
+// ----- restoring a backup -------------------------------------------------------------
+
+#[test]
+fn restore_from_backup_puts_the_project_back_and_keeps_it_as_it_was() {
+    let dir = TempDir::new("restore-backup");
+    let mut harness = harness(project(&dir, "The good draft."));
+    let doc = harness.state().selected.clone().unwrap();
+    let backups_dir = TempDir::new("restore-backup-backups");
+    let backups = backups_dir.0.clone();
+    fs::create_dir_all(&backups).unwrap();
+    harness.state_mut().settings.auto_backup_folder = Some(backups.to_string_lossy().into_owned());
+    let root = harness.state().project.as_ref().unwrap().root.clone();
+    let zip = crate::backup::back_up(&root, &backups, "Good.zip").unwrap();
+
+    // It goes wrong.
+    type_text(&mut harness, " Then an old copy came over it.");
+    harness.state_mut().save_all();
+    assert!(current_text(&mut harness).unwrap().ends_with("came over it."));
+
+    harness.state_mut().choose_backup(zip);
+    harness.run_steps(2);
+    harness.get_by_label("Restore from the backup?");
+    harness.get_by_label("Restore").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().selected.as_deref(), Some(doc.as_str()));
+    assert_eq!(current_text(&mut harness).unwrap(), "The good draft.");
+    let device = harness.state().settings.device_id.clone();
+    assert!(root.join(crate::backup::restored_flag(&device)).exists(), "the next sync sends it as the newest");
+    // The project as it was, kept.
+    let folder = crate::backup::auto_folder(&backups, &root);
+    let kept: Vec<_> = fs::read_dir(&folder).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert!(kept.iter().any(|n| n.ends_with("before restoring.zip")), "{kept:?}");
+    harness.get_by_label_contains("Restored from the backup");
+}

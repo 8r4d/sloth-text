@@ -2,6 +2,17 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.29.1
+
+Syncing and backups: nothing newer lost to an old copy.
+
+- Fixed: a computer syncing a whole project with no sync record of its own (a copied folder, or Writer's settings made new) sent its own copy of every document that differed, over newer writing. Now the helper's version wins, and the computer's own is kept as a snapshot of each document.
+- More → Restore from Backup…: put the project back as it was in a backup. The project as it is now is backed up first ("… before restoring"). Documents, the binder, notes and the Canvas go back; snapshots and the writing log stay. If it syncs, the restored project goes to the web helper and your other computers as the newest.
+- Restoring a synced project by unzipping a backup over its folder didn't stick: the backup's old sync record made the helper's newer versions come back. Restore from Backup… sees to that.
+- A new page in the Guide: Backups and Restoring.
+
+Install this on every computer that shares a project.
+
 ## 2.29.0
 
 The Story Map: a plot's beats, threads as brackets, and whole folders.

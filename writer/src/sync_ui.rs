@@ -179,6 +179,8 @@ impl WriterApp {
             canvas: binder.as_ref().map(|_| self.canvas.as_ref().map_or_else(|| crate::canvas::Canvas::load(&project.root), |c| c.data().clone())),
             binder,
             today: crate::stats::key(crate::stats::today()),
+            // Just restored from a backup here: send it as the newest (see backup.rs).
+            rebase: project.root.join(crate::backup::restored_flag(&self.settings.device_id)).exists(),
         };
         let (url, token) = (self.settings.helper_url.clone(), self.helper_token.clone());
         let (send, result) = mpsc::channel();
@@ -275,8 +277,12 @@ impl WriterApp {
                 }
             }
         }
-        if let Err(e) = outcome.state.save(root, &self.settings.device_id) {
-            self.error = Some(format!("Couldn't save the sync record: {e}"));
+        match outcome.state.save(root, &self.settings.device_id) {
+            // A restore's been sent as the newest: from now on, sync as usual.
+            Ok(()) => {
+                let _ = std::fs::remove_file(root.join(crate::backup::restored_flag(&self.settings.device_id)));
+            }
+            Err(e) => self.error = Some(format!("Couldn't save the sync record: {e}")),
         }
         let clock = chrono::Local::now().format("%H:%M");
         self.sync_message = format!("Synced with the web helper at {clock}");
