@@ -47,6 +47,44 @@ pub struct Canvas {
     /// Don't outline each folder's cards with its title.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hide_folders: bool,
+    /// Cards made smaller or larger than usual, to show what matters more.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sizes: BTreeMap<String, Size>,
+    /// What the strings the project draws mean, by the two cards they join
+    /// as drawn (document, then profile): "fears", "owes money to".
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub edge_labels: BTreeMap<(String, String), String>,
+}
+
+/// How big a card is drawn: the usual size, or smaller or larger, to say
+/// how much it matters. Everything on it scales with it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Size {
+    Small,
+    #[default]
+    Normal,
+    Large,
+}
+
+impl Size {
+    pub const ALL: [Size; 3] = [Size::Small, Size::Normal, Size::Large];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Size::Small => "Small",
+            Size::Normal => "Normal",
+            Size::Large => "Large",
+        }
+    }
+
+    /// How much bigger than the usual card.
+    pub fn scale(self) -> f32 {
+        match self {
+            Size::Small => 0.8,
+            Size::Normal => 1.0,
+            Size::Large => 1.4,
+        }
+    }
 }
 
 /// A top-level folder's items in blocks for placing new cards: the
@@ -202,6 +240,34 @@ impl Canvas {
         sloth_core::document::write_atomically(&path, text.as_bytes())
     }
 
+    pub fn size(&self, id: &str) -> Size {
+        self.sizes.get(id).copied().unwrap_or_default()
+    }
+
+    /// Make a card smaller or larger (or the usual size again).
+    pub fn set_size(&mut self, id: &str, size: Size) {
+        if size == Size::Normal {
+            self.sizes.remove(id);
+        } else {
+            self.sizes.insert(id.to_owned(), size);
+        }
+    }
+
+    /// What a string the project draws means ("" if nothing's said).
+    pub fn edge_label(&self, from: &str, to: &str) -> &str {
+        self.edge_labels.get(&(from.to_owned(), to.to_owned())).map_or("", String::as_str)
+    }
+
+    /// Say what a string the project draws means; empty forgets it.
+    pub fn set_edge_label(&mut self, from: &str, to: &str, label: &str) {
+        let key = (from.to_owned(), to.to_owned());
+        if label.trim().is_empty() {
+            self.edge_labels.remove(&key);
+        } else {
+            self.edge_labels.insert(key, label.to_owned());
+        }
+    }
+
     pub fn note(&self, id: &str) -> Option<&Note> {
         self.notes.iter().find(|n| n.id == id)
     }
@@ -225,7 +291,9 @@ impl Canvas {
     pub fn remove(&mut self, id: &str) {
         self.notes.retain(|n| n.id != id);
         self.places.remove(id);
+        self.sizes.remove(id);
         self.strings.retain(|t| !t.touches(id));
+        self.edge_labels.retain(|(a, b), _| a != id && b != id);
     }
 
     /// Tie a string between two cards, or untie it if there is one.
@@ -249,6 +317,9 @@ impl Canvas {
         if let Some(at) = self.places.remove(old) {
             self.places.insert(new.to_owned(), at);
         }
+        if let Some(size) = self.sizes.remove(old) {
+            self.sizes.insert(new.to_owned(), size);
+        }
         for tie in &mut self.strings {
             for end in [&mut tie.a, &mut tie.b] {
                 if end == old {
@@ -264,10 +335,12 @@ impl Canvas {
     pub fn prune(&mut self, exists: impl Fn(&str) -> bool) -> bool {
         let notes: HashSet<String> = self.notes.iter().map(|n| n.id.clone()).collect();
         let keep = |id: &str| notes.contains(id) || exists(id);
-        let (places, strings) = (self.places.len(), self.strings.len());
+        let before = (self.places.len(), self.strings.len(), self.sizes.len(), self.edge_labels.len());
         self.places.retain(|id, _| keep(id));
         self.strings.retain(|t| keep(&t.a) && keep(&t.b));
-        places != self.places.len() || strings != self.strings.len()
+        self.sizes.retain(|id, _| keep(id));
+        self.edge_labels.retain(|(a, b), _| keep(a) && keep(b));
+        before != (self.places.len(), self.strings.len(), self.sizes.len(), self.edge_labels.len())
     }
 
     /// A card standing for what's inside it (shown at a depth) goes where
@@ -420,7 +493,35 @@ pub fn merge(base: &Canvas, ours: &Canvas, theirs: &Canvas) -> Canvas {
             Some(Tie { label, ..s })
         })
         .collect();
+    out.sizes = merge_map(&base.sizes, &ours.sizes, &theirs.sizes, |o, _| *o);
+    out.edge_labels = merge_map(&base.edge_labels, &ours.edge_labels, &theirs.edge_labels, |o, t| format!("{o} / {t}"));
     out
+}
+
+/// Merge a map entry by entry, as `merge` does: what only one side changed
+/// comes through, something removed on one side goes unless the other
+/// changed it, and what both changed differently is `both(ours, theirs)`.
+fn merge_map<K: Ord + Clone, V: Clone + PartialEq>(
+    base: &BTreeMap<K, V>,
+    ours: &BTreeMap<K, V>,
+    theirs: &BTreeMap<K, V>,
+    both: impl Fn(&V, &V) -> V,
+) -> BTreeMap<K, V> {
+    let keys: BTreeSet<&K> = base.keys().chain(ours.keys()).chain(theirs.keys()).collect();
+    keys.into_iter()
+        .filter_map(|key| {
+            let (b, o, t) = (base.get(key), ours.get(key), theirs.get(key));
+            let value = match (o, t) {
+                (Some(o), Some(t)) if o == t || b == Some(t) => o.clone(),
+                (Some(o), Some(t)) if b == Some(o) => t.clone(),
+                (Some(o), Some(t)) => both(o, t),
+                (Some(o), None) => (b != Some(o)).then(|| o.clone())?,
+                (None, Some(t)) => (b != Some(t)).then(|| t.clone())?,
+                (None, None) => return None,
+            };
+            Some((key.clone(), value))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -600,6 +701,8 @@ mod tests {
         c.toggle_tie(&note, "abc123");
         c.strings[0].label = "explains".into();
         c.hidden.insert("research".into());
+        c.set_size(&note, Size::Large);
+        c.set_edge_label("abc123", "def456", "fears");
         c.save(&dir.0).unwrap();
         assert_eq!(Canvas::load(&dir.0), c);
         assert_eq!(Canvas::load(&dir.0.join("nowhere")), Canvas::default());
@@ -638,6 +741,51 @@ mod tests {
         assert_eq!(merge(&base, &o, &t).notes[0].text, "Here\n\nThere");
         // Nothing changed is nothing changed.
         assert_eq!(merge(&base, &base, &base), base);
+    }
+
+    #[test]
+    fn sizes_and_string_labels_stay_with_their_cards() {
+        let mut c = Canvas::default();
+        let note = c.add_note([0.0, 0.0], "The storm");
+        c.set_size(&note, Size::Large);
+        c.set_size("abc123", Size::Small);
+        assert_eq!((c.size(&note), c.size("abc123"), c.size("other1")), (Size::Large, Size::Small, Size::Normal));
+        c.set_size("abc123", Size::Normal);
+        assert!(!c.sizes.contains_key("abc123"), "the usual size isn't kept");
+
+        c.set_edge_label("abc123", "def456", "fears");
+        assert_eq!(c.edge_label("abc123", "def456"), "fears");
+        assert_eq!(c.edge_label("def456", "abc123"), "", "a string the project draws runs one way");
+        c.set_edge_label("abc123", "def456", "  ");
+        assert!(c.edge_labels.is_empty(), "an empty label is forgotten");
+
+        // A note made a document keeps its size.
+        c.rename(&note, "ghi789");
+        assert_eq!(c.size("ghi789"), Size::Large);
+        // Gone from the project: its size and labels go too.
+        c.set_edge_label("ghi789", "def456", "haunts");
+        assert!(c.prune(|id| id == "def456"));
+        assert!(c.sizes.is_empty() && c.edge_labels.is_empty());
+    }
+
+    #[test]
+    fn sizes_and_string_labels_merge() {
+        let mut base = Canvas::default();
+        base.set_size("a", Size::Large);
+        base.set_edge_label("a", "p", "fears");
+        let (mut ours, mut theirs) = (base.clone(), base.clone());
+        ours.set_size("b", Size::Small);
+        theirs.set_size("a", Size::Normal);
+        theirs.set_edge_label("b", "p", "loves");
+        let m = merge(&base, &ours, &theirs);
+        assert_eq!((m.size("a"), m.size("b")), (Size::Normal, Size::Small));
+        assert_eq!((m.edge_label("a", "p"), m.edge_label("b", "p")), ("fears", "loves"));
+        // Labelled differently on both: both kept.
+        let (mut o, mut t) = (base.clone(), base.clone());
+        o.set_edge_label("a", "p", "fears");
+        o.set_edge_label("a", "p", "dreads");
+        t.set_edge_label("a", "p", "hides from");
+        assert_eq!(merge(&base, &o, &t).edge_label("a", "p"), "dreads / hides from");
     }
 
 }

@@ -7,8 +7,9 @@
 //! pane. Drag a card to move it, or the empty canvas to look around; pinch
 //! or ⌘-scroll to zoom. Double-click the empty canvas for a note. Drag from
 //! a card's pin to another card to tie a string between them, and again to
-//! untie it; click a string to pick it, Delete to untie it, right-click to
-//! say what it means.
+//! untie it; click a string to pick it, Delete to untie it. Double-click
+//! any string (or right-click it) to say what it means, the project's own
+//! strings too. Right-click a card to make it smaller or larger.
 //!
 //! Depth (above it) shows only so many levels into each top-level folder:
 //! an item at the last level with things inside is one card for them all,
@@ -27,7 +28,7 @@ use eframe::egui::{
 use super::WriterApp;
 use super::inspector::label_color;
 use super::views::dot_grid;
-use crate::canvas::{self, Canvas, Edge};
+use crate::canvas::{self, Canvas, Edge, Size};
 use crate::project::{Place, Role};
 
 /// The strings drawn from references and links are gathered again this
@@ -82,7 +83,14 @@ pub(super) struct CanvasState {
     picked: Option<usize>,
     /// What the canvas was right-clicked on: a string, or empty canvas
     /// (where a new note would go).
-    menu: Option<(Option<usize>, Pos2)>,
+    menu: Option<(StringAt, Pos2)>,
+    /// The string whose label is being typed on it, and what's typed.
+    labelling: Option<StringAt>,
+    label_draft: String,
+    /// Put the keyboard focus in the label being typed on the next frame.
+    focus_label: bool,
+    /// Each string's middle, as last drawn (where its label goes).
+    middles: Vec<(StringAt, Pos2)>,
     /// Cards just dropped or tied to, and when: their strings sway a moment.
     sway: HashMap<String, f64>,
     /// How far each card is lifted (under the pointer, or carried), as
@@ -113,6 +121,10 @@ impl CanvasState {
             tying: None,
             picked: None,
             menu: None,
+            labelling: None,
+            label_draft: String::new(),
+            focus_label: false,
+            middles: Vec::new(),
             edit_note: None,
             sway: HashMap::new(),
             lifts: HashMap::new(),
@@ -135,6 +147,21 @@ impl CanvasState {
         &self.drawn_edges
     }
 
+    /// The middle of the string tied by hand between `a` and `b`, or the one
+    /// the project draws from `a` to `b`, on the canvas.
+    #[cfg(test)]
+    pub(super) fn string_middle(&self, a: &str, b: &str) -> Option<Pos2> {
+        let tie = self.data.strings.iter().position(|t| t.touches(a) && t.touches(b));
+        self.middles
+            .iter()
+            .find(|(at, _)| match at {
+                StringAt::Tie(i) => Some(*i) == tie,
+                StringAt::Edge(x, y) => x == a && y == b,
+                StringAt::Nothing => false,
+            })
+            .map(|(_, p)| *p)
+    }
+
     #[cfg(test)]
     pub(super) fn openings(&self) -> &HashMap<String, String> {
         &self.openings
@@ -147,6 +174,31 @@ impl CanvasState {
             self.dirty = false;
         }
         Ok(())
+    }
+
+    /// Start typing a string's label on it.
+    fn label(&mut self, at: StringAt) {
+        self.label_draft = match &at {
+            StringAt::Tie(i) => self.data.strings.get(*i).map(|t| t.label.clone()).unwrap_or_default(),
+            StringAt::Edge(a, b) => self.data.edge_label(a, b).to_owned(),
+            StringAt::Nothing => return,
+        };
+        self.labelling = Some(at);
+        self.focus_label = true;
+    }
+
+    /// What a string means, as typed: kept as it changes.
+    fn set_label(&mut self, at: &StringAt, label: &str) {
+        match at {
+            StringAt::Tie(i) => {
+                if let Some(tie) = self.data.strings.get_mut(*i) {
+                    tie.label = label.to_owned();
+                }
+            }
+            StringAt::Edge(a, b) => self.data.set_edge_label(a, b, label),
+            StringAt::Nothing => return,
+        }
+        self.dirty = true;
     }
 
     fn new_note(&mut self, center: Pos2) {
@@ -176,6 +228,17 @@ struct Card {
     title: String,
     kind: Kind,
     rect: Rect,
+    /// How much bigger than usual it's drawn (see `canvas::Size`).
+    scale: f32,
+}
+
+/// A string on the canvas: one tied by hand (by index), or one the project
+/// draws (by the cards it joins, as drawn).
+#[derive(Clone, Debug, PartialEq)]
+enum StringAt {
+    Nothing,
+    Tie(usize),
+    Edge(String, String),
 }
 
 /// What the person did on the canvas; applied once it's drawn.
@@ -192,6 +255,17 @@ enum CanvasAction {
 struct Hovered {
     tie: Option<usize>,
     edge: Option<usize>,
+}
+
+impl Hovered {
+    /// The string under the pointer, by what it joins.
+    fn at(&self, edges: &[Edge]) -> StringAt {
+        match (self.tie, self.edge.and_then(|i| edges.get(i))) {
+            (Some(i), _) => StringAt::Tie(i),
+            (None, Some(e)) => StringAt::Edge(e.from.clone(), e.to.clone()),
+            (None, None) => StringAt::Nothing,
+        }
+    }
 }
 
 impl WriterApp {
@@ -283,8 +357,9 @@ impl WriterApp {
         let kinds = project.profile_kinds();
         let place = |id: &str, size: Vec2| {
             let [x, y] = state.data.places.get(id).copied().unwrap_or_default();
-            Rect::from_min_size(Pos2::new(x, y), size)
+            Rect::from_min_size(Pos2::new(x, y), size * state.data.size(id).scale())
         };
+        let scale = |id: &str| state.data.size(id).scale();
         let mut cards = Vec::new();
         for (top, _, shown) in &groups {
             if state.data.hidden.contains(top) {
@@ -311,11 +386,11 @@ impl WriterApp {
                         }
                     }
                 };
-                cards.push(Card { id: node.id.clone(), title: node.title.clone(), kind, rect: place(&node.id, size) });
+                cards.push(Card { id: node.id.clone(), title: node.title.clone(), kind, rect: place(&node.id, size), scale: scale(&node.id) });
             }
         }
         for note in &state.data.notes {
-            cards.push(Card { id: note.id.clone(), title: String::new(), kind: Kind::Note, rect: place(&note.id, NOTE_SIZE) });
+            cards.push(Card { id: note.id.clone(), title: String::new(), kind: Kind::Note, rect: place(&note.id, NOTE_SIZE), scale: scale(&note.id) });
         }
         let folders: Vec<(String, String)> = groups.iter().map(|(id, title, _)| (id.clone(), title.clone())).collect();
 
@@ -441,7 +516,7 @@ fn canvas_bar(ui: &mut egui::Ui, state: &mut CanvasState, folders: &[(String, St
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 super::about_ui::help_button(ui, "canvas");
                 ui.label(
-                    RichText::new(sloth_core::keys::shown("Drag a card\u{2019}s pin to another card to tie a string \u{b7} pinch or \u{2318}-scroll to zoom"))
+                    RichText::new(sloth_core::keys::shown("Drag a card\u{2019}s pin to another card to tie a string \u{b7} double-click a string to label it \u{b7} pinch or \u{2318}-scroll to zoom"))
                         .small()
                         .weak(),
                 );
@@ -577,8 +652,8 @@ fn rounded_edge_point(rect: Rect, radius: f32, toward: Pos2) -> Pos2 {
 fn corner_radius(card: &Card) -> f32 {
     match card.kind {
         Kind::Profile { .. } => card.rect.height() / 2.0,
-        Kind::Note => 4.0,
-        Kind::Document { .. } | Kind::Folder { .. } => 6.0,
+        Kind::Note => 4.0 * card.scale,
+        Kind::Document { .. } | Kind::Folder { .. } => 6.0 * card.scale,
     }
 }
 
@@ -605,6 +680,17 @@ fn distance_to(p: &[Pos2; 4], q: Pos2) -> f32 {
         .fold(f32::INFINITY, f32::min)
 }
 
+/// What a string means, on its middle, on a patch of the canvas's colour.
+fn string_label(painter: &egui::Painter, points: &[Pos2; 4], label: &str, color: Color32, background: Color32) {
+    if label.is_empty() {
+        return;
+    }
+    let galley = painter.layout_no_wrap(label.to_owned(), FontId::proportional(11.0), color);
+    let rect = Rect::from_center_size(point_on(points, 0.5), galley.size() + Vec2::new(8.0, 2.0));
+    painter.rect_filled(rect, CornerRadius::same(4), background);
+    painter.galley(rect.min + Vec2::new(4.0, 1.0), galley, color);
+}
+
 /// The colour of strings tied by hand.
 fn string_color(ui: &egui::Ui) -> Color32 {
     if ui.visuals().dark_mode { Color32::from_rgb(0xE0, 0x80, 0x70) } else { Color32::from_rgb(0xC2, 0x55, 0x45) }
@@ -618,10 +704,12 @@ fn note_text_id(id: &str) -> egui::Id {
     egui::Id::unique(("canvas-note-text", id))
 }
 
-/// A card's title, on one line from the left, cut short if it's long.
-fn title_label(ui: &mut egui::Ui, rect: Rect, title: &str) {
+/// A card's title, on one line from the left, cut short if it's long,
+/// `scale` times the usual size.
+fn title_label(ui: &mut egui::Ui, rect: Rect, title: &str, scale: f32) {
     let mut line = ui.new_child(UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    line.add(egui::Label::new(RichText::new(title).strong()).truncate().selectable(false));
+    let size = egui::TextStyle::Body.resolve(line.style()).size * scale;
+    line.add(egui::Label::new(RichText::new(title).strong().size(size)).truncate().selectable(false));
 }
 
 /// The canvas's contents: dots, strings, then cards (the picked one on
@@ -699,6 +787,10 @@ fn draw(ui: &mut egui::Ui, state: &mut CanvasState, cards: &[Card], actions: &mu
         painter_outline(ui, area, title, outline);
     }
 
+    // Where each string's middle is, for the label being typed.
+    let mut middles: Vec<(StringAt, Pos2)> = Vec::new();
+    let label_bg = ui.visuals().extreme_bg_color;
+    let labelling = state.labelling.clone();
     for (i, edge) in state.drawn_edges.iter().enumerate() {
         let (Some(a), Some(b)) = (rects.get(edge.from.as_str()), rects.get(edge.to.as_str())) else { continue };
         let points = swaying_string(shape(&edge.from, a), shape(&edge.to, b), wobble_of(&edge.from, &edge.to));
@@ -706,6 +798,12 @@ fn draw(ui: &mut egui::Ui, state: &mut CanvasState, cards: &[Card], actions: &mu
         let alpha = 0.12 + (full - 0.12) * glow_of(&edge.from, &edge.to);
         let width = (1.2 + (edge.references as f32).ln_1p() * 0.6).min(3.0);
         painter.add(CubicBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, Stroke::new(width, weak.gamma_multiply(alpha))));
+        let at = StringAt::Edge(edge.from.clone(), edge.to.clone());
+        let label = state.data.edge_label(&edge.from, &edge.to);
+        if labelling.as_ref() != Some(&at) {
+            string_label(&painter, &points, label, weak.gamma_multiply((alpha + 0.3).min(1.0)), label_bg);
+        }
+        middles.push((at, point_on(&points, 0.5)));
         if let Some(p) = pointer.filter(|_| !over_card) {
             let d = distance_to(&points, p);
             if d < nearest {
@@ -747,12 +845,41 @@ fn draw(ui: &mut egui::Ui, state: &mut CanvasState, cards: &[Card], actions: &mu
         for end in [points[0], points[3]] {
             painter.circle_filled(end, if strong { 3.5 } else { 2.5 }, color);
         }
-        let label = &state.data.strings[i].label;
-        if !label.is_empty() {
-            let galley = painter.layout_no_wrap(label.clone(), FontId::proportional(11.0), color);
-            let rect = Rect::from_center_size(point_on(&points, 0.5), galley.size() + Vec2::new(8.0, 2.0));
-            painter.rect_filled(rect, CornerRadius::same(4), ui.visuals().extreme_bg_color);
-            painter.galley(rect.min + Vec2::new(4.0, 1.0), galley, color);
+        if labelling != Some(StringAt::Tie(i)) {
+            string_label(&painter, &points, &state.data.strings[i].label, color, label_bg);
+        }
+        middles.push((StringAt::Tie(i), point_on(&points, 0.5)));
+    }
+    // A string's label being typed, in a box on its middle.
+    state.middles = middles;
+    let middles = &state.middles;
+    if let Some(at) = labelling {
+        match middles.iter().find(|(m, _)| *m == at) {
+            Some((_, middle)) => {
+                let id = egui::Id::unique("canvas-string-label");
+                if std::mem::take(&mut state.focus_label) {
+                    ui.memory_mut(|m| m.request_focus(id));
+                }
+                let width = (painter.layout_no_wrap(state.label_draft.clone(), FontId::proportional(12.0), red).size().x + 24.0).max(140.0);
+                let field = ui.put(
+                    Rect::from_center_size(*middle, Vec2::new(width, 22.0)),
+                    egui::TextEdit::singleline(&mut state.label_draft)
+                        .id(id)
+                        .hint_text("What it means")
+                        .font(FontId::proportional(12.0))
+                        .align(egui::Align2::CENTER_CENTER),
+                );
+                if field.changed() {
+                    let draft = state.label_draft.clone();
+                    state.set_label(&at, &draft);
+                }
+                // Enter, Escape or a click elsewhere: done.
+                if field.lost_focus() || !field.has_focus() {
+                    state.labelling = None;
+                }
+            }
+            // Its string has gone (a card hidden, say).
+            None => state.labelling = None,
         }
     }
     // A string being tied follows the pointer.
@@ -822,61 +949,65 @@ fn card_ui(
     let picked = state.focus.as_deref() == Some(card.id.as_str());
     let border = if picked || targeted { Stroke::new(2.0, visuals.selection.stroke.color) } else { visuals.widgets.noninteractive.bg_stroke };
     let painter = ui.painter().clone();
+    // Everything on a smaller or larger card scales with it.
+    let f = card.scale;
+    let corner = CornerRadius::same(corner);
     match &card.kind {
         Kind::Document { synopsis, opening, label, status, inside } => {
             let fill = if visuals.dark_mode { Color32::from_gray(48) } else { Color32::from_rgb(0xFD, 0xFB, 0xF4) };
             // Holding more than itself: another card peeking out behind.
             if *inside > 0 {
-                let behind = rect.translate(Vec2::new(4.0, 4.0));
-                painter.rect(behind, CornerRadius::same(6), fill, visuals.widgets.noninteractive.bg_stroke, StrokeKind::Inside);
+                let behind = rect.translate(Vec2::splat(4.0 * f));
+                painter.rect(behind, corner, fill, visuals.widgets.noninteractive.bg_stroke, StrokeKind::Inside);
             }
-            painter.rect(rect, CornerRadius::same(6), fill, border, StrokeKind::Inside);
+            painter.rect(rect, corner, fill, border, StrokeKind::Inside);
             if let Some(color) = label {
-                let strip = Rect::from_min_size(rect.min, Vec2::new(5.0, rect.height()));
-                painter.rect_filled(strip, CornerRadius { nw: 6, sw: 6, ne: 0, se: 0 }, *color);
+                let strip = Rect::from_min_size(rect.min, Vec2::new(5.0 * f, rect.height()));
+                painter.rect_filled(strip, CornerRadius { ne: 0, se: 0, ..corner }, *color);
             }
-            let inner = rect.shrink2(Vec2::new(12.0, 9.0));
-            let title = Rect::from_min_size(inner.min, Vec2::new(inner.width(), 18.0));
-            title_label(ui, title, &card.title);
+            let inner = rect.shrink2(Vec2::new(12.0, 9.0) * f);
+            let title = Rect::from_min_size(inner.min, Vec2::new(inner.width(), 18.0 * f));
+            title_label(ui, title, &card.title, f);
             if !synopsis.is_empty() {
                 // A document's opening, standing in for a synopsis: fainter, in italics.
                 let color = if *opening { super::views::opening_color(ui) } else { visuals.weak_text_color() };
-                let format = egui::TextFormat { font_id: FontId::proportional(11.5), color, italics: *opening, ..Default::default() };
+                let format = egui::TextFormat { font_id: FontId::proportional(11.5 * f), color, italics: *opening, ..Default::default() };
                 let mut job = egui::text::LayoutJob::single_section(synopsis.clone(), format);
                 job.wrap.max_width = inner.width();
                 job.wrap.max_rows = 2;
                 job.wrap.overflow_character = Some('\u{2026}');
-                painter.galley(Pos2::new(inner.left(), title.bottom() + 4.0), painter.layout_job(job), color);
+                painter.galley(Pos2::new(inner.left(), title.bottom() + 4.0 * f), painter.layout_job(job), color);
             }
             if let Some((name, color)) = status {
                 super::views::stamp(&painter, rect.right_bottom() + Vec2::new(-8.0, -6.0), name, *color);
             }
             if *inside > 0 {
                 let text = format!("+ {inside} inside");
-                painter.text(rect.left_bottom() + Vec2::new(12.0, -7.0), egui::Align2::LEFT_BOTTOM, text, FontId::proportional(10.5), visuals.weak_text_color());
+                painter.text(rect.left_bottom() + Vec2::new(12.0, -7.0) * f, egui::Align2::LEFT_BOTTOM, text, FontId::proportional(10.5 * f), visuals.weak_text_color());
             }
         }
         Kind::Folder { synopsis, label, inside } => {
             // A folder: a tab on top, a tint, and what's in it.
             let tint = visuals.selection.bg_fill;
             let fill = if visuals.dark_mode { Color32::from_gray(44) } else { Color32::from_rgb(0xF6, 0xF4, 0xEC) }.lerp_to_gamma(tint, 0.12);
-            let tab = Rect::from_min_size(rect.min - Vec2::new(0.0, 7.0), Vec2::new(64.0, 12.0));
-            painter.rect(tab, CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }, fill, border, StrokeKind::Inside);
-            painter.rect(rect, CornerRadius { nw: 0, ne: 6, sw: 6, se: 6 }, fill, border, StrokeKind::Inside);
-            painter.rect_filled(Rect::from_min_size(tab.min + Vec2::new(1.0, 6.0), Vec2::new(62.0, 8.0)), CornerRadius::ZERO, fill);
+            let tab = Rect::from_min_size(rect.min - Vec2::new(0.0, 7.0 * f), Vec2::new(64.0, 12.0) * f);
+            let tab_corner = (5.0 * f) as u8;
+            painter.rect(tab, CornerRadius { nw: tab_corner, ne: tab_corner, sw: 0, se: 0 }, fill, border, StrokeKind::Inside);
+            painter.rect(rect, CornerRadius { nw: 0, ..corner }, fill, border, StrokeKind::Inside);
+            painter.rect_filled(Rect::from_min_size(tab.min + Vec2::new(1.0, 6.0 * f), Vec2::new(64.0 * f - 2.0, 8.0 * f)), CornerRadius::ZERO, fill);
             if let Some(color) = label {
-                let strip = Rect::from_min_size(rect.min, Vec2::new(5.0, rect.height()));
-                painter.rect_filled(strip, CornerRadius { nw: 0, sw: 6, ne: 0, se: 0 }, *color);
+                let strip = Rect::from_min_size(rect.min, Vec2::new(5.0 * f, rect.height()));
+                painter.rect_filled(strip, CornerRadius { nw: 0, ne: 0, se: 0, ..corner }, *color);
             }
-            let inner = rect.shrink2(Vec2::new(12.0, 9.0));
-            let title = Rect::from_min_size(inner.min, Vec2::new(inner.width(), 18.0));
-            title_label(ui, title, &card.title);
+            let inner = rect.shrink2(Vec2::new(12.0, 9.0) * f);
+            let title = Rect::from_min_size(inner.min, Vec2::new(inner.width(), 18.0 * f));
+            title_label(ui, title, &card.title, f);
             let count = format!("{inside} document{}", if *inside == 1 { "" } else { "s" });
             let line = if synopsis.is_empty() { count } else { format!("{count} \u{b7} {synopsis}") };
-            let mut job = egui::text::LayoutJob::simple(line, FontId::proportional(11.5), visuals.weak_text_color(), inner.width());
+            let mut job = egui::text::LayoutJob::simple(line, FontId::proportional(11.5 * f), visuals.weak_text_color(), inner.width());
             job.wrap.max_rows = 2;
             job.wrap.overflow_character = Some('\u{2026}');
-            painter.galley(Pos2::new(inner.left(), title.bottom() + 4.0), painter.layout_job(job), visuals.weak_text_color());
+            painter.galley(Pos2::new(inner.left(), title.bottom() + 4.0 * f), painter.layout_job(job), visuals.weak_text_color());
         }
         Kind::Profile { kind, color } => {
             let radius = (rect.height() / 2.0) as u8;
@@ -884,22 +1015,26 @@ fn card_ui(
             if !(picked || targeted) {
                 painter.rect_stroke(rect, CornerRadius::same(radius), Stroke::new(1.0, color.gamma_multiply(0.6)), StrokeKind::Inside);
             }
-            let inner = rect.shrink2(Vec2::new(18.0, 5.0));
-            painter.text(inner.left_top(), egui::Align2::LEFT_TOP, kind, FontId::proportional(10.0), *color);
-            let title = Rect::from_min_size(inner.min + Vec2::new(0.0, 13.0), Vec2::new(inner.width(), 18.0));
-            title_label(ui, title, &card.title);
+            let inner = rect.shrink2(Vec2::new(18.0, 5.0) * f);
+            painter.text(inner.left_top(), egui::Align2::LEFT_TOP, kind, FontId::proportional(10.0 * f), *color);
+            let title = Rect::from_min_size(inner.min + Vec2::new(0.0, 13.0 * f), Vec2::new(inner.width(), 18.0 * f));
+            title_label(ui, title, &card.title, f);
         }
         Kind::Note => {
-            painter.rect(rect, CornerRadius::same(4), note_fill(ui), border, StrokeKind::Inside);
-            let grip = Rect::from_min_size(rect.min, Vec2::new(rect.width(), NOTE_GRIP));
-            painter.text(grip.center(), egui::Align2::CENTER_CENTER, "\u{2022}\u{2022}\u{2022}", FontId::proportional(9.0), visuals.weak_text_color());
-            let body = Rect::from_min_max(Pos2::new(rect.left() + 8.0, grip.bottom()), rect.max - Vec2::new(8.0, 6.0));
+            painter.rect(rect, corner, note_fill(ui), border, StrokeKind::Inside);
+            let grip = Rect::from_min_size(rect.min, Vec2::new(rect.width(), NOTE_GRIP * f));
+            painter.text(grip.center(), egui::Align2::CENTER_CENTER, "\u{2022}\u{2022}\u{2022}", FontId::proportional(9.0 * f), visuals.weak_text_color());
+            let body = Rect::from_min_max(Pos2::new(rect.left() + 8.0 * f, grip.bottom()), rect.max - Vec2::new(8.0, 6.0) * f);
             if state.edit_note.as_deref() == Some(card.id.as_str()) {
                 state.edit_note = None;
                 ui.memory_mut(|m| m.request_focus(note_text_id(&card.id)));
             }
             let mut body_ui = ui.new_child(UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)));
             body_ui.set_clip_rect(body.intersect(body_ui.clip_rect()));
+            if f != 1.0 {
+                let size = egui::TextStyle::Body.resolve(body_ui.style()).size * f;
+                body_ui.style_mut().override_font_id = Some(FontId::proportional(size));
+            }
             if let Some(note) = state.data.notes.iter_mut().find(|n| n.id == card.id) {
                 let field = egui::ScrollArea::vertical()
                     .id_salt(("canvas-note-scroll", &card.id))
@@ -956,7 +1091,8 @@ fn card_ui(
             _ => actions.push(CanvasAction::OpenSplit(card.id.clone())),
         }
     }
-    response.context_menu(|ui| match card.kind {
+    response.context_menu(|ui| {
+    match card.kind {
         Kind::Note => {
             if ui.button("Make into Document").on_hover_text("A document in Notes: the first line its title").clicked() {
                 actions.push(CanvasAction::MakeDocument(card.id.clone()));
@@ -975,6 +1111,21 @@ fn card_ui(
                 actions.push(CanvasAction::OpenEditor(card.id.clone()));
             }
         }
+    }
+        ui.separator();
+        ui.menu_button("Size", |ui| {
+            let mut size = state.data.size(&card.id);
+            for s in Size::ALL {
+                ui.radio_value(&mut size, s, s.name());
+            }
+            if size != state.data.size(&card.id) {
+                state.data.set_size(&card.id, size);
+                state.dirty = true;
+                ui.close();
+            }
+        })
+        .response
+        .on_hover_text("Larger for what matters more, smaller for what matters less");
     });
 
     // The pin a string is tied from, shown when the pointer's near (or a
@@ -1010,18 +1161,20 @@ fn card_ui(
 }
 
 /// The empty canvas: clicking picks a string (or nothing), double-clicking
-/// makes a note, right-clicking offers both, and the keys act on what's
-/// picked.
+/// labels a string or makes a note, right-clicking offers both, and the
+/// keys act on what's picked.
 fn background(ui: &egui::Ui, state: &mut CanvasState, cards: &[Card], response: &egui::Response, hovered: &Hovered) {
     if response.clicked() {
         state.focus = None;
         state.picked = hovered.tie;
     }
-    if response.double_clicked()
-        && hovered.tie.is_none()
-        && let Some(p) = response.interact_pointer_pos()
-    {
-        state.new_note(p);
+    let string = hovered.at(&state.drawn_edges);
+    if response.double_clicked() {
+        if string != StringAt::Nothing {
+            state.label(string.clone());
+        } else if let Some(p) = response.interact_pointer_pos() {
+            state.new_note(p);
+        }
     }
     if let Some(i) = hovered.edge
         && let Some(edge) = state.drawn_edges.get(i)
@@ -1032,31 +1185,46 @@ fn background(ui: &egui::Ui, state: &mut CanvasState, cards: &[Card], response: 
             (1, linked) => format!("referred to once{}", if linked { ", and linked" } else { "" }),
             (n, linked) => format!("referred to {n} times{}", if linked { ", and linked" } else { "" }),
         };
-        response.clone().on_hover_text_at_pointer(format!("{} \u{2192} {}: {how}", title(&edge.from), title(&edge.to)));
+        let label = state.data.edge_label(&edge.from, &edge.to);
+        let label = if label.is_empty() { String::new() } else { format!("\n\u{201c}{label}\u{201d}") };
+        if state.labelling.is_none() {
+            response.clone().on_hover_text_at_pointer(format!("{} \u{2192} {}: {how}{label}", title(&edge.from), title(&edge.to)));
+        }
     }
     if response.secondary_clicked()
         && let Some(p) = response.interact_pointer_pos()
     {
-        state.menu = Some((hovered.tie, p));
+        state.menu = Some((string, p));
     }
-    response.context_menu(|ui| match state.menu {
-        Some((Some(i), _)) if i < state.data.strings.len() => {
+    // Clicking in it (its text box) mustn't close it: only clicking elsewhere.
+    egui::Popup::context_menu(response).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        let Some((at, p)) = state.menu.clone() else { return };
+        let label = match &at {
+            StringAt::Tie(i) => state.data.strings.get(*i).map(|t| t.label.clone()),
+            StringAt::Edge(a, b) => Some(state.data.edge_label(a, b).to_owned()),
+            StringAt::Nothing => None,
+        };
+        if let Some(mut label) = label {
             ui.label(RichText::new("What it means").small().weak());
-            if ui.text_edit_singleline(&mut state.data.strings[i].label).changed() {
-                state.dirty = true;
+            let field = ui.text_edit_singleline(&mut label);
+            if field.changed() {
+                state.set_label(&at, &label);
             }
-            if ui.button("Untie String").clicked() {
+            if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                ui.close();
+            }
+            if let StringAt::Tie(i) = at
+                && ui.button("Untie String").clicked()
+            {
                 state.data.strings.remove(i);
                 state.picked = None;
                 state.dirty = true;
                 ui.close();
             }
-        }
-        Some((_, at)) if ui.button("New Note Here").clicked() => {
-            state.new_note(at);
+        } else if ui.button("New Note Here").clicked() {
+            state.new_note(p);
             ui.close();
         }
-        _ => {}
     });
 
     // Keys, unless a text field has them.

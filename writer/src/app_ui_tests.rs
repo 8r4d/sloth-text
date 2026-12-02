@@ -1015,6 +1015,34 @@ fn recent_projects_are_listed_and_reopen() {
     assert_eq!(harness.state().recent[0], dir.0.join("Alpha"));
 }
 
+/// Not a check: the start screen at bigger window sizes, tiles and card
+/// file, for a person to look at.
+/// `SHOT_DIR=/some/dir cargo test start_screen_sizes -- --ignored`
+#[test]
+#[ignore]
+fn start_screen_sizes() {
+    let Ok(shots) = std::env::var("SHOT_DIR") else { return };
+    let dir = TempDir::new("start-sizes");
+    let first = Project::create(&dir.0.join("Winter"), "The Long Winter").unwrap();
+    let mut harness = harness(first);
+    for title in ["Bellingham", "Morning Pages", "Harbour Lights", "The Ferry", "Short Things"] {
+        let mut p = Project::create(&dir.0.join(title), title).unwrap();
+        p.manifest.goals.total = Some(50_000);
+        p.save().unwrap();
+        fs::write(dir.0.join(title).join("manuscript/untitled.md"), "Rain again on the bay. ".repeat(400)).unwrap();
+        harness.state_mut().set_project(p);
+    }
+    harness.state_mut().close_project();
+    for (w, h) in [(1440.0, 900.0), (1920.0, 1200.0), (2560.0, 1440.0)] {
+        harness.set_size(egui::vec2(w, h));
+        for (view, name) in [(crate::app::settings_ui::StartView::Tiles, "tiles"), (crate::app::settings_ui::StartView::CardFile, "card-file")] {
+            harness.state_mut().settings.start_view = view;
+            harness.run_steps(30);
+            harness.render().unwrap().save(format!("{shots}/start-{name}-{w}x{h}.png")).unwrap();
+        }
+    }
+}
+
 #[test]
 fn the_card_file_flips_a_to_z_and_opens_the_front_card() {
     let dir = TempDir::new("card-file");
@@ -2548,6 +2576,102 @@ fn double_clicking_the_canvas_makes_a_note_that_can_become_a_document() {
     assert_eq!(canvas.places[&doc.id], place, "it stays where the note was");
 }
 
+/// Click at a point on screen: `times` in a row (2 for a double-click).
+fn press_at(harness: &mut Harness<'static, WriterApp>, pos: egui::Pos2, button: egui::PointerButton, times: usize) {
+    harness.event(egui::Event::PointerMoved(pos));
+    harness.run_steps(1);
+    for _ in 0..times {
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE });
+            harness.run_steps(1);
+        }
+    }
+    harness.run_steps(2);
+}
+
+/// Where a string's middle is on screen (see `CanvasState::string_middle`).
+fn string_middle(harness: &Harness<'static, WriterApp>, a: &str, b: &str) -> egui::Pos2 {
+    let state = harness.state().canvas.as_ref().unwrap();
+    state.to_screen * state.string_middle(a, b).expect("the string is drawn")
+}
+
+#[test]
+fn double_clicking_any_string_says_what_it_means() {
+    let dir = TempDir::new("canvas-labels");
+    let (mut harness, first, alice, second) = canvas_harness(&dir);
+    let mut tied = harness.state().canvas.as_ref().unwrap().data().clone();
+    tied.toggle_tie(&first, &second);
+    // Harbour below, out from under the string to Alice.
+    let [x, y] = tied.places[&first];
+    tied.places.insert(second.clone(), [x, y + 240.0]);
+    harness.state_mut().canvas.as_mut().unwrap().replace(tied);
+    harness.run_steps(30);
+
+    // A string tied by hand.
+    let middle = string_middle(&harness, &first, &second);
+    press_at(&mut harness, middle, egui::PointerButton::Primary, 2);
+    harness.event(egui::Event::Text("sets up".into()));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(2);
+    assert_eq!(harness.state().canvas.as_ref().unwrap().data().strings[0].label, "sets up");
+    assert!(harness.state().canvas.as_ref().unwrap().data().notes.is_empty(), "not a new note");
+
+    // The string the project draws, from the scene to Alice.
+    harness.run_steps(30);
+    let middle = string_middle(&harness, &first, &alice);
+    press_at(&mut harness, middle, egui::PointerButton::Primary, 2);
+    harness.event(egui::Event::Text("fears".into()));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(2);
+    assert_eq!(harness.state().canvas.as_ref().unwrap().data().edge_label(&first, &alice), "fears");
+
+    // Kept with the project.
+    harness.state_mut().save_all();
+    let saved = crate::canvas::Canvas::load(&dir.0);
+    assert_eq!((saved.strings[0].label.as_str(), saved.edge_label(&first, &alice)), ("sets up", "fears"));
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/canvas-labels.png")).unwrap();
+    }
+}
+
+#[test]
+fn a_strings_menu_stays_open_to_type_in() {
+    let dir = TempDir::new("canvas-label-menu");
+    let (mut harness, first, _, second) = canvas_harness(&dir);
+    let mut tied = harness.state().canvas.as_ref().unwrap().data().clone();
+    tied.toggle_tie(&first, &second);
+    harness.state_mut().canvas.as_mut().unwrap().replace(tied);
+    harness.run_steps(3);
+    let middle = string_middle(&harness, &first, &second);
+    press_at(&mut harness, middle, egui::PointerButton::Secondary, 1);
+    harness.get_by_label("What it means");
+    // Clicking in its text box keeps it open, to type in.
+    let field = harness.get_by_role(egui::accesskit::Role::TextInput).rect().center();
+    press_at(&mut harness, field, egui::PointerButton::Primary, 1);
+    harness.get_by_label("Untie String");
+    harness.event(egui::Event::Text("echoes".into()));
+    harness.run_steps(2);
+    assert_eq!(harness.state().canvas.as_ref().unwrap().data().strings[0].label, "echoes");
+}
+
+#[test]
+fn a_card_can_be_made_larger_or_smaller() {
+    let dir = TempDir::new("canvas-size");
+    let (mut harness, first, ..) = canvas_harness(&dir);
+    let [x, y] = canvas_place(&harness, &first);
+    let card = on_screen(&harness, [x + 100.0, y + 50.0]);
+    press_at(&mut harness, card, egui::PointerButton::Secondary, 1);
+    harness.get_by_label("Size").hover();
+    harness.run_steps(3);
+    harness.get_by_label("Large").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().canvas.as_ref().unwrap().data().size(&first), crate::canvas::Size::Large);
+    assert_eq!(canvas_place(&harness, &first), [x, y], "it grows from where it is");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/canvas-sizes.png")).unwrap();
+    }
+}
+
 // ----- the mobile notepad ------------------------------------------------------------
 
 #[test]
@@ -2694,6 +2818,15 @@ fn the_start_screen_greets_and_tiles_show_progress() {
     harness.get_by_label(super::sloth_ui::greeting(hour).0);
     let facts = harness.state().tile_facts.get(&dir.0).cloned().flatten().unwrap();
     assert_eq!(facts, super::projects_ui::TileFacts::for_test(250, Some(1000), Some(crate::stats::today()), 3));
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.run_steps(20);
+        harness.render().unwrap().save(format!("{dir}/start-screen.png")).unwrap();
+        // The pointer near the buttons brings them up.
+        let new = harness.get_by_label("New Project\u{2026}").rect().center();
+        harness.event(egui::Event::PointerMoved(new + egui::vec2(0.0, 30.0)));
+        harness.run_steps(3);
+        harness.render().unwrap().save(format!("{dir}/start-screen-near.png")).unwrap();
+    }
 }
 
 #[test]

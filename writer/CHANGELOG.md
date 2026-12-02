@@ -2,7 +2,20 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
-## 2.24.0
+## 2.25.0
+
+The Canvas: what matters, and what the strings mean.
+
+- Card sizes: right-click a card → Size → Small, Normal or Large, to show what matters more or less. Everything on the card scales with it, and the size travels with the canvas to your other computers.
+- Double-click any string to say what it means ("sets up", "fears"), typed right on the line. The grey strings the Canvas draws from `[[references]]` take labels now too, not just the strings you tie. Hover a grey string to see its label with its count.
+- Fixed: typing a string's label from its right-click menu. Clicking the menu's text box closed the menu.
+
+The start screen.
+
+- A new layout: the sloth and greeting near the top, your projects (tiles or the Card File) in the middle of the room left, and the buttons along the bottom like a dock. Tiles / Card File sit in the bottom-left corner. In a window too short for it all, it scrolls.
+- The buttons stay faint until the pointer comes near them (or one has the keyboard's focus), so your projects lead. With no projects yet, they're at full strength.
+- Fixed: the + on New Project sat a little left of centre and high. The start screen's icons are centred on their shapes now.
+
 
 The Guide: help built in, for every part of Writer.
 

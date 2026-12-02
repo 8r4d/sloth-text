@@ -1547,29 +1547,34 @@ impl WriterApp {
 
     fn start_screen(&mut self, ui: &mut egui::Ui) {
         egui::CentralPanel::default().show(ui, |ui| {
-            // Tiles for recent projects need the room: less space above.
-            let top = ui.available_height()
-                * if self.recent.is_empty() {
-                    0.3
-                } else if self.settings.start_view == settings_ui::StartView::CardFile {
-                    0.08
-                } else {
-                    0.14
-                };
+            // With projects, three bands: the sloth and greeting near the
+            // top, the projects floating in the middle of what's left, and
+            // the buttons along the bottom like a dock. Too short a window
+            // stacks them and scrolls. With none, it all sits a third down.
+            let projects = !self.recent.is_empty();
+            let card_file = projects && self.settings.start_view == settings_ui::StartView::CardFile;
+            let view_height = ui.available_height();
+            // The card file is tall: a little less room round it.
+            let top = if card_file { (view_height * 0.04).max(12.0) } else if projects { (view_height * 0.06).max(28.0) } else { view_height * 0.3 };
+            // The dock's height, and the room under it.
+            let (dock, under_dock) = (52.0, 30.0);
+            let projects_id = egui::Id::unique("start-projects-height");
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.vertical_centered(|ui| {
+                let start = ui.cursor().top();
                 ui.add_space(top);
                 // The sloth, and hello for the time of day.
                 let hour = chrono::Timelike::hour(&chrono::Local::now());
                 let (hello, pose) = sloth_ui::greeting(hour);
+                let size = if card_file { 96.0 } else { 120.0 };
                 if self.settings.theme.has_emblem() {
-                    self.sloth_emblem(ui);
+                    self.sloth_emblem(ui, size);
                 } else {
                     let sloth = self.sloth(ui.ctx(), pose);
-                    ui.add(egui::Image::new(&sloth).fit_to_exact_size(egui::Vec2::splat(120.0)));
+                    ui.add(egui::Image::new(&sloth).fit_to_exact_size(egui::Vec2::splat(size)));
                 }
                 // Room to breathe between the sloth and the greeting.
-                ui.add_space(18.0);
+                ui.add_space(if card_file { 12.0 } else { 18.0 });
                 // The Pastel Hotel's greeting, spaced out like its sign.
                 if self.settings.theme == sloth_core::theme::ThemeChoice::PastelHotel {
                     let sign: String = hello.to_uppercase().chars().map(|c| if c == ' ' { "\u{2003}".to_owned() } else { format!("{c}\u{2009}") }).collect();
@@ -1578,7 +1583,25 @@ impl WriterApp {
                     ui.heading(hello);
                 }
                 self.fact_of_the_day(ui);
-                ui.add_space(16.0);
+                // The projects in the middle of the room left between the
+                // greeting and the dock (as tall as they were last drawn).
+                if projects {
+                    let last: f32 = ui.ctx().data(|d| d.get_temp(projects_id)).unwrap_or(0.0);
+                    let used = ui.cursor().top() - start + last + dock + under_dock;
+                    let space = ((view_height - used - 2.0 * ui.spacing().item_spacing.y) / 2.0).max(if card_file { 8.0 } else { 20.0 });
+                    ui.add_space(space);
+                    let before = ui.cursor().top();
+                    self.recent_list(ui);
+                    let height = ui.cursor().top() - before;
+                    if (height - last).abs() > 1.0 {
+                        // Measured afresh: lay out again before showing it.
+                        ui.ctx().data_mut(|d| d.insert_temp(projects_id, height));
+                        ui.ctx().request_discard("the start screen's projects changed height");
+                    }
+                    ui.add_space(space);
+                } else {
+                    ui.add_space(16.0);
+                }
                 // New, Open and Import: a row of icons, named on hover.
                 let actions = [
                     (crate::icons::NEW, "New Project\u{2026}", "Start a new project".to_owned()),
@@ -1591,7 +1614,18 @@ impl WriterApp {
                     (crate::icons::ABOUT, "About Sloth Writer", format!("Version {}", crate::version::VERSION)),
                 ];
                 let mut chosen = None;
+                // With projects to open, the buttons stay faint until the
+                // pointer comes near them (or one has the keyboard's focus),
+                // so the projects lead. With none, they're the way in: full.
+                let row_id = egui::Id::unique("start-buttons");
+                let (last_rect, last_focus) = ui.ctx().data(|d| d.get_temp::<(egui::Rect, bool)>(row_id)).unwrap_or((egui::Rect::NOTHING, false));
+                let near = ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| last_rect.expand(36.0).contains(p));
+                let lit = self.recent.is_empty() || near || last_focus;
+                let fade = if sloth_core::motion::animate() { 0.2 } else { 0.0 };
+                let lit = ui.ctx().animate_bool_with_time(row_id, lit, fade);
+                let (mut focused, mut buttons) = (false, egui::Rect::NOTHING);
                 ui.horizontal(|ui| {
+                    ui.set_opacity(0.3 + 0.7 * lit);
                     let (size, gap, apart) = (52.0, 14.0, 22.0);
                     ui.spacing_mut().item_spacing.x = gap;
                     let n = actions.len() as f32;
@@ -1600,11 +1634,15 @@ impl WriterApp {
                         if i == 5 {
                             ui.add_space(apart);
                         }
-                        if start_icon(ui, size, icon, name, hint) {
+                        let button = start_icon(ui, size, icon, name, hint);
+                        focused |= button.has_focus();
+                        buttons = buttons.union(button.rect);
+                        if button.clicked() {
                             chosen = Some(i);
                         }
                     }
                 });
+                ui.ctx().data_mut(|d| d.insert_temp(row_id, (buttons, focused)));
                 match chosen {
                     Some(0) => self.new_project_dialog(),
                     Some(1) => self.start_story_kit(),
@@ -1624,10 +1662,16 @@ impl WriterApp {
                     ui.add_space(20.0);
                     self.slow_pages_tile(ui);
                 }
-                self.recent_list(ui);
-                ui.add_space(16.0);
+                ui.add_space(if projects { under_dock } else { 16.0 });
             });
             });
+            // Tiles or the card file: set down in the corner, out of the way.
+            if !self.recent.is_empty() {
+                let corner = egui::Rect::from_min_size(ui.max_rect().left_bottom() - egui::vec2(0.0, 24.0), egui::vec2(200.0, 24.0));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(corner).layout(egui::Layout::left_to_right(egui::Align::Center)), |ui| {
+                    self.start_view_toggle(ui);
+                });
+            }
         });
     }
 
@@ -2330,7 +2374,7 @@ fn tool_named(response: egui::Response, name: &str, selected: Option<bool>, hint
     if compact { response.on_hover_text(format!("{name}\n{hint}")) } else { response.on_hover_text(hint) }
 }
 
-fn start_icon(ui: &mut egui::Ui, size: f32, icon: &str, name: &str, hint: &str) -> bool {
+fn start_icon(ui: &mut egui::Ui, size: f32, icon: &str, name: &str, hint: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(size), egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
     let hovered = response.hovered();
@@ -2340,9 +2384,13 @@ fn start_icon(ui: &mut egui::Ui, size: f32, icon: &str, name: &str, hint: &str) 
     let stroke = egui::Stroke::new(if hovered { 1.5 } else { 1.0 }, if hovered { accent } else { visuals.widgets.noninteractive.bg_stroke.color });
     ui.painter().rect(rect, 12.0, fill, stroke, egui::StrokeKind::Inside);
     let color = if hovered { accent } else { visuals.text_color() };
-    ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(size * 0.42), color);
-    let response = response.on_hover_text(format!("{name}\n{hint}"));
-    response.clicked()
+    // Centred on the shape drawn, not the text line it sits on: the icons
+    // are a fallback in the text font, so they sit on its baseline, and a
+    // plain + showed it.
+    let galley = ui.painter().layout_no_wrap(icon.to_owned(), egui::FontId::proportional(size * 0.42), color);
+    let pos = rect.center() - galley.mesh_bounds.center().to_vec2();
+    ui.painter().galley(pos, galley, color);
+    response.on_hover_text(format!("{name}\n{hint}"))
 }
 
 /// Where what's emptied from the Trash goes: the Mac's own Trash (in tests,

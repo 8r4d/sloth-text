@@ -414,22 +414,21 @@ fn folder_matches_title(root: &Path, title: &str) -> bool {
 }
 
 impl WriterApp {
+    /// Tiles or the card file, for the recent projects: in the start
+    /// screen's bottom corner.
+    pub(super) fn start_view_toggle(&mut self, ui: &mut egui::Ui) {
+        let view = &mut self.settings.start_view;
+        ui.selectable_value(view, StartView::Tiles, RichText::new("Tiles").small());
+        ui.selectable_value(view, StartView::CardFile, RichText::new("Card File").small())
+            .on_hover_text("Flip through your projects, A to Z");
+    }
+
     /// The recent projects, on the start screen: a tile each, with the
-    /// icon and colour of its kind, in rows centred under the buttons.
+    /// icon and colour of its kind, in rows centred above the buttons.
     pub(super) fn recent_list(&mut self, ui: &mut egui::Ui) {
         if self.recent.is_empty() {
             return;
         }
-        ui.add_space(28.0);
-        ui.horizontal(|ui| {
-            let width = 130.0;
-            ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-            let view = &mut self.settings.start_view;
-            ui.selectable_value(view, StartView::Tiles, RichText::new("Tiles").small());
-            ui.selectable_value(view, StartView::CardFile, RichText::new("Card File").small())
-                .on_hover_text("Flip through your projects, A to Z");
-        });
-        ui.add_space(6.0);
         if self.settings.start_view == StartView::CardFile {
             let choice = self.card_file(ui);
             self.act_on(ui.ctx(), choice);

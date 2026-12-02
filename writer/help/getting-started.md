@@ -10,7 +10,7 @@ On the start screen:
 - **New Short Story…** makes one ready for a single story: its target length, a deadline if it has one, and Characters and Threads waiting. See [Short Stories](short-stories).
 - **Open Project…** opens one you have, and **Import from Scrivener…** makes a Writer project from a Scrivener 3 one (which isn't changed).
 
-Your recent projects are tiles under the buttons, or cards in the **Card File** if you'd rather flip through them A to Z. A document with a [deadline](deadlines), and [Slow Pages](slow-pages) until today's words are written, come first.
+Your recent projects sit in the middle: tiles, or cards in the **Card File** if you'd rather flip through them A to Z (switch between the two in the bottom-left corner). The buttons run along the bottom, faint until you move the pointer near them. A document with a [deadline](deadlines), and [Slow Pages](slow-pages) until today's words are written, come first.
 
 ## The parts of a project
 

@@ -52,7 +52,8 @@ impl WriterApp {
     /// The Severance and Fallout themes' start screen crest: the reading sloth in one
     /// colour (its light and dark kept, in shades of the theme's accent),
     /// inside a thin ring.
-    pub(super) fn sloth_emblem(&mut self, ui: &mut egui::Ui) {
+    /// `size` across.
+    pub(super) fn sloth_emblem(&mut self, ui: &mut egui::Ui, size: f32) {
         let texture = self
             .sloth_art
             .emblem
@@ -73,7 +74,7 @@ impl WriterApp {
             })
             .clone();
         let accent = ui.visuals().hyperlink_color;
-        let (rect, _) = ui.allocate_exact_size(Vec2::splat(120.0), egui::Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
         let ring = rect.width() / 2.0 - 2.0;
         ui.painter().circle_stroke(rect.center(), ring, egui::Stroke::new(1.5, accent));
         ui.painter().circle_stroke(rect.center(), ring - 5.0, egui::Stroke::new(0.75, accent.gamma_multiply(0.6)));
