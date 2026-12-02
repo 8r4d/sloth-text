@@ -45,6 +45,7 @@ mod style;
 mod strays;
 mod stats;
 mod sync;
+mod teleprompter;
 mod verbs;
 mod version;
 

@@ -429,6 +429,230 @@ pub fn edges(project: &Project, text: impl Fn(&Node) -> Option<String>) -> Vec<E
     found.into_iter().map(|((from, to), (references, linked))| Edge { from, to, references, linked }).collect()
 }
 
+// ----- the lines a string stands for ---------------------------------------------
+
+/// How much of a paragraph is shown either side of a reference, in characters.
+const LINE_REACH: usize = 90;
+
+/// Where `text` refers to `target` (a profile or document id): each
+/// paragraph with a reference to it, as read (no notes or tags), cut down
+/// to the part around the reference. A tag on a line of its own stands for
+/// the paragraph before it.
+pub fn reference_lines(project: &Project, text: &str, target: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut prose_before: Option<String> = None;
+    for line in text.lines() {
+        let hits: Vec<std::ops::Range<usize>> = sloth_core::markdown::references(line)
+            .into_iter()
+            .filter(|(_, inner)| references::resolve(project, inner).is_some_and(|t| t.id == target))
+            .map(|(r, _)| r)
+            .collect();
+        let (read, at) = as_read(line, hits.first().map(|r| r.start));
+        if read.trim().is_empty() {
+            if !hits.is_empty()
+                && let Some(before) = prose_before.take()
+            {
+                let snippet = around(&before, before.len());
+                if out.last() != Some(&snippet) {
+                    out.push(snippet);
+                }
+            }
+            continue;
+        }
+        if hits.is_empty() {
+            prose_before = Some(read);
+            continue;
+        }
+        let snippet = around(&read, at);
+        if out.last() != Some(&snippet) {
+            out.push(snippet);
+        }
+        prose_before = None;
+    }
+    out
+}
+
+/// A line as read: without its notes, tags and comments, and a heading's or
+/// quote's marks. With where byte `at` of the line ends up in it.
+fn as_read(line: &str, at: Option<usize>) -> (String, usize) {
+    let hide = sloth_core::markdown::aside_ranges(line);
+    let mut out = String::with_capacity(line.len());
+    let mut from = 0;
+    let mut moved = None;
+    for r in &hide {
+        if let Some(at) = at
+            && moved.is_none()
+            && at < r.end
+        {
+            moved = Some(out.len() + at.saturating_sub(from).min(r.start.saturating_sub(from)));
+        }
+        out.push_str(&line[from..r.start.max(from)]);
+        from = r.end.max(from);
+    }
+    let at = moved.unwrap_or(out.len() + at.map_or(0, |a| a.saturating_sub(from)));
+    out.push_str(&line[from..]);
+    let read = sloth_core::markdown::strip_comments(&out);
+    let at = at.min(read.len());
+    let trimmed = read.trim_start_matches(['#', '>', ' ']);
+    let cut = read.len() - trimmed.len();
+    (trimmed.trim_end().to_owned(), at.saturating_sub(cut))
+}
+
+/// The part of `text` around byte `at`, with an ellipsis where it's cut.
+fn around(text: &str, at: usize) -> String {
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let centre = chars.iter().position(|(i, _)| *i >= at).unwrap_or(chars.len());
+    let mut start = centre.saturating_sub(LINE_REACH);
+    let mut end = (centre + LINE_REACH).min(chars.len());
+    // Whole words at the cuts.
+    while start > 0 && !chars[start - 1].1.is_whitespace() {
+        start -= 1;
+    }
+    while end < chars.len() && !chars[end].1.is_whitespace() {
+        end += 1;
+    }
+    let piece: String = chars[start..end].iter().map(|(_, c)| c).collect();
+    let mut piece = piece.trim().to_owned();
+    if start > 0 {
+        piece.insert(0, '\u{2026}');
+    }
+    if end < chars.len() {
+        piece.push('\u{2026}');
+    }
+    piece
+}
+
+// ----- Settle --------------------------------------------------------------------
+
+/// A card, for Settle: its rectangle (left, top, width, height), whether
+/// it stays where it is, and which folder it's in (cards in the same
+/// folder keep loosely together).
+#[derive(Clone, Debug)]
+pub struct Body {
+    pub rect: [f32; 4],
+    pub fixed: bool,
+    pub group: usize,
+}
+
+/// The string length Settle aims for, centre to centre.
+const SETTLE_LENGTH: f32 = 220.0;
+/// Space kept between cards once it's settled.
+const SETTLE_GAP: f32 = 24.0;
+const SETTLE_ROUNDS: usize = 400;
+
+/// Settle: cards drawn towards what they're strung to and pushed apart
+/// from the rest, from where they are now, until it's quiet; then nudged
+/// so none overlap. `links` are strings, by index into `bodies`. Returns
+/// each card's new top-left corner (fixed ones where they were). The same
+/// cards always settle the same way.
+pub fn settle(bodies: &[Body], links: &[(usize, usize)]) -> Vec<[f32; 2]> {
+    let n = bodies.len();
+    let half: Vec<[f32; 2]> = bodies.iter().map(|b| [b.rect[2] / 2.0, b.rect[3] / 2.0]).collect();
+    let mut centre: Vec<[f32; 2]> = bodies.iter().map(|b| [b.rect[0] + b.rect[2] / 2.0, b.rect[1] + b.rect[3] / 2.0]).collect();
+    if n == 0 {
+        return Vec::new();
+    }
+    let middle = {
+        let sum = centre.iter().fold([0.0, 0.0], |a, c| [a[0] + c[0], a[1] + c[1]]);
+        [sum[0] / n as f32, sum[1] / n as f32]
+    };
+    let groups = bodies.iter().map(|b| b.group).max().unwrap_or(0) + 1;
+    let k = SETTLE_LENGTH;
+    for round in 0..SETTLE_ROUNDS {
+        // Cooling: big moves at first, small at the end.
+        let heat = 120.0 * (1.0 - round as f32 / SETTLE_ROUNDS as f32).powi(2) + 1.0;
+        let mut push = vec![[0.0f32; 2]; n];
+        // Apart: every pair, more strongly once their edges are close.
+        for i in 0..n {
+            for j in i + 1..n {
+                let mut d = [centre[i][0] - centre[j][0], centre[i][1] - centre[j][1]];
+                if d[0].abs() < 0.01 && d[1].abs() < 0.01 {
+                    // On top of each other: apart by their order.
+                    d = [(i as f32 - j as f32) * 0.5, 0.3];
+                }
+                let length = (d[0] * d[0] + d[1] * d[1]).sqrt();
+                let reach = (half[i][0] + half[j][0]).hypot(half[i][1] + half[j][1]) * 0.6;
+                let gap = (length - reach).max(8.0);
+                let f = k * k / gap / length * 0.25;
+                for (a, s) in [(i, 1.0), (j, -1.0)] {
+                    push[a][0] += d[0] * f * s;
+                    push[a][1] += d[1] * f * s;
+                }
+            }
+        }
+        // Together: along each string.
+        for &(a, b) in links {
+            if a >= n || b >= n || a == b {
+                continue;
+            }
+            let d = [centre[b][0] - centre[a][0], centre[b][1] - centre[a][1]];
+            let length = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.01);
+            let f = length / k;
+            for (x, s) in [(a, 1.0), (b, -1.0)] {
+                push[x][0] += d[0] * f * s;
+                push[x][1] += d[1] * f * s;
+            }
+        }
+        // Each folder's cards loosely together, and everything near the middle.
+        let mut sums = vec![[0.0f32, 0.0, 0.0]; groups];
+        for (i, b) in bodies.iter().enumerate() {
+            sums[b.group][0] += centre[i][0];
+            sums[b.group][1] += centre[i][1];
+            sums[b.group][2] += 1.0;
+        }
+        for (i, b) in bodies.iter().enumerate() {
+            let g = sums[b.group];
+            push[i][0] += (g[0] / g[2] - centre[i][0]) * 0.03 + (middle[0] - centre[i][0]) * 0.02;
+            push[i][1] += (g[1] / g[2] - centre[i][1]) * 0.03 + (middle[1] - centre[i][1]) * 0.02;
+        }
+        for i in 0..n {
+            if bodies[i].fixed {
+                continue;
+            }
+            let length = push[i][0].hypot(push[i][1]);
+            if length > 0.0 {
+                let step = length.min(heat) / length;
+                centre[i][0] += push[i][0] * step;
+                centre[i][1] += push[i][1] * step;
+            }
+        }
+    }
+    // No overlaps: nudge each overlapping pair apart along the shorter way.
+    for _ in 0..200 {
+        let mut moved = false;
+        for i in 0..n {
+            for j in i + 1..n {
+                if bodies[i].fixed && bodies[j].fixed {
+                    continue;
+                }
+                let over_x = half[i][0] + half[j][0] + SETTLE_GAP - (centre[i][0] - centre[j][0]).abs();
+                let over_y = half[i][1] + half[j][1] + SETTLE_GAP - (centre[i][1] - centre[j][1]).abs();
+                if over_x <= 0.0 || over_y <= 0.0 {
+                    continue;
+                }
+                moved = true;
+                let (axis, over) = if over_x < over_y { (0, over_x) } else { (1, over_y) };
+                let sign = if centre[i][axis] < centre[j][axis] || (centre[i][axis] == centre[j][axis] && i < j) { -1.0 } else { 1.0 };
+                let (share_i, share_j) = match (bodies[i].fixed, bodies[j].fixed) {
+                    (true, _) => (0.0, 1.0),
+                    (_, true) => (1.0, 0.0),
+                    _ => (0.5, 0.5),
+                };
+                centre[i][axis] += sign * over * share_i;
+                centre[j][axis] -= sign * over * share_j;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    bodies
+        .iter()
+        .enumerate()
+        .map(|(i, b)| if b.fixed { [b.rect[0], b.rect[1]] } else { [centre[i][0] - half[i][0], centre[i][1] - half[i][1]] })
+        .collect()
+}
+
 /// Merge two computers' canvases from what they last agreed (`base`), for
 /// a project synced whole (see sync.rs). Each card's place, each note and
 /// each string merge on their own: what only one side changed comes
@@ -690,6 +914,37 @@ mod tests {
         assert!(c.place_with_contents(&one.cards));
         assert_eq!(c.places[&part], [480.0, 240.0]);
         assert!(!c.place_with_contents(&one.cards), "once");
+    }
+
+    #[test]
+    fn settle_draws_strung_cards_together_and_leaves_the_rest() {
+        let card = |x: f32, y: f32, fixed| Body { rect: [x, y, 200.0, 76.0], fixed, group: 0 };
+        let bodies = vec![card(0.0, 0.0, false), card(3000.0, 0.0, false), card(0.0, 2000.0, true), card(10.0, 10.0, false)];
+        let placed = settle(&bodies, &[(0, 1), (1, 3)]);
+        let gap = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        assert!(gap(placed[0], placed[1]) < 1000.0, "strung cards came together: {placed:?}");
+        assert_eq!(placed[2], [0.0, 2000.0], "a card with no strings stays put");
+        for i in 0..4 {
+            for j in i + 1..4 {
+                let (a, b) = (placed[i], placed[j]);
+                let apart = (a[0] - b[0]).abs() >= 200.0 + SETTLE_GAP - 0.5 || (a[1] - b[1]).abs() >= 76.0 + SETTLE_GAP - 0.5;
+                assert!(apart, "{i} and {j} overlap: {placed:?}");
+            }
+        }
+        assert_eq!(placed, settle(&bodies, &[(0, 1), (1, 3)]), "the same every time");
+    }
+
+    #[test]
+    fn a_strings_lines_are_the_paragraphs_that_refer() {
+        let dir = TempDir::new("canvas-lines");
+        let mut project = Project::create(&dir.0, "Lines").unwrap();
+        let mara = project.add_document(&Place::Into("characters".into()), "Mara").unwrap();
+        let text = "She left at dawn. [[Mara]]\n\nNo one saw.\n\nThe river was high and [[Mara]] waited.\n\n[[Mara|-2]]\n";
+        let lines = reference_lines(&project, text, &mara);
+        assert_eq!(lines, vec!["She left at dawn.", "The river was high and waited."]);
+        let long = format!("{} [[Mara]] {}", "word ".repeat(60), "more ".repeat(60));
+        let lines = reference_lines(&project, &long, &mara);
+        assert!(lines[0].starts_with('\u{2026}') && lines[0].ends_with('\u{2026}'), "{lines:?}");
     }
 
     #[test]

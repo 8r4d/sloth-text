@@ -45,6 +45,7 @@ pub const TOPICS: &[Topic] = &[
     topic!("short-stories", "Short Stories", "Story Tools"),
     topic!("canvas", "The Canvas", "Story Tools"),
     topic!("style", "Style and Grammar", "Story Tools"),
+    topic!("teleprompter", "The Teleprompter", "Story Tools"),
     topic!("slow-pages", "Slow Pages", "Every Day"),
     topic!("goals", "Goals, Statistics and Sprints", "Every Day"),
     topic!("deadlines", "Deadlines", "Every Day"),

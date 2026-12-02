@@ -2,6 +2,22 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.26.0
+
+The Teleprompter: read what you've written aloud.
+
+- More → Teleprompter (⌥⌘P) shows what's selected full screen, big white text on black, scrolling past a reading line a third of the way down at a speed in words a minute. Select a folder to read its documents in order.
+- The prose alone: comments and `[[tags]]` are left out. `<!-- notes -->` show as dim cues, like [pause], to direct yourself (C hides them). Headings are small markers, not read; a scene break is a short pause.
+- Space plays and pauses, ↑↓ change the speed, ←→ go a paragraph back or on, + and − change the size, M mirrors it for a glass prompter, Home goes back to the start. Scroll or drag to move it by hand. While paused it shows how long is left at your speed.
+- Esc goes back to the editor with the cursor at the paragraph you stopped on. Speed, size, mirror and cues are remembered.
+
+The Canvas: seeing the connections.
+
+- Settle draws each card towards what it's strung to and spreads the rest, so each character ends up among their scenes. Cards with no strings stay where you put them. It moves things only when you ask, the cards glide there, and Undo Settle puts them back.
+- Right-click a card → Only This and Its Strings to see just it and what it's strung to. Show All (or Esc) brings the rest back.
+- Hover a grey string to read the lines it stands for: each paragraph that refers to the profile, without its notes and tags.
+- The hint above the Canvas shortens to fit, so it never covers the buttons.
+
 ## 2.25.0
 
 The Canvas: what matters, and what the strings mean.

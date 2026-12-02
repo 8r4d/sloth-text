@@ -44,6 +44,8 @@ const GRID: f32 = 24.0;
 const NOTE_GRIP: f32 = 16.0;
 /// How near (on screen) the pointer has to be to a string to pick it.
 const STRING_REACH: f32 = 6.0;
+/// The lines shown when hovering a string, at most.
+const LINES_SHOWN: usize = 5;
 
 impl CanvasState {
     /// Another computer's changes, merged in (see sync.rs): shown and saved.
@@ -52,6 +54,9 @@ impl CanvasState {
         self.dirty = true;
     }
 }
+
+/// A string (from, to, as drawn) and its lines: each document's title and a line from it.
+pub(super) type StringLines = ((String, String), Vec<(String, String)>);
 
 pub(super) struct CanvasState {
     data: Canvas,
@@ -100,6 +105,17 @@ pub(super) struct CanvasState {
     edit_note: Option<String>,
     /// From the canvas to the screen, as last drawn.
     pub(super) to_screen: TSTransform,
+    /// Only this card and what's strung to it are shown.
+    pub(super) only: Option<String>,
+    /// Settle on the next frame (see `canvas::settle`).
+    settle_now: bool,
+    /// Cards gliding to where Settle put them: since when, and from where.
+    glide: Option<(f64, HashMap<String, [f32; 2]>)>,
+    /// Where the cards were before Settle, while it can be undone.
+    undo_settle: Option<Vec<(String, [f32; 2])>>,
+    /// The string under the pointer (from, to, as drawn) and the lines it
+    /// stands for: each document's title and a line from it.
+    pub(super) lines: Option<StringLines>,
 }
 
 impl CanvasState {
@@ -129,6 +145,11 @@ impl CanvasState {
             sway: HashMap::new(),
             lifts: HashMap::new(),
             to_screen: TSTransform::IDENTITY,
+            only: None,
+            settle_now: false,
+            glide: None,
+            undo_settle: None,
+            lines: None,
         }
     }
 
@@ -361,7 +382,9 @@ impl WriterApp {
         };
         let scale = |id: &str| state.data.size(id).scale();
         let mut cards = Vec::new();
-        for (top, _, shown) in &groups {
+        // Each card's top-level folder, for Settle (notes after them all).
+        let mut card_groups = Vec::new();
+        for (group, (top, _, shown)) in groups.iter().enumerate() {
             if state.data.hidden.contains(top) {
                 continue;
             }
@@ -387,10 +410,49 @@ impl WriterApp {
                     }
                 };
                 cards.push(Card { id: node.id.clone(), title: node.title.clone(), kind, rect: place(&node.id, size), scale: scale(&node.id) });
+                card_groups.push(group);
             }
         }
         for note in &state.data.notes {
             cards.push(Card { id: note.id.clone(), title: String::new(), kind: Kind::Note, rect: place(&note.id, NOTE_SIZE), scale: scale(&note.id) });
+            card_groups.push(groups.len());
+        }
+        // Only one card and its neighbours.
+        let only_title = state.only.as_ref().and_then(|only| cards.iter().find(|c| c.id == *only)).map(|c| if c.title.is_empty() { "this note".to_owned() } else { c.title.clone() });
+        if only_title.is_none() {
+            state.only = None;
+        }
+        if let Some(only) = state.only.clone() {
+            let near = neighbours(&state, &only);
+            let keep: Vec<bool> = cards.iter().map(|c| near.contains(&c.id)).collect();
+            let mut i = 0;
+            cards.retain(|_| {
+                i += 1;
+                keep[i - 1]
+            });
+            let mut i = 0;
+            card_groups.retain(|_| {
+                i += 1;
+                keep[i - 1]
+            });
+        }
+        if std::mem::take(&mut state.settle_now) {
+            settle_cards(&mut state, &cards, &card_groups, now);
+        }
+        // Gliding to where Settle put them.
+        if let Some((since, from)) = &state.glide {
+            let t = if animate() { ((now - since) / GLIDE_SECONDS).clamp(0.0, 1.0) as f32 } else { 1.0 };
+            let eased = 1.0 - (1.0 - t).powi(3);
+            for card in &mut cards {
+                if let Some(&[x, y]) = from.get(&card.id) {
+                    let to = card.rect.min;
+                    card.rect = card.rect.translate(Pos2::new(x, y).lerp(to, eased) - to);
+                }
+            }
+            if t >= 1.0 {
+                state.glide = None;
+            }
+            ui.ctx().request_repaint();
         }
         let folders: Vec<(String, String)> = groups.iter().map(|(id, title, _)| (id.clone(), title.clone())).collect();
 
@@ -399,11 +461,16 @@ impl WriterApp {
         let opacity = self.view_opacity;
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(fill)).show(ui, |ui| {
             ui.set_opacity(opacity);
-            canvas_bar(ui, &mut state, &folders);
+            canvas_bar(ui, &mut state, &folders, only_title.as_deref());
             ui.separator();
             if state.fit {
                 state.fit = false;
-                state.view = fitted(&cards, ui.available_size());
+                // Where the cards are going, if they're gliding.
+                let rects: Vec<Rect> = cards
+                    .iter()
+                    .map(|c| state.data.places.get(&c.id).map_or(c.rect, |&[x, y]| Rect::from_min_size(Pos2::new(x, y), c.rect.size())))
+                    .collect();
+                state.view = fitted(&rects, ui.available_size());
             }
             let mut view = state.view;
             // Where the canvas is on screen (the scene's own rects are in
@@ -411,6 +478,20 @@ impl WriterApp {
             let on_screen = ui.available_rect_before_wrap();
             let scene = egui::Scene::new().zoom_range(0.2..=1.5).show(ui, &mut view, |ui| draw(ui, &mut state, &cards, &mut actions));
             state.view = view;
+            // The lines a string under the pointer stands for, found once.
+            let under = scene.inner.edge.and_then(|i| state.drawn_edges.get(i)).map(|e| (e.from.clone(), e.to.clone()));
+            if under != state.lines.as_ref().map(|(k, _)| k.clone()) {
+                state.lines = under.map(|(from, to)| {
+                    let mut found = Vec::new();
+                    let standing = |id: &String| state.stand_in.get(id).unwrap_or(id).clone();
+                    for edge in state.edges.iter().filter(|e| standing(&e.from) == from && standing(&e.to) == to && e.references > 0) {
+                        let Some(node) = project.node(&edge.from) else { continue };
+                        let Some(text) = self.document_text(&edge.from) else { continue };
+                        found.extend(canvas::reference_lines(project, &text, &edge.to).into_iter().map(|l| (node.title.clone(), l)));
+                    }
+                    ((from, to), found)
+                });
+            }
             background(ui, &mut state, &cards, &scene.response, &scene.inner);
             if cards.is_empty() {
                 blank_canvas(ui, on_screen, &blank);
@@ -475,7 +556,7 @@ impl WriterApp {
 
 /// Above the canvas: a new note, which folders to show, and fitting
 /// everything into view.
-fn canvas_bar(ui: &mut egui::Ui, state: &mut CanvasState, folders: &[(String, String)]) {
+fn canvas_bar(ui: &mut egui::Ui, state: &mut CanvasState, folders: &[(String, String)], only: Option<&str>) {
     egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 16, top: 8, bottom: 0 }).show(ui, |ui| {
         ui.horizontal(|ui| {
             if ui.button("New Note").on_hover_text("Or double-click the canvas").clicked() {
@@ -513,13 +594,31 @@ fn canvas_bar(ui: &mut egui::Ui, state: &mut CanvasState, folders: &[(String, St
             if ui.button("Fit").on_hover_text("Bring everything into view").clicked() {
                 state.fit = true;
             }
+            if ui.button("Settle").on_hover_text("Draw each card towards what it\u{2019}s strung to and spread the rest, so the connections show. Cards with no strings stay where they are").clicked() {
+                state.settle_now = true;
+            }
+            if state.undo_settle.is_some() && ui.button("Undo Settle").on_hover_text("Put the cards back where they were").clicked() {
+                let now = ui.input(|i| i.time);
+                if let Some(before) = state.undo_settle.take() {
+                    let from = before.iter().filter_map(|(id, _)| Some((id.clone(), *state.data.places.get(id)?))).collect();
+                    state.data.places.extend(before);
+                    state.glide = Some((now, from));
+                    state.dirty = true;
+                }
+            }
+            if let Some(title) = only {
+                ui.add_space(8.0);
+                ui.label(RichText::new(format!("Only {title} and what\u{2019}s strung to it")).strong());
+                if ui.button("Show All").on_hover_text("Esc").clicked() {
+                    state.only = None;
+                    state.fit = true;
+                }
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 super::about_ui::help_button(ui, "canvas");
-                ui.label(
-                    RichText::new(sloth_core::keys::shown("Drag a card\u{2019}s pin to another card to tie a string \u{b7} double-click a string to label it \u{b7} pinch or \u{2318}-scroll to zoom"))
-                        .small()
-                        .weak(),
-                );
+                // As much of the hint as fits beside the buttons.
+                let hint = sloth_core::keys::shown("Drag a card\u{2019}s pin to another card to tie a string \u{b7} double-click a string to label it \u{b7} pinch or \u{2318}-scroll to zoom");
+                ui.add(egui::Label::new(RichText::new(hint.clone()).small().weak()).truncate()).on_hover_text(hint);
             });
         });
     });
@@ -553,10 +652,53 @@ fn blank_canvas(ui: &egui::Ui, area: Rect, sloth: &egui::TextureHandle) {
     );
 }
 
+/// How long cards take to glide to where Settle puts them.
+const GLIDE_SECONDS: f64 = 0.6;
+
+/// A card and everything strung to it (by the project or by hand), as drawn.
+fn neighbours(state: &CanvasState, id: &str) -> HashSet<String> {
+    let mut near = HashSet::from([id.to_owned()]);
+    let pairs = state.drawn_edges.iter().map(|e| (e.from.as_str(), e.to.as_str()));
+    let ties = state.data.strings.iter().filter_map(|t| Some((state.stand_in.get(&t.a)?.as_str(), state.stand_in.get(&t.b)?.as_str())));
+    for (a, b) in pairs.chain(ties) {
+        if a == id {
+            near.insert(b.to_owned());
+        } else if b == id {
+            near.insert(a.to_owned());
+        }
+    }
+    near
+}
+
+/// Settle the cards shown: each drawn towards what it's strung to, cards
+/// with no strings left where they are. Remembers where they were, to undo.
+fn settle_cards(state: &mut CanvasState, cards: &[Card], groups: &[usize], now: f64) {
+    let index: HashMap<&str, usize> = cards.iter().enumerate().map(|(i, c)| (c.id.as_str(), i)).collect();
+    let pairs = state.drawn_edges.iter().map(|e| (e.from.clone(), e.to.clone()));
+    let ties = state.data.strings.iter().filter_map(|t| Some((state.stand_in.get(&t.a)?.clone(), state.stand_in.get(&t.b)?.clone())));
+    let links: Vec<(usize, usize)> = pairs.chain(ties).filter_map(|(a, b)| Some((*index.get(a.as_str())?, *index.get(b.as_str())?))).filter(|(a, b)| a != b).collect();
+    let strung: HashSet<usize> = links.iter().flat_map(|&(a, b)| [a, b]).collect();
+    let bodies: Vec<canvas::Body> = cards
+        .iter()
+        .enumerate()
+        .map(|(i, c)| canvas::Body { rect: [c.rect.left(), c.rect.top(), c.rect.width(), c.rect.height()], fixed: !strung.contains(&i), group: groups.get(i).copied().unwrap_or(0) })
+        .collect();
+    let placed = canvas::settle(&bodies, &links);
+    let before: Vec<(String, [f32; 2])> = cards.iter().map(|c| (c.id.clone(), [c.rect.left(), c.rect.top()])).collect();
+    for (card, [x, y]) in cards.iter().zip(placed) {
+        let p = snap(Pos2::new(x, y));
+        state.data.places.insert(card.id.clone(), [p.x, p.y]);
+    }
+    state.glide = Some((now, before.iter().cloned().collect()));
+    state.undo_settle = Some(before);
+    state.fit = true;
+    state.dirty = true;
+}
+
 /// A view of the canvas with every card in it, no closer than life size.
-fn fitted(cards: &[Card], screen: Vec2) -> Rect {
+fn fitted(rects: &[Rect], screen: Vec2) -> Rect {
     let screen = screen.max(Vec2::splat(100.0));
-    let Some(all) = cards.iter().map(|c| c.rect).reduce(|a, b| a.union(b)) else {
+    let Some(all) = rects.iter().copied().reduce(|a, b| a.union(b)) else {
         return Rect::from_min_size(Pos2::new(-GRID, -GRID), screen);
     };
     let all = all.expand(GRID * 2.0);
@@ -1062,6 +1204,8 @@ fn card_ui(
 
     // Moving it.
     if response.dragged() {
+        state.undo_settle = None;
+        state.glide = None;
         let at = state.data.places.entry(card.id.clone()).or_insert([rect.left(), rect.top()]);
         let d = response.drag_delta();
         *at = [at[0] + d.x, at[1] + d.y];
@@ -1113,6 +1257,18 @@ fn card_ui(
         }
     }
         ui.separator();
+        if state.only.as_deref() == Some(card.id.as_str()) {
+            if ui.button("Show All").clicked() {
+                state.only = None;
+                state.fit = true;
+                ui.close();
+            }
+        } else if ui.button("Only This and Its Strings").on_hover_text("Hide everything not strung to it: a character's neighbourhood, say").clicked() {
+            state.only = Some(card.id.clone());
+            state.focus = Some(card.id.clone());
+            state.fit = true;
+            ui.close();
+        }
         ui.menu_button("Size", |ui| {
             let mut size = state.data.size(&card.id);
             for s in Size::ALL {
@@ -1188,7 +1344,24 @@ fn background(ui: &egui::Ui, state: &mut CanvasState, cards: &[Card], response: 
         let label = state.data.edge_label(&edge.from, &edge.to);
         let label = if label.is_empty() { String::new() } else { format!("\n\u{201c}{label}\u{201d}") };
         if state.labelling.is_none() {
-            response.clone().on_hover_text_at_pointer(format!("{} \u{2192} {}: {how}{label}", title(&edge.from), title(&edge.to)));
+            let heading = format!("{} \u{2192} {}: {how}{label}", title(&edge.from), title(&edge.to));
+            let lines = state.lines.as_ref().filter(|(k, _)| k.0 == edge.from && k.1 == edge.to).map(|(_, l)| l.clone()).unwrap_or_default();
+            let from_one = lines.iter().all(|(t, _)| Some(t) == lines.first().map(|(t, _)| t));
+            response.clone().on_hover_ui_at_pointer(|ui| {
+                ui.set_max_width(380.0);
+                ui.label(heading);
+                for (doc, line) in lines.iter().take(LINES_SHOWN) {
+                    ui.add_space(4.0);
+                    if !from_one {
+                        ui.label(RichText::new(doc).small().weak());
+                    }
+                    ui.label(RichText::new(line).italics());
+                }
+                if lines.len() > LINES_SHOWN {
+                    ui.add_space(4.0);
+                    ui.weak(format!("and {} more", lines.len() - LINES_SHOWN));
+                }
+            });
         }
     }
     if response.secondary_clicked()
@@ -1231,7 +1404,11 @@ fn background(ui: &egui::Ui, state: &mut CanvasState, cards: &[Card], response: 
     if ui.memory(|m| m.focused().is_some()) {
         return;
     }
+    // Esc: let go of what's picked, then of Only This.
     if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        if state.focus.is_none() && state.picked.is_none() && state.only.take().is_some() {
+            state.fit = true;
+        }
         state.focus = None;
         state.picked = None;
     }

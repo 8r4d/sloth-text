@@ -5225,3 +5225,110 @@ fn a_builder_step_shows_its_example_and_its_guide_page() {
     harness.run_steps(3);
     assert_eq!(harness.state().help_topic, "build-a-plot");
 }
+
+// ----- the Teleprompter -----------------------------------------------------------
+
+#[test]
+fn the_teleprompter_reads_the_document_and_esc_goes_back_where_it_stopped() {
+    let dir = TempDir::new("teleprompter");
+    let story = "The quay was empty. [[Mara]]\n\n<!-- slow down -->\n\nRain on the slates.\n\nThe quay was full, at last.\n";
+    let mut harness = harness(project(&dir, story));
+    harness.run_steps(3);
+    harness.key_press_modifiers(sloth_core::keys::OPT_CMD, egui::Key::P);
+    harness.run_steps(3);
+    harness.get_by_label("Teleprompter");
+    assert!(harness.state().prompter.is_some());
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/teleprompter.png")).unwrap();
+        harness.key_press(egui::Key::M);
+        harness.run_steps(2);
+        harness.render().unwrap().save(format!("{dir}/teleprompter-mirror.png")).unwrap();
+        harness.key_press(egui::Key::M);
+        harness.run_steps(2);
+    }
+    // On to the cue, the next paragraph, the last; then back one.
+    for key in [egui::Key::ArrowRight, egui::Key::ArrowRight, egui::Key::ArrowRight, egui::Key::ArrowLeft] {
+        harness.key_press(key);
+        harness.run_steps(2);
+    }
+    // Faster, remembered.
+    harness.key_press(egui::Key::ArrowUp);
+    harness.run_steps(2);
+    assert_eq!(harness.state().settings.prompter_wpm, crate::teleprompter::DEFAULT_WPM + 10);
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    assert!(harness.state().prompter.is_none());
+    // The cursor is at "Rain on the slates."
+    let at = story.find("Rain").unwrap();
+    let tab = harness.state_mut().current().unwrap().id;
+    let selection = sloth_core::editor::selection(&harness.ctx, tab);
+    assert_eq!(selection, Some(at..at));
+}
+
+// ----- Canvas: Settle, Only This, a string's lines ---------------------------------
+
+#[test]
+fn settle_draws_strung_cards_together_and_can_be_undone() {
+    let dir = TempDir::new("canvas-settle");
+    let (mut harness, first, alice, second) = canvas_harness(&dir);
+    // Alice far off; Harbour (no strings) where it is.
+    let mut far = harness.state().canvas.as_ref().unwrap().data().clone();
+    far.places.insert(alice.clone(), [4800.0, 3600.0]);
+    harness.state_mut().canvas.as_mut().unwrap().replace(far);
+    harness.run_steps(3);
+    let harbour = canvas_place(&harness, &second);
+    let gap = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let before = gap(canvas_place(&harness, &first), canvas_place(&harness, &alice));
+
+    harness.get_by_label("Settle").click();
+    harness.run_steps(4);
+    let after = gap(canvas_place(&harness, &first), canvas_place(&harness, &alice));
+    assert!(after < before / 4.0, "drawn together: {before} → {after}");
+    assert_eq!(canvas_place(&harness, &second), harbour, "a card with no strings stays");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/canvas-settled.png")).unwrap();
+    }
+
+    harness.get_by_label("Undo Settle").click();
+    harness.run_steps(3);
+    assert_eq!(canvas_place(&harness, &alice), [4800.0, 3600.0]);
+    assert!(harness.query_by_label("Undo Settle").is_none());
+}
+
+#[test]
+fn only_this_shows_a_card_and_what_is_strung_to_it() {
+    let dir = TempDir::new("canvas-only");
+    let (mut harness, _first, alice, _second) = canvas_harness(&dir);
+    let [x, y] = canvas_place(&harness, &alice);
+    let card = on_screen(&harness, [x + 60.0, y + 30.0]);
+    press_at(&mut harness, card, egui::PointerButton::Secondary, 1);
+    harness.get_by_label("Only This and Its Strings").click();
+    harness.run_steps(3);
+    harness.get_by_label("Only Alice and what\u{2019}s strung to it");
+    harness.get_by_label("Untitled");
+    assert!(harness.query_by_label("Harbour").is_none(), "not strung to Alice");
+    // Esc lets go of the card picked, then shows everything again.
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(2);
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    harness.get_by_label("Harbour");
+}
+
+#[test]
+fn hovering_a_string_shows_the_lines_it_stands_for() {
+    let dir = TempDir::new("canvas-lines");
+    let (mut harness, first, alice, second) = canvas_harness(&dir);
+    // Harbour out from under the string to Alice.
+    let mut moved = harness.state().canvas.as_ref().unwrap().data().clone();
+    let [x, y] = moved.places[&first];
+    moved.places.insert(second, [x, y + 240.0]);
+    harness.state_mut().canvas.as_mut().unwrap().replace(moved);
+    harness.run_steps(30);
+    let middle = string_middle(&harness, &first, &alice);
+    harness.event(egui::Event::PointerMoved(middle));
+    harness.run_steps(40);
+    let lines = harness.state().canvas.as_ref().unwrap().lines.clone().expect("lines found for the string");
+    assert_eq!(lines.1, vec![("Untitled".to_owned(), "Then arrived.".to_owned())]);
+    harness.get_by_label("Then arrived.");
+}

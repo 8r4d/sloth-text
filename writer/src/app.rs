@@ -87,6 +87,8 @@ mod split_ui;
 mod strays_ui;
 #[path = "sync_ui.rs"]
 mod sync_ui;
+#[path = "teleprompter_ui.rs"]
+mod teleprompter_ui;
 #[path = "views.rs"]
 mod views;
 use search::{DocResults, Direction};
@@ -335,6 +337,8 @@ pub struct WriterApp {
     /// The Bookends window: open, and what it last read.
     show_bookends: bool,
     bookends: Option<bookends_ui::Bookends>,
+    /// The Teleprompter, while it's showing (see teleprompter_ui.rs).
+    prompter: Option<teleprompter_ui::Prompter>,
     /// Style findings in the open document, and the Style window's figures.
     style: style_ui::StyleCache,
     show_style_window: bool,
@@ -404,6 +408,7 @@ impl WriterApp {
             tracker_notes: false,
             tracker_edit: None,
             show_bookends: false,
+            prompter: None,
             bookends: None,
             style: Default::default(),
             show_style_window: false,
@@ -1414,6 +1419,10 @@ impl WriterApp {
         if self.project.is_some() && pressed(ctx, keys::OPT_CMD, Key::I) {
             self.show_inspector = !self.show_inspector;
         }
+        // ⌥⌘P: the Teleprompter (Esc, in it, leaves).
+        if self.project.is_some() && self.prompter.is_none() && pressed(ctx, keys::OPT_CMD, Key::P) {
+            self.open_teleprompter(ctx);
+        }
         // ⌥⌘F, as in Scrivener (F11 on Windows and Linux): Focus mode. Esc leaves it.
         if self.project.is_some() && ctx.input_mut(|i| i.consume_shortcut(&keys::FOCUS)) {
             self.set_focus_mode(ctx, !self.focus_mode);
@@ -1748,6 +1757,12 @@ impl WriterApp {
             }
             if ui.button("Style\u{2026}").on_hover_text("Clich\u{e9}s, wordy phrases, long sentences, tense slips and more in what's selected, with its reading level and the rhythm of its sentences").clicked() {
                 self.show_style_window = true;
+                ui.close();
+            }
+            let prompter = egui::Button::new("Teleprompter").shortcut_text(sloth_core::keys::shown("\u{2325}\u{2318}P"));
+            if ui.add(prompter).on_hover_text("What's selected, full screen in big text, scrolling at your reading speed: to read aloud or record").clicked() {
+                let ctx = ui.ctx().clone();
+                self.open_teleprompter(&ctx);
                 ui.close();
             }
             if ui.button("Bookends").on_hover_text("The first and last paragraphs of what's selected, side by side: does the ending answer the opening?").clicked() {
@@ -2282,7 +2297,9 @@ impl eframe::App for WriterApp {
             self.add_research_files(self.selected.clone(), dropped);
         }
 
-        if self.focus_mode && self.current().is_some() {
+        if self.prompter.is_some() {
+            self.teleprompter_view(ui);
+        } else if self.focus_mode && self.current().is_some() {
             self.focus_view(ui);
         } else {
             if self.focus_mode {

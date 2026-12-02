@@ -221,6 +221,9 @@ impl WriterApp {
         if self.project.is_none() {
             return "getting-started";
         }
+        if self.prompter.is_some() {
+            return "teleprompter";
+        }
         if self.story_map.is_some() {
             return "story-map";
         }
