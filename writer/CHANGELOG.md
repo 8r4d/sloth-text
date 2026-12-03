@@ -2,6 +2,17 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.32.0
+
+The Lore and your books, kept in step.
+
+- More → From the Lore…: the Lore's characters, places and the rest, to tick and bring into this book as linked copies. In This Scene's + Character (and + Location…) menus have From the Lore… too, which puts them in the scene as well.
+- While a book's open, its linked profiles are kept in step with the Lore: a change in the book goes to the Lore, a change in the Lore comes into the book, and changes in both, in different paragraphs, are both kept.
+- Names and synopses too: rename someone in a book and they're renamed in the Lore, references and all, and the other way round.
+- The same paragraph, name or synopsis changed in both: the profile says so, and Choose… shows the book's beside the Lore's, to keep one (or, for a paragraph, both).
+- A profile the Lore hasn't got: Add to the Lore puts it there and links this copy.
+- Nothing goes to the Lore while it's open on another computer; changes wait until it's closed there.
+
 ## 2.31.0
 
 The Lore: one project for a shared universe's characters and places.
