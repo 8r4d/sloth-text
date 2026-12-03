@@ -2,6 +2,10 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.32.1
+
+- Fixed: a scene with several characters or threads In This Scene made the inspector, and the whole window, wider than the screen, pushing the binder and the text partly out of sight. The names wrap onto the next line now. If the inspector is still wide afterwards, drag its edge back.
+
 ## 2.32.0
 
 The Lore and your books, kept in step.
