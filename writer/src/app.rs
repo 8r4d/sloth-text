@@ -232,6 +232,7 @@ pub struct WriterApp {
     show_discoveries: bool,
     /// Gather into Lore's window, while it's open (see lore_ui.rs).
     gathering: Option<lore_ui::Gathering>,
+    lore_picker: Option<lore_ui::LorePicker>,
     discoveries_done: bool,
     slow_draft: Option<String>,
     /// New Short Story's window, while it's open.
@@ -523,6 +524,7 @@ impl WriterApp {
             discovery: None,
             show_discoveries: false,
             gathering: None,
+            lore_picker: None,
             discoveries_done: false,
             story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
@@ -1842,6 +1844,10 @@ impl WriterApp {
                 self.show_discoveries = true;
                 ui.close();
             }
+            if ui.button("From the Lore\u{2026}").on_hover_text("Bring characters, places and the rest in from your Lore project, as copies linked to it").clicked() {
+                self.start_lore_picker(None, None);
+                ui.close();
+            }
             if ui.button("Gather into Lore\u{2026}").on_hover_text("Bring the characters, places and the rest that your projects share into one Lore project, and link each book's copies to it").clicked() {
                 self.start_gathering();
                 ui.close();
@@ -2416,6 +2422,7 @@ impl eframe::App for WriterApp {
         self.discovery_popup(&ctx);
         self.discoveries_window(&ctx);
         self.gather_window(&ctx);
+        self.lore_picker_window(&ctx);
         self.plan_window(&ctx);
         self.restore_window(&ctx);
         self.style_window(&ctx);

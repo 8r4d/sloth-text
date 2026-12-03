@@ -314,6 +314,40 @@ pub fn base_path(book: &Path, lore_id: &str) -> PathBuf {
     book.join(".sloth").join("lore").join(format!("{lore_id}.md"))
 }
 
+/// Whether a book has this Lore profile already: linked to it, or of the
+/// same kind and title.
+pub fn in_book(book: &Project, copy: &Copy) -> bool {
+    book.profile_items(&copy.kind.id).iter().any(|n| n.meta.lore.as_deref() == Some(copy.id.as_str()) || n.title.eq_ignore_ascii_case(&copy.title))
+}
+
+/// Bring Lore profiles into a book (open or not): each a linked copy, in
+/// its kind's folder (made if the book hasn't got one), with the Lore's
+/// synopsis and the agreed text kept as the base. Returns the new ids.
+pub fn bring_in(book: &mut Project, picked: &[Copy]) -> io::Result<Vec<String>> {
+    let mut out = Vec::new();
+    for copy in picked {
+        let kind = match book.profile_kinds().iter().find(|k| k.id == copy.kind.id) {
+            Some(k) => k.id.clone(),
+            None => book.add_profile_folder(copy.kind.clone())?,
+        };
+        let id = book.add_document(&Place::Into(kind), &copy.title)?;
+        write(book, &id, &copy.text)?;
+        if let Some(mut meta) = book.node(&id).map(|n| n.meta.clone()) {
+            meta.synopsis = copy.synopsis.clone();
+            meta.lore = Some(copy.id.clone());
+            book.set_meta(&id, meta);
+        }
+        let base = base_path(&book.root, &copy.id);
+        if let Some(dir) = base.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        sloth_core::document::write_atomically(&base, copy.text.as_bytes())?;
+        out.push(id);
+    }
+    book.save()?;
+    Ok(out)
+}
+
 /// Rename a profile in a project, its [[references]] everywhere in the
 /// project following.
 fn rename(project: &mut Project, kind: &str, id: &str, title: &str) -> io::Result<()> {
@@ -517,5 +551,19 @@ mod tests {
         // Gathering again finds them linked: nothing new.
         let again = gather(read(&lore_root).unwrap(), read(&book_root).unwrap());
         assert!(again.iter().all(|g| !g.is_new() && !g.differs()), "{again:#?}");
+
+        // Bringing one in from the Lore: a linked copy, here already or not.
+        let mut book = Project::open(&book_root).unwrap();
+        let lore_copies = read(&lore_root).unwrap();
+        assert!(lore_copies.iter().all(|c| in_book(&book, c)), "all here after gathering");
+        project(&d.0.join("lore2"), "Lore", &[("Cara Voss", "A detective.")]);
+        let cara = read(&d.0.join("lore2")).unwrap();
+        assert!(!in_book(&book, &cara[0]));
+        let ids = bring_in(&mut book, &cara).unwrap();
+        let node = book.node(&ids[0]).unwrap();
+        assert_eq!((node.title.as_str(), node.meta.lore.as_deref()), ("Cara Voss", Some(cara[0].id.as_str())));
+        assert_eq!(fs::read_to_string(book.file_path(&ids[0]).unwrap()).unwrap(), "A detective.");
+        assert!(in_book(&book, &cara[0]));
+
     }
 }

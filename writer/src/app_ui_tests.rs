@@ -5831,3 +5831,43 @@ fn gather_into_lore_brings_a_books_characters_in_and_links_them() {
     let book = harness.state().project.as_ref().unwrap();
     assert!(book.profile_items(CHARACTERS).into_iter().all(|n| n.meta.lore.is_some()));
 }
+
+#[test]
+fn a_scene_brings_characters_in_from_the_lore() {
+    use crate::project::CHARACTERS;
+    let (dir, lore_dir) = (TempDir::new("from-lore-book"), TempDir::new("from-lore-lore"));
+    let lore_root = lore_dir.0.clone();
+    let mut lore = Project::create(&lore_root, "Lore Bible").unwrap();
+    for (name, text) in [("Cara Voss", "A detective."), ("Dina Rhoze", "A reporter.")] {
+        let id = lore.add_document(&Place::Into(CHARACTERS.into()), name).unwrap();
+        fs::write(lore.file_path(&id).unwrap(), text).unwrap();
+    }
+    lore.save().unwrap();
+    let cara = lore.profile_items(CHARACTERS)[0].id.clone();
+    let mut book = project(&dir, "Cara knocked.");
+    book.add_document(&Place::Into(CHARACTERS.into()), "Dina Rhoze").unwrap();
+    let scene = book.manifest.binder[0].children[0].id.clone();
+    let mut harness = harness(book);
+    harness.state_mut().settings.lore_root = Some(lore_root.to_string_lossy().into_owned());
+    harness.state_mut().show_inspector = true;
+    harness.state_mut().select(scene.clone());
+    harness.run_steps(3);
+
+    // + Character → From the Lore…: Dina's here already; Cara's not.
+    harness.get_by_label("+ Character").click();
+    harness.run_steps(2);
+    harness.get_by_label("From the Lore\u{2026}").click();
+    harness.run_steps(3);
+    harness.get_by_label("in this book");
+    harness.get_by_label("Cara Voss").click();
+    harness.run_steps(2);
+    harness.get_by_label("Bring In 1, into \u{201c}Untitled\u{201d} too").click();
+    harness.run_steps(3);
+
+    let project = harness.state().project.as_ref().unwrap();
+    let copy = project.profile_items(CHARACTERS).into_iter().find(|n| n.title == "Cara Voss").unwrap();
+    assert_eq!(copy.meta.lore.as_deref(), Some(cara.as_str()));
+    assert_eq!(fs::read_to_string(project.file_path(&copy.id).unwrap()).unwrap(), "A detective.");
+    assert!(project.node(&scene).unwrap().meta.links[CHARACTERS].contains(&copy.id));
+    assert!(harness.state().lore_picker.is_none());
+}

@@ -219,7 +219,7 @@ impl WriterApp {
         if self.story_kit.is_some() {
             return "short-stories";
         }
-        if self.gathering.is_some() {
+        if self.gathering.is_some() || self.lore_picker.is_some() {
             return "lore";
         }
         if self.discovery.is_some() || self.show_discoveries {

@@ -21,6 +21,19 @@ pub(super) struct Gathering {
     done: Option<String>,
 }
 
+/// More → From the Lore… (or + Character → From the Lore… in a scene):
+/// the Lore's profiles, to bring into this book as linked copies.
+pub(super) struct LorePicker {
+    /// Only this kind (from a scene's + menu), or all.
+    kind: Option<String>,
+    /// The scene to put them in too.
+    scene: Option<String>,
+    /// The Lore's profiles, read when the window opened.
+    copies: Vec<lore::Copy>,
+    ticked: Vec<String>,
+    search: String,
+}
+
 /// A project's title from its folder, if it's one of Writer's.
 fn title(root: &Path) -> Option<String> {
     super::projects_ui::title_of(root).map(|(t, _)| t)
@@ -142,6 +155,158 @@ impl WriterApp {
                 self.error = Some(format!("Gathering stopped partway: {e}. Every project was backed up first (\u{201c}before gathering into Lore\u{201d}); restore from those if anything looks wrong."));
             }
         }
+    }
+
+    /// The Lore's profiles to pick from: `kind` only, and into `scene`
+    /// too, if given.
+    pub(super) fn start_lore_picker(&mut self, kind: Option<String>, scene: Option<String>) {
+        let copies = self.lore_root().and_then(|r| lore::read(&r).ok()).unwrap_or_default();
+        self.lore_picker = Some(LorePicker { kind, scene, copies, ticked: Vec::new(), search: String::new() });
+    }
+
+    /// The Lore's folder, if it's set and still a project, and isn't the
+    /// one open.
+    fn lore_root(&self) -> Option<PathBuf> {
+        let root = PathBuf::from(self.settings.lore_root.as_deref()?);
+        let open_here = self.project.as_ref().is_some_and(|p| p.root == root);
+        (!open_here && title(&root).is_some()).then_some(root)
+    }
+
+    pub(super) fn lore_picker_window(&mut self, ctx: &egui::Context) {
+        let Some(picker) = self.lore_picker.as_mut() else { return };
+        let Some(project) = self.project.as_ref() else { return };
+        let lore_name = self.settings.lore_root.as_deref().map(Path::new).and_then(title);
+        let open_here = self.settings.lore_root.as_deref().is_some_and(|l| Path::new(l) == project.root);
+        let mut open = true;
+        let mut bring = false;
+        let mut choose = false;
+        let scene_title = picker.scene.as_deref().and_then(|s| project.node(s)).map(|n| n.title.clone());
+        egui::Window::new("From the Lore")
+            .open(&mut open)
+            .collapsible(false)
+            .default_width(460.0)
+            .default_height(520.0)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(ctx.content_rect().center())
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    match &lore_name {
+                        Some(name) if !open_here => ui.weak(format!("Linked copies from {name}, to keep in step with it")),
+                        Some(_) => ui.weak("This is the Lore: open a book to bring its people in"),
+                        None => ui.weak("Choose your Lore project first"),
+                    };
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| super::about_ui::help_button(ui, "lore"));
+                });
+                if lore_name.is_none() {
+                    ui.add_space(6.0);
+                    if ui.button("Choose the Lore\u{2026}").clicked() {
+                        choose = true;
+                    }
+                    ui.weak("Or More \u{2192} Gather into Lore\u{2026}, which chooses it as it gathers.");
+                    return;
+                }
+                if open_here {
+                    return;
+                }
+                ui.add(egui::TextEdit::singleline(&mut picker.search).hint_text("Find by name").desired_width(f32::INFINITY));
+                ui.separator();
+                let find = picker.search.trim().to_lowercase();
+                let mut kinds: Vec<(String, String)> = Vec::new();
+                for c in &picker.copies {
+                    if picker.kind.as_ref().is_none_or(|k| *k == c.kind.id) && !kinds.iter().any(|(id, _)| *id == c.kind.id) {
+                        kinds.push((c.kind.id.clone(), c.kind.name.clone()));
+                    }
+                }
+                egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(ui.available_height() - 40.0).show(ui, |ui| {
+                    if kinds.is_empty() {
+                        ui.weak("Nothing of this kind in the Lore yet.");
+                    }
+                    for (kind, name) in &kinds {
+                        let shown: Vec<&lore::Copy> =
+                            picker.copies.iter().filter(|c| c.kind.id == *kind && (find.is_empty() || c.title.to_lowercase().contains(&find))).collect();
+                        if shown.is_empty() {
+                            continue;
+                        }
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(name).strong());
+                        for c in shown {
+                            let here = lore::in_book(project, c);
+                            let mut on = here || picker.ticked.contains(&c.id);
+                            ui.horizontal(|ui| {
+                                let check = ui.add_enabled(!here, egui::Checkbox::new(&mut on, RichText::new(&c.title)));
+                                if here {
+                                    ui.label(RichText::new("in this book").small().weak());
+                                } else if check.changed() {
+                                    if on {
+                                        picker.ticked.push(c.id.clone());
+                                    } else {
+                                        picker.ticked.retain(|t| *t != c.id);
+                                    }
+                                }
+                            });
+                            if !c.synopsis.trim().is_empty() {
+                                ui.indent(("lore-syn", &c.id), |ui| ui.label(RichText::new(&c.synopsis).small().weak()));
+                            }
+                        }
+                    }
+                });
+                ui.separator();
+                let n = picker.ticked.len();
+                let label = match (&scene_title, n) {
+                    (_, 0) => "Bring In".to_owned(),
+                    (Some(scene), _) => format!("Bring In {n}, into \u{201c}{scene}\u{201d} too"),
+                    (None, _) => format!("Bring In {n}"),
+                };
+                if ui.add_enabled(n > 0, egui::Button::new(label)).clicked() {
+                    bring = true;
+                }
+            });
+        if choose
+            && let Some(folder) = rfd::FileDialog::new().set_title("The Lore Project").pick_folder()
+            && title(&folder).is_some()
+        {
+            self.settings.lore_root = Some(folder.display().to_string());
+            let (kind, scene) = self.lore_picker.as_ref().map(|p| (p.kind.clone(), p.scene.clone())).unwrap_or_default();
+            self.start_lore_picker(kind, scene);
+            return;
+        }
+        if bring {
+            let now = ctx.input(|i| i.time);
+            self.bring_in_from_lore(now);
+        }
+        if !open {
+            self.lore_picker = None;
+        }
+    }
+
+    /// The ticked ones in, as linked copies (and into the scene, if
+    /// opened from one).
+    fn bring_in_from_lore(&mut self, now: f64) {
+        let Some(picker) = self.lore_picker.take() else { return };
+        let picked: Vec<lore::Copy> = picker.copies.into_iter().filter(|c| picker.ticked.contains(&c.id)).collect();
+        let Some(project) = self.project.as_mut() else { return };
+        let made = match lore::bring_in(project, &picked) {
+            Ok(made) => made,
+            Err(e) => {
+                self.error = Some(format!("Couldn't bring them in from the Lore: {e}"));
+                return;
+            }
+        };
+        if let Some(scene) = &picker.scene
+            && let Some(mut meta) = project.node(scene).map(|n| n.meta.clone())
+        {
+            for (id, copy) in made.iter().zip(&picked) {
+                let list = meta.links.entry(copy.kind.id.clone()).or_default();
+                if !list.contains(id) {
+                    list.push(id.clone());
+                }
+            }
+            project.set_meta(scene, meta);
+        }
+        self.manifest_dirty = true;
+        self.named = None;
+        let n = made.len();
+        self.set_status(format!("Brought {n} in from the Lore"), now);
     }
 
     #[cfg(test)]

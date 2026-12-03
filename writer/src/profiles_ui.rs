@@ -341,9 +341,12 @@ impl WriterApp {
     /// then those named in its text but not in it (`named`, by id) as
     /// fainter suggestions, then + to add one by hand. Returns a profile
     /// to open in the split.
-    pub(super) fn scene_profiles(&self, ui: &mut egui::Ui, meta: &mut Meta, named: &[String]) -> Option<String> {
+    pub(super) fn scene_profiles(&self, ui: &mut egui::Ui, meta: &mut Meta, named: &[String]) -> Option<ScenePick> {
         let Some(project) = &self.project else { return None };
         let mut open = None;
+        let mut from_lore = None;
+        // The Lore, if there's one and this isn't it: for + … From the Lore….
+        let lore = self.settings.lore_root.as_deref().filter(|l| std::path::Path::new(l) != project.root && std::path::Path::new(l).join(crate::project::MANIFEST_FILE).is_file());
         for kind in &project.manifest.profiles {
             let all: Vec<(String, String)> =
                 project.profile_items(&kind.id).into_iter().map(|n| (n.id.clone(), n.title.clone())).collect();
@@ -392,6 +395,13 @@ impl WriterApp {
                             ui.close();
                         }
                     }
+                    if lore.is_some() && !threads {
+                        ui.separator();
+                        if ui.button("From the Lore\u{2026}").on_hover_text("Bring some in from your Lore project, into this book and this scene").clicked() {
+                            from_lore = Some(kind.id.clone());
+                            ui.close();
+                        }
+                    }
                 });
             });
             // The Tracker's notes for this scene: what each one does here.
@@ -429,8 +439,20 @@ impl WriterApp {
                 }
             }
         }
-        open
+        match (open, from_lore) {
+            (Some(id), _) => Some(ScenePick::Open(id)),
+            (None, Some(kind)) => Some(ScenePick::FromLore(kind)),
+            (None, None) => None,
+        }
     }
+}
+
+/// What In This Scene asks the app to do.
+pub(super) enum ScenePick {
+    /// Open this profile in the split.
+    Open(String),
+    /// Bring profiles of this kind in from the Lore, into the scene too.
+    FromLore(String),
 }
 
 /// What was clicked on a pill in In This Scene.

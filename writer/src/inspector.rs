@@ -632,8 +632,10 @@ impl WriterApp {
                     .show(ui, |ui| self.scene_profiles(ui, &mut meta, &named))
                     .body_returned
                     .flatten();
-                if let Some(profile) = open {
-                    self.open_in_split(profile);
+                match open {
+                    Some(super::profiles_ui::ScenePick::Open(profile)) => self.open_in_split(profile),
+                    Some(super::profiles_ui::ScenePick::FromLore(kind)) => self.start_lore_picker(Some(kind), Some(id.clone())),
+                    None => {}
                 }
             }
         }

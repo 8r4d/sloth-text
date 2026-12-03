@@ -18,4 +18,12 @@ Threads stay with their book: they're one story's questions. A project open on a
 
 > If anything looks wrong afterwards, More → Restore from Backup… puts a project back as it was. See [Backups and Restoring](backups).
 
+## Bringing them into a story
+
+For a new story, or someone new to this one: **More → From the Lore…** lists the Lore's characters, places and the rest, by kind. Find them by name, tick the ones you want and **Bring In**. Each comes in as a copy linked to the Lore's, with its synopsis. Ones already in the book are marked **in this book**.
+
+While writing a scene, **+ Character** (or + Location, and so on) in the inspector's In This Scene has **From the Lore…** too: whoever you bring in goes into the scene as well.
+
+The first time, **Choose the Lore…** says which project it is (Gather into Lore remembers it too).
+
 Keeping the Lore and the books in step as you write comes next. See also [Profiles and References](profiles).
