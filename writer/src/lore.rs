@@ -308,6 +308,32 @@ pub struct Gathered {
     pub linked: usize,
 }
 
+/// The name and synopsis a book's copy and the Lore's last agreed on,
+/// beside the text's base (see `base_path`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Agreed {
+    pub title: String,
+    pub synopsis: String,
+}
+
+/// Where a book keeps the agreed name and synopsis for a Lore profile.
+pub fn agreed_path(book: &Path, lore_id: &str) -> PathBuf {
+    book.join(".sloth").join("lore").join(format!("{lore_id}.json"))
+}
+
+pub fn read_agreed(book: &Path, lore_id: &str) -> Option<Agreed> {
+    serde_json::from_str(&fs::read_to_string(agreed_path(book, lore_id)).ok()?).ok()
+}
+
+pub fn write_agreed(book: &Path, lore_id: &str, agreed: &Agreed) -> io::Result<()> {
+    let path = agreed_path(book, lore_id);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let json = serde_json::to_string_pretty(agreed).map_err(io::Error::other)?;
+    sloth_core::document::write_atomically(&path, json.as_bytes())
+}
+
 /// Where a book keeps the text it and Lore last agreed on, for each
 /// profile (by Lore's id): to tell later which side has changed since.
 pub fn base_path(book: &Path, lore_id: &str) -> PathBuf {
@@ -342,6 +368,7 @@ pub fn bring_in(book: &mut Project, picked: &[Copy]) -> io::Result<Vec<String>> 
             fs::create_dir_all(dir)?;
         }
         sloth_core::document::write_atomically(&base, copy.text.as_bytes())?;
+        write_agreed(&book.root.clone(), &copy.id, &Agreed { title: copy.title.clone(), synopsis: copy.synopsis.clone() })?;
         out.push(id);
     }
     book.save()?;
@@ -370,7 +397,7 @@ pub fn add_to_lore(lore_root: &Path, copy: &Copy) -> io::Result<String> {
 
 /// Rename a profile in a project, its [[references]] everywhere in the
 /// project following.
-fn rename(project: &mut Project, kind: &str, id: &str, title: &str) -> io::Result<()> {
+pub fn rename(project: &mut Project, kind: &str, id: &str, title: &str) -> io::Result<()> {
     if project.node(id).is_some_and(|n| n.title == title) {
         return Ok(());
     }
@@ -460,6 +487,7 @@ pub fn apply(lore_root: &Path, groups: &[Group]) -> io::Result<Gathered> {
                     fs::create_dir_all(dir)?;
                 }
                 sloth_core::document::write_atomically(&base, text.as_bytes())?;
+                write_agreed(&root, lore_id, &Agreed { title: g.title.clone(), synopsis: g.synopsis.clone() })?;
                 done.linked += 1;
             }
         }
@@ -669,6 +697,31 @@ pub enum Step {
     Clash(Vec<Piece>),
 }
 
+/// Where a name or synopsis stands: like `Step`, for one line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Field {
+    Agreed,
+    FromLore(String),
+    ToLore(String),
+    /// Changed differently on both sides: the book's and the Lore's.
+    Clash(String, String),
+}
+
+/// Compare a name or synopsis. With no base (a copy linked before these
+/// were kept), the Lore's is taken: it's the record.
+pub fn field(base: Option<&str>, book: &str, lore: &str) -> Field {
+    let same = |a: &str, b: &str| a.trim() == b.trim();
+    if same(book, lore) {
+        return Field::Agreed;
+    }
+    match base {
+        Some(base) if same(book, base) => Field::FromLore(lore.trim().to_owned()),
+        Some(base) if same(lore, base) => Field::ToLore(book.trim().to_owned()),
+        Some(_) => Field::Clash(book.trim().to_owned(), lore.trim().to_owned()),
+        None => Field::FromLore(lore.trim().to_owned()),
+    }
+}
+
 /// Compare a book's copy with the Lore's, against the base (`None`: not
 /// known, so any difference is a clash, of the whole).
 pub fn step(base: Option<&str>, book: &str, lore: &str) -> Step {
@@ -731,6 +784,15 @@ mod tests {
         assert_eq!(step(Some(base), lore, base), Step::ToLore(lore.into()));
         // The same change on both: in step.
         assert_eq!(step(Some(base), lore, lore), Step::Agreed);
+    }
+
+    #[test]
+    fn names_and_synopses_go_the_same_way() {
+        assert_eq!(field(Some("Dina"), "Dina", "Dina"), Field::Agreed);
+        assert_eq!(field(Some("Dina"), "Dina", "Dina Rhoze"), Field::FromLore("Dina Rhoze".into()));
+        assert_eq!(field(Some("Dina"), "Dina R.", "Dina"), Field::ToLore("Dina R.".into()));
+        assert_eq!(field(Some("Dina"), "Dina R.", "Dina Rhoze"), Field::Clash("Dina R.".into(), "Dina Rhoze".into()));
+        assert_eq!(field(None, "Dina R.", "Dina Rhoze"), Field::FromLore("Dina Rhoze".into()), "the Lore's, with no base");
     }
 
     #[test]

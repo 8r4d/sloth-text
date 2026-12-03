@@ -5940,3 +5940,56 @@ fn a_books_linked_profiles_keep_in_step_with_the_lore() {
     let in_lore = lore.profile_items(CHARACTERS).into_iter().find(|n| n.title == "Teah Clay").unwrap().id.clone();
     assert_eq!(harness.state().project.as_ref().unwrap().node(&teah).unwrap().meta.lore.as_deref(), Some(in_lore.as_str()));
 }
+
+#[test]
+fn names_and_synopses_keep_in_step_with_the_lore_too() {
+    use crate::project::CHARACTERS;
+    let (dir, lore_dir) = (TempDir::new("in-step-names-book"), TempDir::new("in-step-names-lore"));
+    let mut lore = Project::create(&lore_dir.0, "Lore Bible").unwrap();
+    let wilcox = lore.add_document(&Place::Into(CHARACTERS.into()), "Duke Wilcox").unwrap();
+    fs::write(lore.file_path(&wilcox).unwrap(), "A cook.").unwrap();
+    lore.save().unwrap();
+    let mut book = project(&dir, "[[Duke Wilcox]] waved.");
+    let scene = book.manifest.binder[0].children[0].id.clone();
+    let duke = crate::lore::bring_in(&mut book, &crate::lore::read(&lore_dir.0).unwrap()).unwrap().remove(0);
+    let mut harness = harness(book);
+    harness.state_mut().settings.lore_root = Some(lore_dir.0.to_string_lossy().into_owned());
+    let step = |h: &mut Harness<'static, WriterApp>| {
+        h.state_mut().keep_in_step(0.0, true);
+        h.state_mut().save_all();
+        h.run_steps(2);
+    };
+    let in_lore = || Project::open(&lore_dir.0).unwrap().node(&wilcox).cloned().unwrap();
+    let here = |h: &Harness<'static, WriterApp>| h.state().project.as_ref().unwrap().node(&duke).cloned().unwrap();
+
+    // Renamed in the Lore: renamed here, references and all.
+    let mut lore = Project::open(&lore_dir.0).unwrap();
+    crate::lore::rename(&mut lore, CHARACTERS, &wilcox, "Duke Watanabe").unwrap();
+    lore.save().unwrap();
+    step(&mut harness);
+    assert_eq!(here(&harness).title, "Duke Watanabe");
+    assert_eq!(harness.state().document_text(&scene).unwrap(), "[[Duke Watanabe]] waved.");
+
+    // A synopsis written here: into the Lore.
+    harness.state_mut().change_meta_for_test(&duke, |m| m.synopsis = "Runs the diner.".into());
+    step(&mut harness);
+    assert_eq!(in_lore().meta.synopsis, "Runs the diner.");
+
+    // Renamed differently on both sides: asked; the Lore's kept.
+    let mut lore = Project::open(&lore_dir.0).unwrap();
+    crate::lore::rename(&mut lore, CHARACTERS, &wilcox, "Duke T. Watanabe").unwrap();
+    lore.save().unwrap();
+    harness.state_mut().apply(BinderAction::FinishRename { id: duke.clone(), title: "Old Duke".into() });
+    step(&mut harness);
+    harness.state_mut().select(duke.clone());
+    harness.run_steps(3);
+    harness.get_by_label("Choose\u{2026}").click();
+    harness.run_steps(3);
+    harness.get_by_label("The Lore: Duke T. Watanabe");
+    harness.get_by_label("Keep These, Here and in the Lore").click();
+    harness.run_steps(3);
+    assert_eq!((here(&harness).title, in_lore().title), ("Duke T. Watanabe".to_owned(), "Duke T. Watanabe".to_owned()));
+    // And in step after.
+    step(&mut harness);
+    harness.get_by_label_contains("From the Lore \u{b7} in step");
+}

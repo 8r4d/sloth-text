@@ -33,7 +33,8 @@ Write about them wherever you are: in the Lore or in a book. While a book is ope
 - **Changed in the book**: it goes to the Lore.
 - **Changed in the Lore**: it comes into the book.
 - **Changed in both, in different paragraphs**: both changes are kept, in both.
-- **The same paragraph changed in both**: Writer doesn't guess. The profile says so (and a note at the top), with **Choose…**: each paragraph that clashed, the book's beside the Lore's, to keep one or both. What you keep goes to both.
+- **Its name and synopsis** go the same way: rename someone in a book and they're renamed in the Lore (references to them too), and the other way round.
+- **The same paragraph (or name, or synopsis) changed in both**: Writer doesn't guess. The profile says so (and a note at the top), with **Choose…**: each paragraph that clashed, the book's beside the Lore's, to keep one or both (a name or synopsis: one or the other). What you keep goes to both.
 
 A linked profile says **From the Lore · in step** under its kind. If the Lore is open on another computer, changes wait until it's closed there.
 

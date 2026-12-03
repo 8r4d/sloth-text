@@ -41,7 +41,7 @@ pub(super) enum LoreState {
     /// Changed here, waiting for the Lore to be closed elsewhere.
     Waiting,
     /// Changed here and there in the same place: to choose.
-    Clash(Vec<lore::Piece>),
+    Clash(Box<Conflict>),
     /// The Lore hasn't got it any more.
     Gone,
 }
@@ -64,11 +64,29 @@ pub(super) enum Keep {
     Both,
 }
 
+/// What a profile's book copy and the Lore's changed in the same place:
+/// its text's paragraphs (none, if the text's in step), its name, its
+/// synopsis (the book's and the Lore's).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Conflict {
+    pieces: Vec<lore::Piece>,
+    title: Option<(String, String)>,
+    synopsis: Option<(String, String)>,
+}
+
+impl Conflict {
+    fn is_some(&self) -> bool {
+        !self.pieces.is_empty() || self.title.is_some() || self.synopsis.is_some()
+    }
+}
+
 /// A clash being settled.
 pub(super) struct Resolving {
     id: String,
-    pieces: Vec<lore::Piece>,
+    conflict: Conflict,
     choices: Vec<Keep>,
+    title: Keep,
+    synopsis: Keep,
 }
 
 fn write_base(path: &Path, text: &str) -> std::io::Result<()> {
@@ -371,39 +389,49 @@ impl WriterApp {
         let Some(lore_root) = self.lore_root() else { return };
         let Some(project) = &self.project else { return };
         let book_root = project.root.clone();
-        let linked: Vec<(String, String, String)> = project
+        // (book id, Lore id, name, synopsis)
+        let linked: Vec<(String, String, String, String)> = project
             .profile_kinds()
             .iter()
             .flat_map(|k| project.profile_items(&k.id))
-            .filter_map(|n| Some((n.id.clone(), n.meta.lore.clone()?, n.title.clone())))
+            .filter_map(|n| Some((n.id.clone(), n.meta.lore.clone()?, n.title.clone(), n.meta.synopsis.clone())))
             .collect();
         if linked.is_empty() {
             return;
         }
-        let Ok(lore) = crate::project::Project::open(&lore_root) else { return };
+        let Ok(mut lore) = crate::project::Project::open(&lore_root) else { return };
         let can_send = !matches!(crate::lock::holder(&lore_root), crate::lock::Holder::Other(_));
         let (mut came, mut went, mut new_clashes) = (0, 0, Vec::new());
         let mut states = std::collections::HashMap::new();
-        for (id, lore_id, title) in linked {
+        // Names and synopses to change, here and in the Lore, and what's
+        // agreed once they are.
+        let (mut renames_here, mut synopses_here) = (Vec::new(), Vec::new());
+        let (mut renames_there, mut synopses_there) = (Vec::new(), Vec::new());
+        let mut agreed_now = Vec::new();
+        for (id, lore_id, title, synopsis) in linked {
             let Some(lore_path) = lore.file_path(&lore_id).filter(|p| p.is_file()) else {
                 states.insert(id, LoreState::Gone);
                 continue;
             };
+            let Some(lore_node) = lore.node(&lore_id) else { continue };
+            let (lore_title, lore_synopsis) = (lore_node.title.clone(), lore_node.meta.synopsis.clone());
             let (Some(book_text), Ok(lore_text)) = (self.document_text(&id), std::fs::read_to_string(&lore_path)) else { continue };
+            let (mut from, mut to, mut waiting) = (false, false, false);
+            let mut clash = Conflict::default();
+
+            // The text.
             let base_path = lore::base_path(&book_root, &lore_id);
             let base = std::fs::read_to_string(&base_path).ok();
-            let state = match lore::step(base.as_deref(), &book_text, &lore_text) {
+            match lore::step(base.as_deref(), &book_text, &lore_text) {
                 lore::Step::Agreed => {
                     if base.as_deref() != Some(book_text.as_str()) {
                         let _ = write_base(&base_path, &book_text);
                     }
-                    LoreState::InStep
                 }
                 lore::Step::FromLore(text) => {
                     self.set_book_text(&id, &text);
                     let _ = write_base(&base_path, &text);
-                    came += 1;
-                    LoreState::InStep
+                    from = true;
                 }
                 lore::Step::ToLore(text) | lore::Step::Merged(text) if can_send => {
                     if text != book_text {
@@ -411,21 +439,106 @@ impl WriterApp {
                     }
                     if sloth_core::document::write_atomically(&lore_path, text.as_bytes()).is_ok() {
                         let _ = write_base(&base_path, &text);
-                        went += 1;
-                        LoreState::InStep
+                        to = true;
                     } else {
-                        LoreState::Waiting
+                        waiting = true;
                     }
                 }
-                lore::Step::ToLore(_) | lore::Step::Merged(_) => LoreState::Waiting,
-                lore::Step::Clash(pieces) => {
-                    if !matches!(self.lore_states.get(&id), Some(LoreState::Clash(_))) {
-                        new_clashes.push(title);
-                    }
-                    LoreState::Clash(pieces)
+                lore::Step::ToLore(_) | lore::Step::Merged(_) => waiting = true,
+                lore::Step::Clash(pieces) => clash.pieces = pieces,
+            }
+
+            // The name and synopsis.
+            let agreed = lore::read_agreed(&book_root, &lore_id);
+            let mut next = lore::Agreed { title: title.clone(), synopsis: synopsis.clone() };
+            match lore::field(agreed.as_ref().map(|a| a.title.as_str()), &title, &lore_title) {
+                lore::Field::Agreed => {}
+                lore::Field::FromLore(t) => {
+                    renames_here.push((id.clone(), t.clone()));
+                    next.title = t;
+                    from = true;
                 }
+                lore::Field::ToLore(t) if can_send => {
+                    renames_there.push((lore_id.clone(), t));
+                    to = true;
+                }
+                lore::Field::ToLore(_) => waiting = true,
+                lore::Field::Clash(b, l) => {
+                    clash.title = Some((b, l));
+                    next.title = agreed.as_ref().map(|a| a.title.clone()).unwrap_or_default();
+                }
+            }
+            match lore::field(agreed.as_ref().map(|a| a.synopsis.as_str()), &synopsis, &lore_synopsis) {
+                lore::Field::Agreed => {}
+                lore::Field::FromLore(t) => {
+                    synopses_here.push((id.clone(), t.clone()));
+                    next.synopsis = t;
+                    from = true;
+                }
+                lore::Field::ToLore(t) if can_send => {
+                    synopses_there.push((lore_id.clone(), t));
+                    to = true;
+                }
+                lore::Field::ToLore(_) => waiting = true,
+                lore::Field::Clash(b, l) => {
+                    clash.synopsis = Some((b, l));
+                    next.synopsis = agreed.as_ref().map(|a| a.synopsis.clone()).unwrap_or_default();
+                }
+            }
+            if !waiting && agreed.as_ref() != Some(&next) {
+                agreed_now.push((lore_id.clone(), next));
+            }
+            came += usize::from(from);
+            went += usize::from(to);
+            let state = if clash.is_some() {
+                if !matches!(self.lore_states.get(&id), Some(LoreState::Clash(_))) {
+                    new_clashes.push(title);
+                }
+                LoreState::Clash(Box::new(clash))
+            } else if waiting {
+                LoreState::Waiting
+            } else {
+                LoreState::InStep
             };
             states.insert(id, state);
+        }
+
+        // Names and synopses into the Lore, in one go.
+        if !renames_there.is_empty() || !synopses_there.is_empty() {
+            let mut sent = || -> std::io::Result<()> {
+                for (lore_id, t) in &renames_there {
+                    let kind = lore.profile_of(lore_id).map(|k| k.id.clone()).unwrap_or_default();
+                    lore::rename(&mut lore, &kind, lore_id, t)?;
+                }
+                for (lore_id, t) in &synopses_there {
+                    if let Some(mut meta) = lore.node(lore_id).map(|n| n.meta.clone()) {
+                        meta.synopsis = t.clone();
+                        lore.set_meta(lore_id, meta);
+                    }
+                }
+                lore.save()
+            };
+            if let Err(e) = sent() {
+                self.error = Some(format!("Couldn't keep the Lore in step: {e}"));
+                agreed_now.clear();
+            }
+        }
+        // And here.
+        for (id, t) in synopses_here {
+            if let Some(project) = self.project.as_mut()
+                && let Some(mut meta) = project.node(&id).map(|n| n.meta.clone())
+            {
+                meta.synopsis = t;
+                project.set_meta(&id, meta);
+                self.manifest_dirty = true;
+            }
+        }
+        for (id, t) in renames_here {
+            self.profile_name.remove(&id);
+            self.apply(super::BinderAction::FinishRename { id, title: t });
+        }
+        for (lore_id, agreed) in agreed_now {
+            let _ = lore::write_agreed(&book_root, &lore_id, &agreed);
         }
         self.lore_states = states;
         if came + went > 0 {
@@ -507,6 +620,7 @@ impl WriterApp {
             Ok(lore_id) => {
                 let book_root = copy.root.clone();
                 let _ = write_base(&lore::base_path(&book_root, &lore_id), &text);
+                let _ = lore::write_agreed(&book_root, &lore_id, &lore::Agreed { title: copy.title.clone(), synopsis: copy.synopsis.clone() });
                 if let Some(project) = self.project.as_mut()
                     && let Some(mut meta) = project.node(id).map(|n| n.meta.clone())
                 {
@@ -523,9 +637,9 @@ impl WriterApp {
 
     /// Choose…: the clash in a profile, to settle.
     pub(super) fn start_resolving(&mut self, id: &str) {
-        if let Some(LoreState::Clash(pieces)) = self.lore_states.get(id) {
-            let clashes = pieces.iter().filter(|p| matches!(p, lore::Piece::Clash { .. })).count();
-            self.lore_resolving = Some(Resolving { id: id.to_owned(), pieces: pieces.clone(), choices: vec![Keep::Lore; clashes] });
+        if let Some(LoreState::Clash(c)) = self.lore_states.get(id) {
+            let clashes = c.pieces.iter().filter(|p| matches!(p, lore::Piece::Clash { .. })).count();
+            self.lore_resolving = Some(Resolving { id: id.to_owned(), conflict: (**c).clone(), choices: vec![Keep::Lore; clashes], title: Keep::Lore, synopsis: Keep::Lore });
         }
     }
 
@@ -547,8 +661,19 @@ impl WriterApp {
                 });
                 ui.separator();
                 egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(ui.available_height() - 40.0).show(ui, |ui| {
+                    // A name or synopsis: one or the other.
+                    for (label, pair, choice) in [("Name", &r.conflict.title, &mut r.title), ("Synopsis", &r.conflict.synopsis, &mut r.synopsis)] {
+                        let Some((book, lore)) = pair else { continue };
+                        ui.label(RichText::new(label).small().weak());
+                        ui.columns(2, |cols| {
+                            cols[0].radio_value(choice, Keep::Book, RichText::new(format!("This book: {book}")));
+                            cols[1].radio_value(choice, Keep::Lore, RichText::new(format!("The Lore: {lore}")));
+                        });
+                        ui.add_space(6.0);
+                        ui.separator();
+                    }
                     let mut n = 0;
-                    for piece in &r.pieces {
+                    for piece in &r.conflict.pieces {
                         match piece {
                             lore::Piece::Same(paras) => {
                                 for p in paras {
@@ -586,28 +711,66 @@ impl WriterApp {
         }
     }
 
-    /// The choices made: the text, to the book and the Lore.
+    /// The choices made: to the book and the Lore, and agreed.
     fn finish_resolving(&mut self) {
         let Some(r) = self.lore_resolving.take() else { return };
-        let text = lore::settle(&r.pieces, |i, book, lore| match r.choices[i] {
-            Keep::Book => book.to_vec(),
-            Keep::Lore => lore.to_vec(),
-            Keep::Both => [book, lore].concat(),
-        });
         let Some(lore_root) = self.lore_root() else { return };
         if let crate::lock::Holder::Other(lock) = crate::lock::holder(&lore_root) {
             self.error = Some(format!("The Lore is open on {}. Close it there, then choose again.", lock.host));
             return;
         }
-        let Some(lore_id) = self.project.as_ref().and_then(|p| p.node(&r.id)).and_then(|n| n.meta.lore.clone()) else { return };
-        let Some(lore_path) = crate::project::Project::open(&lore_root).ok().and_then(|l| l.file_path(&lore_id)) else { return };
-        self.set_book_text(&r.id, &text);
-        if let Err(e) = sloth_core::document::write_atomically(&lore_path, text.as_bytes()) {
+        let Some(node) = self.project.as_ref().and_then(|p| p.node(&r.id)) else { return };
+        let Some(lore_id) = node.meta.lore.clone() else { return };
+        let (book_title, book_synopsis) = (node.title.clone(), node.meta.synopsis.clone());
+        let Ok(mut lore) = crate::project::Project::open(&lore_root) else { return };
+        let Some(lore_path) = lore.file_path(&lore_id) else { return };
+        let book_root = self.project.as_ref().map(|p| p.root.clone()).unwrap_or_default();
+        let pick = |keep: Keep, pair: &Option<(String, String)>, mine: &str| match (pair, keep) {
+            (Some((b, _)), Keep::Book) => b.clone(),
+            (Some((_, l)), _) => l.clone(),
+            (None, _) => mine.to_owned(),
+        };
+        let title = pick(r.title, &r.conflict.title, &book_title);
+        let synopsis = pick(r.synopsis, &r.conflict.synopsis, &book_synopsis);
+        // The text, if it clashed.
+        if !r.conflict.pieces.is_empty() {
+            let text = lore::settle(&r.conflict.pieces, |i, book, lore| match r.choices[i] {
+                Keep::Book => book.to_vec(),
+                Keep::Lore => lore.to_vec(),
+                Keep::Both => [book, lore].concat(),
+            });
+            self.set_book_text(&r.id, &text);
+            if let Err(e) = sloth_core::document::write_atomically(&lore_path, text.as_bytes()) {
+                self.error = Some(format!("Couldn't save it to the Lore: {e}"));
+                return;
+            }
+            let _ = write_base(&lore::base_path(&book_root, &lore_id), &text);
+        }
+        // The name and synopsis, both sides.
+        let kind = lore.profile_of(&lore_id).map(|k| k.id.clone()).unwrap_or_default();
+        let there = lore::rename(&mut lore, &kind, &lore_id, &title).and_then(|()| {
+            if let Some(mut meta) = lore.node(&lore_id).map(|n| n.meta.clone()) {
+                meta.synopsis = synopsis.clone();
+                lore.set_meta(&lore_id, meta);
+            }
+            lore.save()
+        });
+        if let Err(e) = there {
             self.error = Some(format!("Couldn't save it to the Lore: {e}"));
             return;
         }
-        let book_root = self.project.as_ref().map(|p| p.root.clone()).unwrap_or_default();
-        let _ = write_base(&lore::base_path(&book_root, &lore_id), &text);
+        if let Some(project) = self.project.as_mut()
+            && let Some(mut meta) = project.node(&r.id).map(|n| n.meta.clone())
+        {
+            meta.synopsis = synopsis.clone();
+            project.set_meta(&r.id, meta);
+            self.manifest_dirty = true;
+        }
+        if title != book_title {
+            self.profile_name.remove(&r.id);
+            self.apply(super::BinderAction::FinishRename { id: r.id.clone(), title: title.clone() });
+        }
+        let _ = lore::write_agreed(&book_root, &lore_id, &lore::Agreed { title, synopsis });
         self.lore_states.insert(r.id.clone(), LoreState::InStep);
     }
 
