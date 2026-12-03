@@ -5993,3 +5993,38 @@ fn names_and_synopses_keep_in_step_with_the_lore_too() {
     step(&mut harness);
     harness.get_by_label_contains("From the Lore \u{b7} in step");
 }
+
+#[test]
+fn in_this_scenes_pills_wrap_inside_the_inspector() {
+    use crate::project::{CHARACTERS, THREADS};
+    let dir = TempDir::new("pills-wrap");
+    let mut p = project(&dir, "Skyla read.");
+    let scene = p.manifest.binder[0].children[0].id.clone();
+    let kind = crate::project::profile_presets().into_iter().map(|(k, _)| k).find(|k| k.id == THREADS).unwrap();
+    p.add_profile_folder(kind).unwrap();
+    let mut meta = p.node(&scene).unwrap().meta.clone();
+    for name in ["Animals of the Sparking", "Dead kids", "Paranormal Weirdness", "Who sank the ferry?", "The letter nobody sent"] {
+        let id = p.add_document(&Place::Into(THREADS.into()), name).unwrap();
+        meta.links.entry(THREADS.into()).or_default().push(id);
+    }
+    for name in ["Skyla Eaton", "Dark", "Ciya Raybeck", "Johla Raybeck"] {
+        let id = p.add_document(&Place::Into(CHARACTERS.into()), name).unwrap();
+        meta.links.entry(CHARACTERS.into()).or_default().push(id);
+    }
+    p.set_meta(&scene, meta);
+    let mut harness = harness(p);
+    harness.state_mut().show_inspector = true;
+    harness.state_mut().select(scene);
+    harness.run_steps(4);
+    // Every pill inside the window: they wrap, rather than pushing the
+    // inspector (and everything with it) wider than the window.
+    for name in ["Paranormal Weirdness", "The letter nobody sent", "Johla Raybeck"] {
+        let rect = harness.get_by_label(name).rect();
+        assert!(rect.right() <= 1000.0 && rect.left() >= 0.0, "{name} at {rect:?}");
+    }
+    let doc = harness.get_by_label("Document text").rect();
+    assert!(doc.left() >= 0.0, "the editor's still on screen: {doc:?}");
+    // Nor the inspector made wider than it was (about 280 of the 1,000).
+    let inspector = harness.get_by_label("Synopsis").rect();
+    assert!(inspector.left() > 650.0, "the inspector's widened: {inspector:?}");
+}

@@ -400,7 +400,13 @@ impl WriterApp {
             ui.horizontal_wrapped(|ui| {
                 for (id, title) in all.iter().filter(|(id, _)| linked.contains(id)) {
                     // A thread: whether the scene opens it, moves it along or closes it.
-                    match scene_pill(ui, meta, id, title, threads) {
+                    let label = match meta.threads.get(id).filter(|_| threads) {
+                        Some(crate::project::ThreadMark::Opens) => format!("Opens: {title}"),
+                        Some(crate::project::ThreadMark::Closes) => format!("Closes: {title}"),
+                        _ => title.clone(),
+                    };
+                    let parts: &[&str] = if threads { &[&label, "\u{25bc}", "\u{d7}"] } else { &[&label, "\u{d7}"] };
+                    match wrapping(ui, ("scene-pill", id), parts, |ui| scene_pill(ui, meta, id, title, threads)) {
                         Some(Pill::Open) => open = Some(id.clone()),
                         Some(Pill::Remove) => remove = Some(id.clone()),
                         None => {}
@@ -410,7 +416,7 @@ impl WriterApp {
                 let suggested: Vec<&(String, String)> =
                     all.iter().filter(|(id, _)| named.contains(id) && !linked.contains(id) && !meta.dismissed.contains(id)).collect();
                 for (id, title) in &suggested {
-                    match suggestion_pill(ui, title) {
+                    match wrapping(ui, ("suggestion-pill", id), &[title, "+", "\u{d7}"], |ui| suggestion_pill(ui, title)) {
                         Some(Suggestion::Open) => open = Some(id.clone()),
                         Some(Suggestion::Add) => add_named.push(id.clone()),
                         Some(Suggestion::Dismiss) => meta.dismissed.push(id.clone()),
@@ -493,6 +499,34 @@ pub(super) enum ScenePick {
     Open(String),
     /// Bring profiles of this kind in from the Lore, into the scene too.
     FromLore(String),
+}
+
+/// A pill (a group of buttons in a frame) in a wrapping row. A row wraps
+/// before a widget only when it knows the widget's width beforehand, and
+/// a group's isn't known until it's drawn; so each pill asks for the room
+/// it took last frame, and goes onto the next line when that won't fit,
+/// rather than running past the panel's edge (and making the panel, and
+/// the window, wider).
+/// The first time, before it's been drawn, its width is worked out from
+/// its words (`parts`: each button's text), a little over rather than under.
+fn wrapping<R>(ui: &mut egui::Ui, key: impl std::hash::Hash + std::fmt::Debug, parts: &[&str], add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let key = egui::Id::unique(key);
+    let guess = || {
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let words: f32 = parts.iter().map(|p| ui.fonts_mut(|f| f.layout_no_wrap((*p).to_owned(), font.clone(), egui::Color32::WHITE).size().x)).sum();
+        // Each button's padding and the space after it, the dividers, the frame.
+        let each = 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x + 8.0;
+        words + each * parts.len() as f32 + 14.0
+    };
+    let width = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or_else(guess).min(ui.max_rect().width());
+    let height = ui.spacing().interact_size.y;
+    let shown = ui.allocate_ui_with_layout(egui::vec2(width, height), egui::Layout::left_to_right(egui::Align::Center), add);
+    let took = shown.response.rect.width();
+    if (took - width).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(key, took));
+        ui.ctx().request_repaint();
+    }
+    shown.inner
 }
 
 /// What was clicked on a pill in In This Scene.
