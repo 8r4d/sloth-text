@@ -130,6 +130,9 @@ pub struct WriterSettings {
     pub slow_pages_goal: u32,
     /// The Slow Pages project's folder, once it's made.
     pub slow_pages_root: Option<String>,
+    /// The Lore: the project kept as the record of a shared universe's
+    /// characters and places (see lore.rs), on this computer.
+    pub lore_root: Option<String>,
     /// The Teleprompter's speed in words a minute, text size, whether it's
     /// mirrored and whether it shows notes as cues (see teleprompter.rs).
     pub prompter_wpm: u32,
@@ -184,6 +187,7 @@ impl Default for WriterSettings {
             slow_pages: !cfg!(test),
             slow_pages_goal: crate::slow_pages::DEFAULT_GOAL,
             slow_pages_root: None,
+            lore_root: None,
             prompter_wpm: crate::teleprompter::DEFAULT_WPM,
             prompter_size: crate::teleprompter::DEFAULT_SIZE,
             prompter_mirror: false,

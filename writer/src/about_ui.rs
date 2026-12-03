@@ -219,6 +219,9 @@ impl WriterApp {
         if self.story_kit.is_some() {
             return "short-stories";
         }
+        if self.gathering.is_some() {
+            return "lore";
+        }
         if self.discovery.is_some() || self.show_discoveries {
             return "discovery-notes";
         }

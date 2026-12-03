@@ -2,6 +2,15 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.31.0
+
+The Lore: one project for a shared universe's characters and places.
+
+- More → Gather into Lore…: choose the project that's your Lore and the books to gather from. Profiles of the same kind and name (or Also known as) are brought together: the Lore's text is kept, a book's one-line version becomes the synopsis, and a version that says more is added at the end with where it came from. Profiles only the books have go into the Lore.
+- Look it over first: untick any, choose what happens to each version, and use Same as… for one character by two names (references in the text follow the name kept).
+- Every project is backed up first ("before gathering into Lore"). Each book's copies are replaced by the Lore's and linked to it, ready for keeping them in step as you write, which comes next.
+- A new page in the Guide: The Lore.
+
 ## 2.30.0
 
 Planning as you write: suggestions, discovery notes, a rolling outline.

@@ -5778,3 +5778,56 @@ fn planning_marks_scenes_and_the_views_filter_by_it() {
     harness.run_steps(2);
     assert_eq!(planning(&harness, &second), None);
 }
+
+// ----- the Lore ----------------------------------------------------------------------
+
+#[test]
+fn gather_into_lore_brings_a_books_characters_in_and_links_them() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("gather-lore");
+    let (lore_root, book_root, backups) = (dir.0.join("lore"), dir.0.join("book"), dir.0.join("backups"));
+    let make = |root: &std::path::Path, title: &str, people: &[(&str, &str)]| {
+        let mut p = Project::create(root, title).unwrap();
+        for (name, text) in people {
+            let id = p.add_document(&Place::Into(CHARACTERS.into()), name).unwrap();
+            fs::write(p.file_path(&id).unwrap(), text).unwrap();
+        }
+        p.save().unwrap();
+    };
+    make(&lore_root, "Lore Bible", &[("Dina Rhoze", "Dina Rhoze is a political reporter.\n\nA long story."), ("Duke Wilcox", "A cook.\n\nHe runs the diner.")]);
+    make(&book_root, "Underfoot", &[("Dina Rhoze", "A political columnist."), ("Duke Watanabe", "A cook."), ("Teah Clay", "A miner.")]);
+    // The book is the one open.
+    let mut harness = harness(Project::open(&book_root).unwrap());
+    harness.state_mut().settings.auto_backup_folder = Some(backups.to_string_lossy().into_owned());
+    harness.state_mut().gathering_for_test(lore_root.clone(), std::slice::from_ref(&book_root));
+    harness.run_steps(2);
+    harness.get_by_label("Look for What They Share").click();
+    harness.run_steps(2);
+    harness.get_by_label("In the Lore and in the books (1)");
+    harness.get_by_label("New to the Lore (2)");
+    harness.get_by_label("The Lore's text kept; Underfoot's line becomes its synopsis");
+
+    // Watanabe is Wilcox, by that name.
+    {
+        let groups = harness.state_mut().gathered_groups().unwrap();
+        let (wilcox, watanabe) = (groups.iter().position(|g| g.title == "Duke Wilcox").unwrap(), groups.iter().position(|g| g.title == "Duke Watanabe").unwrap());
+        let into = crate::lore::join(groups, wilcox, watanabe);
+        groups[into].title = "Duke Watanabe".into();
+    }
+    harness.run_steps(2);
+    harness.get_by_label("Gather 3").click();
+    harness.run_steps(4);
+    harness.get_by_label_contains("Done. The Lore has 1 new and 2 brought up to date; 3 copies in 1 book replaced");
+
+    // Backed up first; the book open again.
+    let zips = fs::read_dir(&backups).unwrap().flatten().flat_map(|d| fs::read_dir(d.path()).unwrap().flatten());
+    let before = zips.filter(|z| z.file_name().to_string_lossy().contains("before gathering into Lore")).count();
+    assert_eq!(before, 2, "the Lore and the book");
+    assert_eq!(harness.state().project.as_ref().unwrap().root, book_root);
+    assert_eq!(harness.state().settings.lore_root.as_deref(), Some(lore_root.to_string_lossy().as_ref()));
+    let lore = Project::open(&lore_root).unwrap();
+    let names: Vec<&str> = lore.profile_items(CHARACTERS).into_iter().map(|n| n.title.as_str()).collect();
+    assert_eq!(names, ["Dina Rhoze", "Duke Watanabe", "Teah Clay"]);
+    let book = harness.state().project.as_ref().unwrap();
+    assert!(book.profile_items(CHARACTERS).into_iter().all(|n| n.meta.lore.is_some()));
+}

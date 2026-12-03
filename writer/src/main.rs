@@ -27,6 +27,7 @@ mod facts;
 mod icons;
 mod keychain;
 mod lock;
+mod lore;
 mod merge;
 mod places;
 mod presence;

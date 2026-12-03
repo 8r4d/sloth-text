@@ -146,6 +146,9 @@ pub struct Meta {
     /// leaves them out too.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dismissed: Vec<String>,
+    /// A book's copy of a Lore profile: the Lore profile's id (see lore.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lore: Option<String>,
     /// How settled the plan for this document is (the rolling outline):
     /// none unless you say.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2676,6 +2679,7 @@ mod tests {
             plan: [("beef".to_owned(), "Answered at last.".to_owned())].into(),
             dismissed: vec!["d00d".to_owned()],
             planning: Some(Planning::Flexible),
+            lore: Some("c0ffee".into()),
             discoveries: vec![Discovery { words: "A subplot for Tom".into(), on: "2026-12-02".into(), at: 12, near: "Mara arrives".into(), done: true }],
             tracker: TrackRules { away: Some(5), open_on_purpose: true, ..TrackRules::default() },
             url: "https://example.com/the-harbour".into(),
