@@ -232,6 +232,9 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
     if hits > 0 {
         atoms.push_right(egui::RichText::new(hits.to_string()).small().color(ui.visuals().hyperlink_color));
     }
+    if let Some(p) = node.meta.planning {
+        atoms.push_right(egui::RichText::new(p.mark()).small().color(ui.visuals().weak_text_color()));
+    }
     if let Some(l) = node.meta.label.and_then(|i| tree.labels.get(i)) {
         atoms.push_right(egui::RichText::new("\u{25cf}").color(label_color(l.color)));
     }

@@ -2,6 +2,18 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.30.0
+
+Planning as you write: suggestions, discovery notes, a rolling outline.
+
+- In This Scene: each name is a split pill. Click the name to open it in the split, the × to take it out of the scene. A thread has a ▼ between them for whether the scene opens it, moves it along or closes it.
+- In This Scene suggests anyone the text names who isn't in the scene yet (by a [[tag]], their name, or Also known as), as a fainter pill: + puts them in, × stops suggesting them for that scene, and the Tracker's half dot goes too. Add All Named puts them all in.
+- Discovery notes: ⌘D jots an idea where you're writing, without touching the text. They're listed in the inspector and in More → Discoveries…; go back to the place, tick them off, or promote one to a part note, a new planned scene after this one, or a plan note for someone in the scene.
+- Planning, in the inspector's Details: Fixed, Flexible or Undefined, marked on binder rows, cards and outline rows (click the mark to move it on). The corkboard and outline can show only what's still Undefined, say.
+- Each corkboard card has five dots for how much is planned for it: a synopsis, anyone In This Scene, plan notes, a thread.
+- Combine with Next… and Combine into One Document… keep what was planned for the documents they take in: who's in them, threads, plan notes and discovery notes. Split at Cursor carries the planning state and the discovery notes after the cut.
+- A new page in the Guide: Discovery Notes.
+
 ## 2.29.1
 
 Syncing and backups: nothing newer lost to an old copy.

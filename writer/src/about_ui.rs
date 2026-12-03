@@ -82,6 +82,7 @@ const SHORTCUTS: &[(&str, &[(&str, &str)])] = &[
         ("Note (not compiled): <!-- … -->", "\u{21e7}\u{2318}A"),
         ("Em dash", "- -"),
         ("Split at Cursor", "\u{2318}K"),
+        ("Discovery Note", "\u{2318}D"),
         ("Remove Blank Lines", "\u{21e7}\u{2318}L"),
         ("Scene Break (the project's own, if it has one)", "\u{21e7}\u{2318}\u{21a9}"),
         ("Take a Snapshot", "\u{2318}5"),
@@ -217,6 +218,9 @@ impl WriterApp {
         }
         if self.story_kit.is_some() {
             return "short-stories";
+        }
+        if self.discovery.is_some() || self.show_discoveries {
+            return "discovery-notes";
         }
         if self.project.is_none() {
             return "getting-started";

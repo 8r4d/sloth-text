@@ -19,6 +19,8 @@ use crate::binder::{self, BinderAction, Renaming};
 mod about_ui;
 #[path = "profiles_ui.rs"]
 mod profiles_ui;
+#[path = "discoveries_ui.rs"]
+mod discoveries_ui;
 #[path = "bins_ui.rs"]
 mod bins_ui;
 #[path = "breakup_ui.rs"]
@@ -96,7 +98,7 @@ mod teleprompter_ui;
 #[path = "views.rs"]
 mod views;
 use search::{DocResults, Direction};
-use crate::project::{MANIFEST_FILE, Meta, Node, PathChange, Place, Project, Role, ToolSet};
+use crate::project::{Discovery, MANIFEST_FILE, Meta, Node, PathChange, Place, Project, Role, ToolSet};
 
 /// Where the last open project is remembered between launches.
 const LAST_PROJECT_KEY: &str = "last_project";
@@ -187,6 +189,9 @@ pub struct WriterApp {
     /// The keyword each folder's corkboard and outline are filtered by,
     /// this session (see views.rs).
     folder_keywords: HashMap<String, String>,
+    /// A folder's planning filter, when it has one: only documents with
+    /// that planning state (`None`: with none set).
+    folder_planning: HashMap<String, Option<crate::project::Planning>>,
     /// The canvas is shown in place of the editor (see canvas_ui.rs).
     canvas_open: bool,
     /// The canvas, once it's been shown for this project.
@@ -219,6 +224,11 @@ pub struct WriterApp {
     slow_web_at: Option<f64>,
     slow_web_soon: bool,
     slow_popup: Option<slow_pages_ui::SlowPopup>,
+    /// ⌘D's popup, while a discovery note's being jotted, and whether the
+    /// Discoveries window is open (see discoveries_ui.rs).
+    discovery: Option<discoveries_ui::DiscoveryPopup>,
+    show_discoveries: bool,
+    discoveries_done: bool,
     slow_draft: Option<String>,
     /// New Short Story's window, while it's open.
     story_kit: Option<story_kit_ui::StoryKit>,
@@ -240,6 +250,9 @@ pub struct WriterApp {
     profile_sheet: HashMap<String, profiles_ui::ProfileSheet>,
     /// The shown profile's backlinks, as last gathered (references_ui.rs).
     backlinks: Option<references_ui::BacklinkCache>,
+    /// The profiles named in the shown scene's text, as last looked for
+    /// (profiles_ui.rs), for In This Scene's suggestions.
+    named: Option<profiles_ui::NamedCache>,
     /// Suggestions for a `[[reference]]` being typed, and the one put away
     /// with Esc (by document and where its `[[` is).
     suggesting: Option<references_ui::Suggesting>,
@@ -485,6 +498,7 @@ impl WriterApp {
             manifest_dirty: false,
             folder_views: views::FolderViews::default(),
             folder_keywords: HashMap::new(),
+            folder_planning: HashMap::new(),
             canvas_open: false,
             canvas: None,
             compile_open: false,
@@ -502,6 +516,9 @@ impl WriterApp {
             slow_web_at: None,
             slow_web_soon: false,
             slow_popup: None,
+            discovery: None,
+            show_discoveries: false,
+            discoveries_done: false,
             story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
             card_file: Default::default(),
@@ -511,6 +528,7 @@ impl WriterApp {
             profile_name: HashMap::new(),
             profile_sheet: HashMap::new(),
             backlinks: None,
+            named: None,
             suggesting: None,
             suggest_dismissed: None,
             create_menu: None,
@@ -1024,8 +1042,18 @@ impl WriterApp {
             keywords: node.meta.keywords.clone(),
             links: node.meta.links.clone(),
             exclude_from_compile: node.meta.exclude_from_compile,
+            planning: node.meta.planning,
+            // Discovery notes jotted in what moves, move with it.
+            discoveries: node
+                .meta
+                .discoveries
+                .iter()
+                .filter(|d| discoveries_ui::place_of(&text, d) >= at)
+                .map(|d| Discovery { at: d.at.saturating_sub(at), ..d.clone() })
+                .collect(),
             ..Meta::default()
         };
+        let moved = meta.discoveries.len();
         let made = project.add_document(&Place::After(id.to_owned()), &title).and_then(|new| {
             let path = project.file_path(&new).ok_or_else(|| io::Error::other("no file"))?;
             sloth_core::document::write_atomically(&path, after.as_bytes())?;
@@ -1039,6 +1067,15 @@ impl WriterApp {
                 return;
             }
         };
+        if moved > 0 {
+            let text = text.clone();
+            if let Some(project) = self.project.as_mut()
+                && let Some(mut kept) = project.node(id).map(|n| n.meta.clone())
+            {
+                kept.discoveries.retain(|d| discoveries_ui::place_of(&text, d) < at);
+                project.set_meta(id, kept);
+            }
+        }
         self.manifest_dirty = true;
         if let Some(tab) = self.tab_of(id) {
             tab.doc.text = before.clone();
@@ -1445,6 +1482,10 @@ impl WriterApp {
         if self.project.is_some() && pressed(ctx, keys::OPT_CMD, Key::I) {
             self.show_inspector = !self.show_inspector;
         }
+        // ⌘D: a discovery note, where the cursor is.
+        if self.project.is_some() && self.prompter.is_none() && self.discovery.is_none() && pressed(ctx, Modifiers::COMMAND, Key::D) {
+            self.start_discovery(ctx);
+        }
         // ⌥⌘P: the Teleprompter (Esc, in it, leaves).
         if self.project.is_some() && self.prompter.is_none() && pressed(ctx, keys::OPT_CMD, Key::P) {
             self.open_teleprompter(ctx);
@@ -1454,7 +1495,7 @@ impl WriterApp {
             self.set_focus_mode(ctx, !self.focus_mode);
         }
         // (Not while Esc is putting away suggestions or a menu.)
-        let esc_taken = self.suggesting.is_some() || self.create_menu.is_some();
+        let esc_taken = self.suggesting.is_some() || self.create_menu.is_some() || self.discovery.is_some();
         if self.focus_mode && !esc_taken && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.set_focus_mode(ctx, false);
         }
@@ -1789,6 +1830,11 @@ impl WriterApp {
             if ui.add(prompter).on_hover_text("What's selected, full screen in big text, scrolling at your reading speed: to read aloud or record").clicked() {
                 let ctx = ui.ctx().clone();
                 self.open_teleprompter(&ctx);
+                ui.close();
+            }
+            let discoveries = egui::Button::new("Discoveries\u{2026}");
+            if ui.add(discoveries).on_hover_text("Every discovery note in the project (\u{2318}D jots one where you're writing)").clicked() {
+                self.show_discoveries = true;
                 ui.close();
             }
             if ui.button("Bookends").on_hover_text("The first and last paragraphs of what's selected, side by side: does the ending answer the opening?").clicked() {
@@ -2358,6 +2404,8 @@ impl eframe::App for WriterApp {
         self.glossary_window(&ctx);
         self.walk_window(&ctx);
         self.bookends_window(&ctx);
+        self.discovery_popup(&ctx);
+        self.discoveries_window(&ctx);
         self.plan_window(&ctx);
         self.restore_window(&ctx);
         self.style_window(&ctx);

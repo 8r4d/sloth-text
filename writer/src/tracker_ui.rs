@@ -174,19 +174,19 @@ impl WriterApp {
                     planned: false,
                     plan: n.meta.plan.clone(),
                 };
-                found.push((column, n.meta.links.get(kind).cloned().unwrap_or_default(), n.meta.threads.clone()));
+                found.push((column, n.meta.links.get(kind).cloned().unwrap_or_default(), n.meta.threads.clone(), n.meta.dismissed.clone()));
             }
         }
         // The rows: the kind's profiles, with the names to look for.
         let profiles: Vec<(String, String, TrackRules)> = project.profile_items(kind).into_iter().map(|n| (n.id.clone(), n.title.clone(), n.meta.tracker.clone())).collect();
         let mut scenes = Vec::new();
         let mut columns = Vec::new();
-        for (mut column, links, marks) in found {
+        for (mut column, links, marks, dismissed) in found {
             let text = crate::compile::strip_notes(&self.document_text(&column.id).unwrap_or_default());
             let words = self.words_under(&column.id);
             column.planned = words == 0;
             let noted = column.plan.iter().filter(|(_, n)| !n.trim().is_empty()).map(|(id, _)| id.clone()).collect();
-            scenes.push(Scene { words, text, links, marks, noted });
+            scenes.push(Scene { words, text, links, marks, noted, dismissed });
             columns.push(column);
         }
         let mut rows = Vec::new();
@@ -445,6 +445,7 @@ impl WriterApp {
             meta.threads.remove(profile);
         } else {
             list.push(profile.to_owned());
+            meta.dismissed.retain(|p| p != profile);
         }
         if meta.links.get(kind).is_some_and(Vec::is_empty) {
             meta.links.remove(kind);
@@ -455,17 +456,13 @@ impl WriterApp {
         self.tracker = None;
     }
 
-    /// A thread in a scene's inspector: a menu to say whether the scene
-    /// opens it, moves it along or closes it, or to take it out.
-    pub(super) fn thread_chip(ui: &mut egui::Ui, meta: &mut Meta, id: &str, title: &str) -> bool {
+    /// A thread's \u{25bc} in its In This Scene pill: whether the scene
+    /// opens it, moves it along or closes it.
+    pub(super) fn thread_mark_menu(ui: &mut egui::Ui, meta: &mut Meta, id: &str) {
         let mark = meta.threads.get(id).copied();
-        let label = match mark {
-            Some(ThreadMark::Opens) => format!("Opens: {title}"),
-            Some(ThreadMark::Closes) => format!("Closes: {title}"),
-            None => title.to_owned(),
-        };
-        let mut remove = false;
-        ui.menu_button(label, |ui| {
+        let button = egui::Button::new(RichText::new("\u{25bc}").small()).frame(false);
+        let hover = "Whether this scene opens it, moves it along or closes it";
+        egui::containers::menu::MenuButton::from_button(button).ui(ui, |ui| {
             let mut chosen = mark;
             ui.radio_value(&mut chosen, Some(ThreadMark::Opens), "Opens here").on_hover_text("The scene that raises the question");
             ui.radio_value(&mut chosen, None, "Moves along").on_hover_text("It comes up, and moves on");
@@ -477,14 +474,9 @@ impl WriterApp {
                 };
                 ui.close();
             }
-            ui.separator();
-            if ui.button("Remove from this scene").clicked() {
-                meta.threads.remove(id);
-                remove = true;
-                ui.close();
-            }
-        });
-        remove
+        })
+        .0
+        .on_hover_text(hover);
     }
 
     #[cfg(test)]

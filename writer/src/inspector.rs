@@ -498,6 +498,20 @@ impl WriterApp {
                     });
                     ui.end_row();
 
+                    if is_document && !is_profile {
+                        ui.label("Planning");
+                        let shown = meta.planning.map_or("None".to_owned(), |p| format!("{}  {}", p.mark(), p.name()));
+                        egui::ComboBox::from_id_salt("planning").selected_text(shown).width(150.0).show_ui(ui, |ui| {
+                            ui.selectable_value(&mut meta.planning, None, "None").on_hover_text("Not using it for this one");
+                            for p in crate::project::Planning::ALL {
+                                ui.selectable_value(&mut meta.planning, Some(p), format!("{}  {}", p.mark(), p.name())).on_hover_text(p.hint());
+                            }
+                        })
+                        .response
+                        .on_hover_text("How settled the plan for it is: outline as you go");
+                        ui.end_row();
+                    }
+
                     ui.label("Keywords");
                     let field = ui.add(
                         egui::TextEdit::singleline(&mut buffers.keywords)
@@ -610,17 +624,29 @@ impl WriterApp {
             // Who and what appears here (not for the profiles themselves).
             if !is_profile && file.is_none() && self.project.as_ref().is_some_and(|p| !p.manifest.profiles.is_empty()) {
                 ui.add_space(4.0);
-                let referenced = self.referenced_by(&id);
+                let now = ui.input(|i| i.time);
+                let named = self.named_in(now, &id);
                 let open = egui::CollapsingHeader::new(RichText::new("In This Scene").strong())
                     .id_salt("in-this-scene")
                     .default_open(true)
-                    .show(ui, |ui| self.scene_profiles(ui, &mut meta, &referenced))
+                    .show(ui, |ui| self.scene_profiles(ui, &mut meta, &named))
                     .body_returned
                     .flatten();
                 if let Some(profile) = open {
                     self.open_in_split(profile);
                 }
             }
+        }
+
+        // Discovery notes jotted here (⌘D).
+        let mut discovery_pick = None;
+        if is_document && !meta.discoveries.is_empty() {
+            let open = meta.discoveries.iter().filter(|d| !d.done).count();
+            let title = format!("Discoveries ({open})");
+            let people = self.in_scene(&id);
+            section(ui, &title, "discoveries", true, |ui| {
+                discovery_pick = super::discoveries_ui::discoveries_list(ui, &mut meta.discoveries, &people);
+            });
         }
 
         // Links to and from other documents (a profile has its own
@@ -734,6 +760,10 @@ impl WriterApp {
             && project.set_meta(&id, meta)
         {
             self.manifest_dirty = true;
+        }
+        if let Some((i, act)) = discovery_pick {
+            let ctx = ui.ctx().clone();
+            self.discovery_act(&ctx, &id, i, act);
         }
         match link_pick {
             Some(super::references_ui::LinkPick::Open(doc)) => self.open_in_split(doc),

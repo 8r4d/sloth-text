@@ -21,6 +21,9 @@ pub struct Scene {
     pub marks: BTreeMap<String, ThreadMark>,
     /// The profiles it has a Tracker note for.
     pub noted: Vec<String>,
+    /// The profiles In This Scene was told not to suggest: named, but only
+    /// talked about, so not a mention here.
+    pub dismissed: Vec<String>,
 }
 
 /// What a cell of the grid shows.
@@ -108,7 +111,8 @@ pub fn cell(scene: &Scene, id: &str, names: &[String]) -> Cell {
             None => Cell::In,
         };
     }
-    if !names.is_empty() && mentions(&scene.text, names) { Cell::Mentioned } else { Cell::Empty }
+    let dismissed = scene.dismissed.iter().any(|d| d == id);
+    if !dismissed && !names.is_empty() && mentions(&scene.text, names) { Cell::Mentioned } else { Cell::Empty }
 }
 
 /// A stretch of scenes without a profile: between scene `after` and scene
@@ -291,6 +295,7 @@ mod tests {
             links: links.iter().map(|s| s.to_string()).collect(),
             marks: marks.iter().map(|(k, m)| (k.to_string(), *m)).collect(),
             noted: Vec::new(),
+            dismissed: Vec::new(),
         }
     }
 
@@ -336,6 +341,10 @@ mod tests {
         let n = names("Mara", "");
         assert_eq!(cell(&scene(10, "", &["m"], &[]), "m", &n), Cell::In);
         assert_eq!(cell(&scene(10, "Mara ran.", &[], &[]), "m", &n), Cell::Mentioned);
+        // Told not to suggest her there: only talked about.
+        let mut talked = scene(10, "Mara ran.", &[], &[]);
+        talked.dismissed.push("m".into());
+        assert_eq!(cell(&talked, "m", &n), Cell::Empty);
         assert_eq!(cell(&scene(10, "Nobody.", &[], &[]), "m", &n), Cell::Empty);
         // Threads: marks, or moving along.
         assert_eq!(cell(&scene(10, "", &["t"], &[("t", ThreadMark::Opens)]), "t", &[]), Cell::Opens);

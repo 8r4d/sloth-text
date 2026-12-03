@@ -302,7 +302,46 @@ impl WriterApp {
     /// Profiles the text refers to (`referenced`) are listed too, fainter:
     /// they come and go with their `[[references]]`. Clicking one opens it
     /// in the split pane (returned).
-    pub(super) fn scene_profiles(&self, ui: &mut egui::Ui, meta: &mut Meta, referenced: &[crate::references::Target]) -> Option<String> {
+    /// The profiles (by id) named in a document's text, notes left out: by
+    /// a [[tag]], or by name as the Tracker finds them (a thread only by
+    /// its Also known as). Looked for again every couple of seconds.
+    pub(super) fn named_in(&mut self, now: f64, doc: &str) -> Vec<String> {
+        if let Some(cache) = &self.named
+            && cache.doc == doc
+            && now - cache.at < NAMED_REFRESH
+        {
+            return cache.found.clone();
+        }
+        let found = self.find_named(doc);
+        self.named = Some(NamedCache { doc: doc.to_owned(), at: now, found: found.clone() });
+        found
+    }
+
+    fn find_named(&self, doc: &str) -> Vec<String> {
+        let Some(project) = &self.project else { return Vec::new() };
+        let mut found: Vec<String> = self.referenced_by(doc).into_iter().filter(|t| !t.is_document()).map(|t| t.id).collect();
+        let text = crate::compile::strip_notes(&self.document_text(doc).unwrap_or_default());
+        for kind in &project.manifest.profiles {
+            for node in project.profile_items(&kind.id) {
+                if found.contains(&node.id) {
+                    continue;
+                }
+                let sheet = Sheet::parse(&self.document_text(&node.id).unwrap_or_default());
+                let aliases = sheet.sections.iter().find(|s| s.heading.trim().eq_ignore_ascii_case("Also known as")).map(|s| s.text.clone()).unwrap_or_default();
+                let title = if kind.id == crate::project::THREADS { "" } else { node.title.as_str() };
+                if crate::presence::mentions(&text, &crate::presence::names(title, &aliases)) {
+                    found.push(node.id.clone());
+                }
+            }
+        }
+        found
+    }
+
+    /// In This Scene: for each kind, the profiles in the scene as pills,
+    /// then those named in its text but not in it (`named`, by id) as
+    /// fainter suggestions, then + to add one by hand. Returns a profile
+    /// to open in the split.
+    pub(super) fn scene_profiles(&self, ui: &mut egui::Ui, meta: &mut Meta, named: &[String]) -> Option<String> {
         let Some(project) = &self.project else { return None };
         let mut open = None;
         for kind in &project.manifest.profiles {
@@ -313,25 +352,32 @@ impl WriterApp {
             ui.label(RichText::new(&kind.name).small().weak());
             let mut remove = None;
             let mut add = None;
+            let mut add_named: Vec<String> = Vec::new();
             let threads = kind.id == crate::project::THREADS;
             ui.horizontal_wrapped(|ui| {
                 for (id, title) in all.iter().filter(|(id, _)| linked.contains(id)) {
                     // A thread: whether the scene opens it, moves it along or closes it.
-                    if threads {
-                        if WriterApp::thread_chip(ui, meta, id, title) {
-                            remove = Some(id.clone());
-                        }
-                    } else if ui.button(format!("{title}  \u{d7}")).on_hover_text("Remove from this scene").clicked() {
-                        remove = Some(id.clone());
+                    match scene_pill(ui, meta, id, title, threads) {
+                        Some(Pill::Open) => open = Some(id.clone()),
+                        Some(Pill::Remove) => remove = Some(id.clone()),
+                        None => {}
                     }
                 }
-                let in_text = referenced.iter().filter(|t| t.kind == kind.id && !linked.contains(&t.id));
-                for target in in_text {
-                    let Some(title) = project.node(&target.id).map(|n| n.title.clone()) else { continue };
-                    let chip = egui::Button::new(RichText::new(format!("[[{title}]]")).small().color(ui.visuals().hyperlink_color)).frame(false);
-                    if ui.add(chip).on_hover_text("Referenced in the text: click to open it").clicked() {
-                        open = Some(target.id.clone());
+                // Named in the text, not in the scene, not dismissed.
+                let suggested: Vec<&(String, String)> =
+                    all.iter().filter(|(id, _)| named.contains(id) && !linked.contains(id) && !meta.dismissed.contains(id)).collect();
+                for (id, title) in &suggested {
+                    match suggestion_pill(ui, title) {
+                        Some(Suggestion::Open) => open = Some(id.clone()),
+                        Some(Suggestion::Add) => add_named.push(id.clone()),
+                        Some(Suggestion::Dismiss) => meta.dismissed.push(id.clone()),
+                        None => {}
                     }
+                }
+                if suggested.len() > 1
+                    && ui.add(egui::Button::new(RichText::new("Add All Named").small()).frame(false)).on_hover_text("Put everyone suggested here in the scene").clicked()
+                {
+                    add_named.extend(suggested.iter().map(|(id, _)| id.clone()));
                 }
                 ui.menu_button(format!("+ {}", kind.item), |ui| {
                     let unlinked: Vec<&(String, String)> = all.iter().filter(|(id, _)| !linked.contains(id)).collect();
@@ -367,8 +413,13 @@ impl WriterApp {
                     meta.plan.remove(&id);
                 }
             }
-            if let Some(id) = add {
-                meta.links.entry(kind.id.clone()).or_default().push(id);
+            for id in add.into_iter().chain(add_named) {
+                // Put in by hand: no longer dismissed.
+                meta.dismissed.retain(|d| *d != id);
+                let list = meta.links.entry(kind.id.clone()).or_default();
+                if !list.contains(&id) {
+                    list.push(id);
+                }
             }
             if let Some(id) = remove {
                 let list = meta.links.entry(kind.id.clone()).or_default();
@@ -380,4 +431,114 @@ impl WriterApp {
         }
         open
     }
+}
+
+/// What was clicked on a pill in In This Scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pill {
+    Open,
+    Remove,
+}
+
+/// One profile in In This Scene, as a split pill: its name opens it in the
+/// split, the \u{d7} takes it out of the scene. A thread has a \u{25bc}
+/// between them to say whether the scene opens it, moves it along or
+/// closes it.
+fn scene_pill(ui: &mut egui::Ui, meta: &mut Meta, id: &str, title: &str, thread: bool) -> Option<Pill> {
+    let mut clicked = None;
+    let visuals = ui.visuals().widgets.inactive;
+    egui::Frame::new()
+        .fill(visuals.weak_bg_fill)
+        .stroke(visuals.bg_stroke)
+        .corner_radius(visuals.corner_radius)
+        .inner_margin(egui::Margin::symmetric(5, 0))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.horizontal(|ui| {
+                let label = match thread.then(|| meta.threads.get(id).copied()).flatten() {
+                    Some(crate::project::ThreadMark::Opens) => format!("Opens: {title}"),
+                    Some(crate::project::ThreadMark::Closes) => format!("Closes: {title}"),
+                    None => title.to_owned(),
+                };
+                if ui.add(egui::Button::new(label).frame(false)).on_hover_text("Open it in the split").clicked() {
+                    clicked = Some(Pill::Open);
+                }
+                if thread {
+                    WriterApp::thread_mark_menu(ui, meta, id);
+                }
+                // The split: a line between the name and the \u{d7}.
+                ui.add_space(3.0);
+                let at = ui.cursor().left();
+                ui.add_space(3.0);
+                let x = ui.add(egui::Button::new("\u{d7}").frame(false)).on_hover_text("Remove from this scene");
+                let stroke = egui::Stroke::new(1.0, ui.visuals().weak_text_color().gamma_multiply(0.6));
+                ui.painter().vline(at, x.rect.y_range().shrink(3.0), stroke);
+                if x.clicked() {
+                    meta.threads.remove(id);
+                    clicked = Some(Pill::Remove);
+                }
+            });
+        });
+    clicked
+}
+
+/// How often In This Scene looks through the text again, in seconds.
+const NAMED_REFRESH: f64 = 2.0;
+
+/// The profiles named in a document, as last looked for.
+pub(super) struct NamedCache {
+    doc: String,
+    at: f64,
+    found: Vec<String>,
+}
+
+/// What was clicked on a suggestion in In This Scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Suggestion {
+    Open,
+    Add,
+    Dismiss,
+}
+
+/// A profile named in the text but not in the scene: a fainter pill, an
+/// outline only. Its name opens it in the split, + puts it in the scene,
+/// \u{d7} stops suggesting it here.
+fn suggestion_pill(ui: &mut egui::Ui, title: &str) -> Option<Suggestion> {
+    let mut clicked = None;
+    let visuals = ui.visuals().widgets.inactive;
+    let weak = ui.visuals().weak_text_color();
+    egui::Frame::new()
+        .stroke(egui::Stroke::new(1.0, weak.gamma_multiply(0.5)))
+        .corner_radius(visuals.corner_radius)
+        .inner_margin(egui::Margin::symmetric(5, 0))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.horizontal(|ui| {
+                let name = egui::Button::new(RichText::new(title).italics().color(weak)).frame(false);
+                if ui.add(name).on_hover_text("Named in the text, not in this scene: click to open it").clicked() {
+                    clicked = Some(Suggestion::Open);
+                }
+                let line = |ui: &mut egui::Ui| {
+                    ui.add_space(3.0);
+                    let at = ui.cursor().left();
+                    ui.add_space(3.0);
+                    at
+                };
+                let a = line(ui);
+                let add = ui.add(egui::Button::new("+").frame(false)).on_hover_text("Put it in this scene");
+                let b = line(ui);
+                let no = ui.add(egui::Button::new("\u{d7}").frame(false)).on_hover_text("Don't suggest it for this scene");
+                let stroke = egui::Stroke::new(1.0, weak.gamma_multiply(0.5));
+                for (at, r) in [(a, add.rect), (b, no.rect)] {
+                    ui.painter().vline(at, r.y_range().shrink(3.0), stroke);
+                }
+                if add.clicked() {
+                    clicked = Some(Suggestion::Add);
+                }
+                if no.clicked() {
+                    clicked = Some(Suggestion::Dismiss);
+                }
+            });
+        });
+    clicked
 }

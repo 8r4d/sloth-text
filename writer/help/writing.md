@@ -8,6 +8,8 @@ Anything between `<!--` and `-->` is a note: shown faintly, never compiled, neve
 She didn't answer. <!-- check: is it still raining here? -->
 ```
 
+For an idea that belongs somewhere else in the story, **⌘D** jots a [discovery note](discovery-notes) instead: kept beside the text, not in it.
+
 ## Comments
 
 Select a passage and press ⌥⌘K for a comment in the margin beside it. **Resolve** takes it out of the text and keeps it in the inspector under Resolved Comments, to reopen. Short of room? Click the comment count in the status bar to put the cards away.
@@ -26,4 +28,4 @@ Like notes, tags are left out of word counts and the compiled book.
 
 ## The right-click menu
 
-Right-click in the text for Bold, Italic, Heading, Quote, Note, Scene Break, Change Case, Remove Blank Lines, Split at Cursor, spelling suggestions, and, where the story tools are on, Thread, Feeling, Track This… and Start a Part Here.
+Right-click in the text for Bold, Italic, Heading, Quote, Note, Scene Break, Change Case, Remove Blank Lines, Split at Cursor (⌘K: the rest goes into a new document after this one, with the same In This Scene and planning, and any [discovery notes](discovery-notes) jotted in it), spelling suggestions, and, where the story tools are on, Thread, Feeling, Track This… and Start a Part Here.

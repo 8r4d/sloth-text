@@ -141,6 +141,19 @@ pub struct Meta {
     /// put the profile in the scene; it's the plan.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub plan: BTreeMap<String, String>,
+    /// Profiles (by binder id) named in this scene's text that In This
+    /// Scene was told not to suggest: only talked about, say. The Tracker
+    /// leaves them out too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dismissed: Vec<String>,
+    /// How settled the plan for this document is (the rolling outline):
+    /// none unless you say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planning: Option<Planning>,
+    /// Discovery notes jotted while writing this document (⌘D), oldest
+    /// first: an idea for later, kept beside the text, not in it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub discoveries: Vec<Discovery>,
     /// On a profile: what the Tracker warns about in its row.
     #[serde(skip_serializing_if = "TrackRules::is_default")]
     pub tracker: TrackRules,
@@ -171,6 +184,75 @@ pub struct Meta {
     /// Build a Plot structure's name), for its beats and its shape.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub structure: String,
+}
+
+/// How settled a scene's plan is, to outline as you go: start vague,
+/// settle it as you write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Planning {
+    /// It happens like this.
+    Fixed,
+    /// Roughly this; it may change.
+    Flexible,
+    /// Something goes here.
+    Undefined,
+}
+
+impl Planning {
+    pub const ALL: [Planning; 3] = [Planning::Fixed, Planning::Flexible, Planning::Undefined];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Planning::Fixed => "Fixed",
+            Planning::Flexible => "Flexible",
+            Planning::Undefined => "Undefined",
+        }
+    }
+
+    /// Its mark on binder rows, cards and outline rows.
+    pub fn mark(self) -> &'static str {
+        match self {
+            Planning::Fixed => "\u{25c6}",
+            Planning::Flexible => "\u{25c7}",
+            Planning::Undefined => "?",
+        }
+    }
+
+    pub fn hint(self) -> &'static str {
+        match self {
+            Planning::Fixed => "Fixed: it happens like this",
+            Planning::Flexible => "Flexible: roughly this, and it may change",
+            Planning::Undefined => "Undefined: something goes here",
+        }
+    }
+
+    /// The next one when its mark is clicked, and after Undefined none.
+    pub fn next(this: Option<Planning>) -> Option<Planning> {
+        match this {
+            None => Some(Planning::Fixed),
+            Some(Planning::Fixed) => Some(Planning::Flexible),
+            Some(Planning::Flexible) => Some(Planning::Undefined),
+            Some(Planning::Undefined) => None,
+        }
+    }
+}
+
+/// A discovery note: an idea that came while writing, and where.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Discovery {
+    pub words: String,
+    /// When it was jotted, as 2026-12-02.
+    pub on: String,
+    /// Where the cursor was (a character index), and the start of its
+    /// paragraph, to find the place again after the text has changed.
+    #[serde(default)]
+    pub at: usize,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub near: String,
+    /// Dealt with: kept, crossed out, until removed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub done: bool,
 }
 
 /// A story sent somewhere: a magazine, a contest, an anthology.
@@ -233,6 +315,48 @@ pub struct ResolvedComment {
 impl Meta {
     fn is_empty(&self) -> bool {
         *self == Meta::default()
+    }
+
+    /// Combining scenes: what's planned for `other`, which follows this
+    /// one, joins this one's, so none of it goes to the Trash with it. Who's
+    /// in it and its keywords join this one's; a thread opened here and
+    /// closed there is opened and closed in one (marked as it closes:
+    /// where the question's answered is what counts later); its plan notes
+    /// follow this one's for the same profile; its discovery notes come
+    /// after this one's. The synopsis, if this one has none.
+    pub fn take_in(&mut self, other: &Meta) {
+        if self.synopsis.trim().is_empty() {
+            self.synopsis = other.synopsis.clone();
+        }
+        for keyword in &other.keywords {
+            if !self.keywords.iter().any(|k| k.eq_ignore_ascii_case(keyword)) {
+                self.keywords.push(keyword.clone());
+            }
+        }
+        for (kind, ids) in &other.links {
+            let list = self.links.entry(kind.clone()).or_default();
+            for id in ids {
+                if !list.contains(id) {
+                    list.push(id.clone());
+                }
+            }
+        }
+        for (thread, mark) in &other.threads {
+            if *mark == ThreadMark::Closes || !self.threads.contains_key(thread) {
+                self.threads.insert(thread.clone(), *mark);
+            }
+        }
+        for (profile, note) in &other.plan {
+            let mine = self.plan.entry(profile.clone()).or_default();
+            if !mine.trim().is_empty() && !note.trim().is_empty() {
+                mine.push('\n');
+            }
+            mine.push_str(note);
+        }
+        // Named but dismissed in one only: they're named in the other, so
+        // still worth suggesting.
+        self.dismissed.retain(|d| other.dismissed.contains(d));
+        self.discoveries.extend(other.discoveries.iter().cloned());
     }
 }
 
@@ -2502,6 +2626,38 @@ mod tests {
     }
 
     #[test]
+    fn a_combined_scene_keeps_what_was_planned_for_both() {
+        let mut first = Meta {
+            keywords: vec!["harbour".into()],
+            links: [("characters".to_owned(), vec!["mara".to_owned()])].into(),
+            threads: [("debt".to_owned(), ThreadMark::Opens)].into(),
+            plan: [("mara".to_owned(), "Waits.".to_owned())].into(),
+            dismissed: vec!["tom".into(), "ann".into()],
+            ..Meta::default()
+        };
+        let second = Meta {
+            synopsis: "The storm.".into(),
+            keywords: vec!["Harbour".into(), "storm".into()],
+            links: [("characters".to_owned(), vec!["mara".to_owned(), "tom".to_owned()]), ("threads".to_owned(), vec!["debt".to_owned()])].into(),
+            threads: [("debt".to_owned(), ThreadMark::Closes)].into(),
+            plan: [("mara".to_owned(), "Leaves.".to_owned()), ("tom".to_owned(), "Arrives.".to_owned())].into(),
+            dismissed: vec!["ann".into()],
+            discoveries: vec![Discovery { words: "A boat".into(), ..Discovery::default() }],
+            ..Meta::default()
+        };
+        first.take_in(&second);
+        assert_eq!(first.synopsis, "The storm.");
+        assert_eq!(first.keywords, ["harbour", "storm"]);
+        assert_eq!(first.links["characters"], ["mara", "tom"]);
+        assert_eq!(first.links["threads"], ["debt"]);
+        assert_eq!(first.threads["debt"], ThreadMark::Closes);
+        assert_eq!(first.plan["mara"], "Waits.\nLeaves.");
+        assert_eq!(first.plan["tom"], "Arrives.");
+        assert_eq!(first.dismissed, ["ann"]);
+        assert_eq!(first.discoveries.len(), 1);
+    }
+
+    #[test]
     fn metadata_round_trips_and_stays_out_of_the_way() {
         let dir = TempDir::new("meta");
         let mut p = Project::create(&dir.0, "Book").unwrap();
@@ -2518,6 +2674,9 @@ mod tests {
             links: [("characters".to_owned(), vec!["c0ffee".to_owned()])].into(),
             threads: [("beef".to_owned(), ThreadMark::Closes)].into(),
             plan: [("beef".to_owned(), "Answered at last.".to_owned())].into(),
+            dismissed: vec!["d00d".to_owned()],
+            planning: Some(Planning::Flexible),
+            discoveries: vec![Discovery { words: "A subplot for Tom".into(), on: "2026-12-02".into(), at: 12, near: "Mara arrives".into(), done: true }],
             tracker: TrackRules { away: Some(5), open_on_purpose: true, ..TrackRules::default() },
             url: "https://example.com/the-harbour".into(),
             on_ipad: true,

@@ -10,7 +10,7 @@ use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Stroke, StrokeK
 use super::WriterApp;
 use super::inspector::label_color;
 use crate::binder::{BinderAction, Dragged, drag_ghost};
-use crate::project::{Label, Meta, Node, Place};
+use crate::project::{Label, Meta, Node, Place, Planning};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum FolderView {
@@ -94,6 +94,7 @@ impl WriterApp {
             // Only what has a keyword (not for Slothenings, a single text, or the Tracker).
             if !matches!(mode, FolderView::Slothenings | FolderView::Tracker) {
                 self.keyword_filter(ui, folder);
+                self.planning_filter(ui, folder);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 super::about_ui::help_button(ui, if mode == FolderView::Tracker { "tracker" } else { "views" });
@@ -106,12 +107,15 @@ impl WriterApp {
         }
 
         let keyword = self.folder_keywords.get(folder).cloned().filter(|_| mode != FolderView::Slothenings);
-        let items = match &keyword {
-            Some(keyword) => self.keyword_items(folder, keyword),
-            None => self.view_items(folder, mode != FolderView::Corkboard),
+        let planning = self.folder_planning.get(folder).copied().filter(|_| mode != FolderView::Slothenings);
+        let filtered = keyword.is_some() || planning.is_some();
+        let items = if filtered {
+            self.filtered_items(folder, keyword.as_deref(), planning)
+        } else {
+            self.view_items(folder, mode != FolderView::Corkboard)
         };
-        if items.is_empty() && keyword.is_some() {
-            ui.weak("Nothing in this folder has that keyword now.");
+        if items.is_empty() && filtered {
+            ui.weak(if planning.is_some() { "Nothing in this folder matches that now." } else { "Nothing in this folder has that keyword now." });
             return;
         }
         if items.is_empty() {
@@ -135,7 +139,7 @@ impl WriterApp {
             return;
         }
         // Filtered, the order shown isn't the binder's: no reordering.
-        let reorder = keyword.is_none();
+        let reorder = !filtered;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match mode {
             FolderView::Corkboard => corkboard(ui, &items, card_size, &statuses, &labels, dragging.as_deref(), reorder, &mut actions),
             _ => outline(ui, &items, &statuses, &labels, dragging.as_deref(), reorder, &mut actions),
@@ -194,16 +198,62 @@ impl WriterApp {
     }
 
     /// Everything under a folder with a keyword (any case), in binder order.
+    #[cfg(test)]
     pub(super) fn keyword_items(&mut self, folder: &str, keyword: &str) -> Vec<Item> {
+        self.filtered_items(folder, Some(keyword), None)
+    }
+
+    /// Everything under a folder, in binder order, with the keyword (any
+    /// case) if there's one, and the planning state if there's one
+    /// (`Some(None)`: documents with none set).
+    pub(super) fn filtered_items(&mut self, folder: &str, keyword: Option<&str>, planning: Option<Option<Planning>>) -> Vec<Item> {
         let Some(node) = self.project.as_ref().and_then(|p| p.node(folder)) else { return Vec::new() };
         let items: Vec<Item> = node
             .subtree()
             .into_iter()
             .skip(1)
-            .filter(|n| n.meta.keywords.iter().any(|k| k.eq_ignore_ascii_case(keyword)))
+            .filter(|n| keyword.is_none_or(|k| n.meta.keywords.iter().any(|w| w.eq_ignore_ascii_case(k))))
+            .filter(|n| planning.is_none_or(|p| n.is_document() && n.meta.planning == p))
             .map(|n| Item::of(n, 0))
             .collect();
         self.counted(items)
+    }
+
+    /// The planning menu above a folder's corkboard or outline, once
+    /// something in it has a planning state: only what's Fixed, Flexible,
+    /// Undefined, or not set.
+    fn planning_filter(&mut self, ui: &mut egui::Ui, folder: &str) {
+        let Some(node) = self.project.as_ref().and_then(|p| p.node(folder)) else { return };
+        let current = self.folder_planning.get(folder).copied();
+        let used = node.subtree().into_iter().any(|n| n.is_document() && n.meta.planning.is_some());
+        if !used && current.is_none() {
+            return;
+        }
+        ui.add_space(8.0);
+        let mut picked = current;
+        let name = |p: Option<Planning>| p.map_or("Not Set".to_owned(), |p| format!("{}  {}", p.mark(), p.name()));
+        let shown = current.map_or("Any planning".to_owned(), |p| format!("Planning: {}", name(p)));
+        ui.menu_button(shown, |ui| {
+            if ui.selectable_label(picked.is_none(), "Any planning").clicked() {
+                picked = None;
+                ui.close();
+            }
+            ui.separator();
+            for p in Planning::ALL.map(Some).into_iter().chain([None]) {
+                if ui.selectable_label(picked == Some(p), name(p)).clicked() {
+                    picked = Some(p);
+                    ui.close();
+                }
+            }
+        })
+        .response
+        .on_hover_text("Show only the documents planned this far, from anywhere in this folder: what's still undefined, say");
+        if picked != current {
+            match picked {
+                Some(p) => self.folder_planning.insert(folder.to_owned(), p),
+                None => self.folder_planning.remove(folder),
+            };
+        }
     }
 
     /// The folder's items: its children, or for the outline everything
@@ -259,6 +309,17 @@ fn title_row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<ViewAction>) {
                 let mark = egui::Button::new(crate::icons::WEB).frame(false);
                 if ui.add(mark).on_hover_text(format!("Open {url}")).clicked() {
                     actions.push(ViewAction::OpenUrl(url.clone()));
+                }
+            }
+            // How settled its plan is: click for the next.
+            if let Some(p) = item.meta.planning.filter(|_| item.is_document) {
+                let mark = egui::Button::new(RichText::new(p.mark()).color(ui.visuals().weak_text_color())).frame(false);
+                let response = ui.add(mark).on_hover_text(format!("{}. Click for the next", p.hint()));
+                let name = format!("Planning: {}", p.name());
+                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+                if response.clicked() {
+                    let planning = crate::project::Planning::next(Some(p));
+                    actions.push(ViewAction::Meta(item.id.clone(), Box::new(Meta { planning, ..item.meta.clone() })));
                 }
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -438,12 +499,72 @@ fn card(
         stamp(&painter, rect.right_bottom() + Vec2::new(-9.0, -7.0), &statuses[i], status_color(i, statuses.len()));
     }
 
+    // How much is planned for it: dots along the bottom, in the middle.
+    if item.is_document {
+        let (filled, says) = density(&item.meta);
+        let centre = egui::pos2(rect.center().x, rect.bottom() - 13.0);
+        let first = centre.x - (DENSITY_MAX as f32 - 1.0) * 4.5;
+        let weak = ui.visuals().weak_text_color();
+        for i in 0..DENSITY_MAX {
+            let at = egui::pos2(first + i as f32 * 9.0, centre.y);
+            if i < filled {
+                painter.circle_filled(at, 2.5, weak);
+            } else {
+                painter.circle_stroke(at, 2.5, egui::Stroke::new(1.0, weak.gamma_multiply(0.5)));
+            }
+        }
+        let area = egui::Rect::from_center_size(centre, Vec2::new(DENSITY_MAX as f32 * 9.0, 10.0));
+        let hover = ui.interact(area, egui::Id::unique(("density", &item.id)), Sense::hover());
+        hover.on_hover_text(says);
+    }
+
     if response.double_clicked() {
         actions.push(ViewAction::Open(item.id.clone()));
     }
     if reorder {
         drag_and_drop(ui, &response, item, dragging, true, actions);
     }
+}
+
+/// The most dots a card's planning density shows.
+const DENSITY_MAX: usize = 5;
+
+/// How much is planned for a scene, out of `DENSITY_MAX`, and in words:
+/// a synopsis (two for a full one, of 25 words or more), anyone In This
+/// Scene, plan notes, and a thread.
+pub(super) fn density(meta: &Meta) -> (usize, String) {
+    let mut filled = 0;
+    let mut has = Vec::new();
+    let words = meta.synopsis.split_whitespace().count();
+    if words > 0 {
+        filled += if words >= 25 { 2 } else { 1 };
+        has.push(format!("a synopsis of {words} word{}", if words == 1 { "" } else { "s" }));
+    }
+    let threads = meta.links.get(crate::project::THREADS).map_or(0, Vec::len);
+    let others: usize = meta.links.iter().filter(|(k, _)| k.as_str() != crate::project::THREADS).map(|(_, v)| v.len()).sum();
+    if others > 0 {
+        filled += 1;
+        has.push(format!("{others} in the scene"));
+    }
+    let notes = meta.plan.values().filter(|n| !n.trim().is_empty()).count();
+    if notes > 0 {
+        filled += 1;
+        has.push(format!("{notes} plan note{}", if notes == 1 { "" } else { "s" }));
+    }
+    if threads > 0 {
+        filled += 1;
+        has.push(format!("{threads} thread{}", if threads == 1 { "" } else { "s" }));
+    }
+    let says = if has.is_empty() {
+        "Nothing planned yet: no synopsis, no one In This Scene, no plan notes or threads".to_owned()
+    } else {
+        let mut list = has.join(", ");
+        if let Some(last) = list.rfind(", ") {
+            list.replace_range(last..last + 2, " and ");
+        }
+        format!("Planned: {list}")
+    };
+    (filled.min(DENSITY_MAX), says)
 }
 
 // ----- outline ---------------------------------------------------------------
@@ -753,6 +874,22 @@ impl WriterApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn density_counts_what_is_planned() {
+        let (n, says) = density(&Meta::default());
+        assert_eq!(n, 0);
+        assert!(says.starts_with("Nothing planned"), "{says}");
+        let meta = Meta {
+            synopsis: "Mara waits.".into(),
+            links: [("characters".to_owned(), vec!["m".to_owned(), "t".to_owned()]), (crate::project::THREADS.to_owned(), vec!["d".to_owned()])].into(),
+            plan: [("m".to_owned(), "Waits.".to_owned())].into(),
+            ..Meta::default()
+        };
+        assert_eq!(density(&meta), (4, "Planned: a synopsis of 2 words, 2 in the scene, 1 plan note and 1 thread".to_owned()));
+        let full = Meta { synopsis: "word ".repeat(25), ..meta };
+        assert_eq!(density(&full).0, 5);
+    }
 
     #[test]
     fn statuses_go_from_warm_to_green() {

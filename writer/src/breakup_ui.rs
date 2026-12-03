@@ -506,6 +506,20 @@ impl WriterApp {
                 return;
             }
         }
+        // What was planned for them (who's in them, threads, plan and
+        // discovery notes) joins this one's rather than going to the Trash.
+        if let Some(project) = self.project.as_mut()
+            && let Some(mut meta) = project.node(id).map(|n| n.meta.clone())
+        {
+            for doc in &taken_docs {
+                if let Some(other) = project.node(doc).map(|n| n.meta.clone()) {
+                    meta.take_in(&other);
+                }
+            }
+            if project.set_meta(id, meta) {
+                self.manifest_dirty = true;
+            }
+        }
         for item in &taken {
             self.trash(item);
         }

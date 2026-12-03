@@ -5,8 +5,8 @@ For a story in many documents: select a folder (the Manuscript, or a chapter) an
 ## The marks
 
 - A **filled dot**: in the scene's In This Scene (in the inspector).
-- A **half-filled dot**: named in the text but not in In This Scene. A hint you may have forgotten to add them, or that they're only talked about. The Tracker never adds anyone by itself.
-- For threads, the scene **opens**, **moves along** or **closes** it: set it in the scene's inspector, under In This Scene.
+- A **half-filled dot**: named in the text but not in In This Scene. A hint you may have forgotten to add them, or that they're only talked about. The Tracker never adds anyone by itself. The scene's inspector suggests them too; press **×** on a suggestion there and the half dot goes as well.
+- For threads, the scene **opens**, **moves along** or **closes** it: set it with the **▼** on its pill in the scene's inspector, under In This Scene.
 
 ## Planning in it
 

@@ -1395,8 +1395,9 @@ fn a_new_profile_can_be_made_from_a_reference() {
 fn renaming_a_profile_renames_references_to_it() {
     let dir = TempDir::new("rename-refs");
     let (mut harness, doc, berger) = essay_with_sources(&dir, "The gaze [[Ways of Seeing|p. 8]].");
-    // In This Scene shows it, from the text.
-    harness.get_by_label("[[Ways of Seeing]]");
+    // In This Scene suggests it, from the text.
+    harness.get_by_label("Ways of Seeing");
+    harness.get_by_label("+");
     harness.state_mut().apply(BinderAction::FinishRename { id: berger, title: "Berger 1972".into() });
     harness.run_steps(2);
     let app = harness.state_mut();
@@ -1469,6 +1470,47 @@ fn renaming_a_characteristic_renames_it_in_every_profile() {
 }
 
 #[test]
+fn in_this_scene_suggests_whoever_the_text_names() {
+    use crate::project::CHARACTERS;
+    let dir = TempDir::new("named");
+    let mut p = project(&dir, "Mara met Tom at the quay.");
+    let scene = p.manifest.binder[0].children[0].id.clone();
+    let mara = p.add_document(&Place::Into(CHARACTERS.into()), "Mara").unwrap();
+    let tom = p.add_document(&Place::Into(CHARACTERS.into()), "Tom").unwrap();
+    p.add_document(&Place::Into(CHARACTERS.into()), "Ann").unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().show_inspector = true;
+    harness.state_mut().select(scene.clone());
+    harness.run_steps(3);
+    let meta = |h: &Harness<'static, WriterApp>| h.state().project.as_ref().unwrap().node(&scene).unwrap().meta.clone();
+
+    // Mara and Tom are named, so suggested (with Add All Named); Ann isn't.
+    harness.get_by_label("Add All Named");
+    let suggested = |h: &Harness<'static, WriterApp>| h.query_all_by_label("+").count();
+    assert_eq!(suggested(&harness), 2);
+
+    // + puts Tom in the scene.
+    harness.get_all_by_label("+").nth(1).unwrap().click();
+    harness.run_steps(2);
+    assert_eq!(meta(&harness).links.get(CHARACTERS).cloned().unwrap_or_default(), std::slice::from_ref(&tom));
+    assert_eq!(suggested(&harness), 1);
+
+    // \u{d7} on Mara's suggestion: not suggested here again, and kept.
+    harness.get_all_by_label("\u{d7}").last().unwrap().click();
+    harness.run_steps(2);
+    assert_eq!(meta(&harness).dismissed, std::slice::from_ref(&mara));
+    assert_eq!(suggested(&harness), 0);
+
+    // Putting her in by hand forgets that.
+    harness.get_by_label("+ Character").click();
+    harness.run_steps(2);
+    harness.get_all_by_label("Mara").last().unwrap().click();
+    harness.run_steps(2);
+    assert!(meta(&harness).dismissed.is_empty());
+    assert_eq!(meta(&harness).links.get(CHARACTERS).map(Vec::len), Some(2));
+}
+
+#[test]
 fn scenes_list_their_characters_and_characters_their_scenes() {
     let dir = TempDir::new("appearances");
     let mut p = project(&dir, "scene text");
@@ -1492,8 +1534,14 @@ fn scenes_list_their_characters_and_characters_their_scenes() {
     harness.run_steps(3);
     assert_eq!(harness.state().selected.as_deref(), Some(scene.as_str()));
 
-    // Taking her out of the scene.
-    harness.get_by_label("Mara  \u{d7}").click();
+    // Her pill: the name opens her in the split, the \u{d7} takes her out.
+    harness.get_all_by_label("Mara").last().unwrap().click();
+    harness.run_steps(2);
+    assert_eq!(harness.state().split.as_deref(), Some(mara.as_str()));
+    assert!(!linked(&harness).is_empty());
+    harness.state_mut().split_open = false;
+    harness.run_steps(2);
+    harness.get_by_label("\u{d7}").click();
     harness.run_steps(2);
     assert!(linked(&harness).is_empty());
 }
@@ -2065,6 +2113,12 @@ fn split_at_cursor_moves_the_rest_into_a_new_document() {
     let mut harness = harness(project(&dir, "The ferry had gone.\n\nNext morning she walked."));
     harness.run_steps(2);
     let first = harness.state().selected.clone().unwrap();
+    // A discovery note on each side of the cut, and a planning state.
+    let note = |at: usize, near: &str| crate::project::Discovery { words: near.into(), at, near: near.into(), ..Default::default() };
+    harness.state_mut().change_meta_for_test(&first, |m| {
+        m.discoveries = vec![note(3, "The ferry had gone."), note(25, "Next morning she walked.")];
+        m.planning = Some(crate::project::Planning::Flexible);
+    });
     let tab = harness.state_mut().current().unwrap().id;
     let ctx = harness.ctx.clone();
     sloth_core::editor::set_selection(&ctx, tab, 19..19);
@@ -2081,6 +2135,11 @@ fn split_at_cursor_moves_the_rest_into_a_new_document() {
     assert_eq!(read(&first), "The ferry had gone.");
     assert_eq!(read(&second), "Next morning she walked.");
     assert!(harness.state().renaming.is_some(), "ready to name it");
+    // Each note goes with its words; the planning state with both.
+    let meta = |id: &str| project.node(id).unwrap().meta.clone();
+    assert_eq!(meta(&first).discoveries.iter().map(|d| d.near.as_str()).collect::<Vec<_>>(), ["The ferry had gone."]);
+    assert_eq!(meta(&second).discoveries.iter().map(|d| d.near.as_str()).collect::<Vec<_>>(), ["Next morning she walked."]);
+    assert_eq!(meta(&second).planning, Some(crate::project::Planning::Flexible));
     // Moved, not written.
     harness.get_by_label("Today: 0 words");
 }
@@ -3311,6 +3370,13 @@ fn combine_with_next_joins_two_documents() {
     let mut p = project(&dir, "The ferry had gone.");
     let second = p.add_document(&Place::Into("manuscript".into()), "Later").unwrap();
     fs::write(p.file_path(&second).unwrap(), "Next morning she walked.").unwrap();
+    // What's planned for the second comes along.
+    let planned = crate::project::Meta {
+        links: [("characters".to_owned(), vec!["mara".to_owned()])].into(),
+        discoveries: vec![crate::project::Discovery { words: "A boat".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    p.set_meta(&second, planned);
     let mut harness = harness(p);
     let first = harness.state().selected.clone().unwrap();
     harness.state_mut().apply(BinderAction::CombineWithNext(first.clone()));
@@ -3319,6 +3385,9 @@ fn combine_with_next_joins_two_documents() {
     harness.run_steps(3);
     assert_eq!(current_text(&mut harness).as_deref(), Some("The ferry had gone.\n\nNext morning she walked."));
     assert_eq!(manuscript_titles(&harness), ["Untitled"]);
+    let meta = harness.state().project.as_ref().unwrap().node(&first).unwrap().meta.clone();
+    assert_eq!(meta.links["characters"], ["mara"]);
+    assert_eq!(meta.discoveries.len(), 1);
 }
 
 #[test]
@@ -4222,7 +4291,9 @@ fn the_tracker_shows_whos_where_and_how_threads_open_and_close() {
     harness.state_mut().show_inspector = true;
     harness.state_mut().select(scenes[0].clone());
     harness.run_steps(3);
-    harness.get_by_label("Opens: Who sank the ferry?").click();
+    // Its pill's name; its \u{25bc} (the ferry's is first, in binder order) sets the mark.
+    harness.get_by_label("Opens: Who sank the ferry?");
+    harness.get_all_by_label("\u{25bc}").next().unwrap().click();
     harness.run_steps(2);
     harness.get_by_label("Closes here").click();
     harness.run_steps(3);
@@ -4820,7 +4891,8 @@ fn the_right_click_menu_tags_a_feeling_and_the_story_map_charts_it() {
     harness.run_steps(2);
     // Only those In This Scene: Mara stands at +2 here; Tom has no
     // feeling yet; Ann isn't offered.
-    harness.get_by_label("Tom");
+    // (Tom twice: his pill in the inspector, and the menu's.)
+    assert_eq!(harness.get_all_by_label("Tom").count(), 2);
     harness.get_by_label("Mara  (+2)").click();
     harness.run_steps(2);
     harness.get_by_label("\u{2212}3").click();
@@ -5582,4 +5654,127 @@ fn restore_from_backup_puts_the_project_back_and_keeps_it_as_it_was() {
     let kept: Vec<_> = fs::read_dir(&folder).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     assert!(kept.iter().any(|n| n.ends_with("before restoring.zip")), "{kept:?}");
     harness.get_by_label_contains("Restored from the backup");
+}
+
+// ----- discovery notes ---------------------------------------------------------------
+
+#[test]
+fn command_d_jots_a_discovery_note_and_it_can_be_promoted() {
+    let dir = TempDir::new("discoveries");
+    let mut harness = harness(project(&dir, "Mara woke.\n\nThe letter came."));
+    let doc = harness.state().selected.clone().unwrap();
+    harness.state_mut().show_inspector = true;
+    harness.get_by_label("Document text").click();
+    harness.run_steps(2);
+    let tab = harness.state_mut().current().unwrap().id;
+    sloth_core::editor::set_selection(&harness.ctx.clone(), tab, 14..14);
+    harness.run_steps(1);
+    let notes = |h: &Harness<'static, WriterApp>| h.state().project.as_ref().unwrap().node(&doc).unwrap().meta.discoveries.clone();
+
+    // ⌘D, a line, Return: kept with where it was, the text untouched.
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::D);
+    harness.run_steps(3);
+    assert!(harness.state().discovery.is_some());
+    harness.event(egui::Event::Text("Tom saw the letter first. He kept quiet.".into()));
+    harness.run_steps(1);
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(harness.state().discovery.is_none());
+    let kept = notes(&harness);
+    assert_eq!(kept.len(), 1);
+    assert_eq!((kept[0].words.as_str(), kept[0].at, kept[0].near.as_str()), ("Tom saw the letter first. He kept quiet.", 14, "The letter came."));
+    assert_eq!(current_text(&mut harness).unwrap(), "Mara woke.\n\nThe letter came.");
+
+    // In the inspector, and in More → Discoveries…
+    harness.get_by_label("Discoveries (1)");
+    harness.state_mut().show_discoveries = true;
+    harness.run_steps(2);
+    assert_eq!(harness.get_all_by_label("Tom saw the letter first. He kept quiet.").count(), 2);
+    harness.state_mut().show_discoveries = false;
+    harness.run_steps(2);
+
+    // Done, and back.
+    harness.get_by_label("Done").click();
+    harness.run_steps(2);
+    assert!(notes(&harness)[0].done);
+    harness.get_by_label("Not Done").click();
+    harness.run_steps(2);
+    assert!(!notes(&harness)[0].done);
+
+    // Promoted to a new scene after this one: it leaves the list.
+    let ctx = harness.ctx.clone();
+    harness.state_mut().discovery_act(&ctx, &doc, 0, super::discoveries_ui::Act::ToScene);
+    harness.run_steps(2);
+    assert!(notes(&harness).is_empty());
+    let project = harness.state().project.as_ref().unwrap();
+    let scenes = &project.manifest.binder[0].children;
+    let new = scenes.iter().position(|n| n.id == doc).map(|i| &scenes[i + 1]).unwrap();
+    assert_eq!(new.title, "Tom saw the letter first");
+    assert_eq!(new.meta.synopsis, "Tom saw the letter first. He kept quiet.");
+
+    // Another, a paragraph moved down since: a part note above it, and Go There finds it.
+    harness.state_mut().select(doc.clone());
+    harness.run_steps(2);
+    harness.state_mut().current().unwrap().doc.text = "A new start.\n\nMara woke.\n\nThe letter came.".into();
+    let note = crate::project::Discovery { words: "The letter".into(), on: "2026-12-02".into(), at: 14, near: "The letter came.".into(), done: false };
+    harness.state_mut().change_meta_for_test(&doc, |m| m.discoveries.push(note));
+    harness.state_mut().discovery_act(&ctx, &doc, 0, super::discoveries_ui::Act::ToPart);
+    harness.run_steps(2);
+    assert_eq!(current_text(&mut harness).unwrap(), "A new start.\n\nMara woke.\n\n<!-- part: The letter -->\nThe letter came.");
+    assert!(notes(&harness).is_empty());
+}
+
+// ----- the rolling outline -----------------------------------------------------------
+
+#[test]
+fn planning_marks_scenes_and_the_views_filter_by_it() {
+    use crate::project::Planning;
+    let dir = TempDir::new("planning");
+    let mut p = project(&dir, "Mara woke.");
+    let first = p.manifest.binder[0].children[0].id.clone();
+    let second = p.add_document(&Place::After(first.clone()), "The crossing").unwrap();
+    let third = p.add_document(&Place::After(second.clone()), "The storm").unwrap();
+    let mut harness = harness(p);
+    // The marks are in the font.
+    let font = egui::FontId::proportional(14.0);
+    for p in Planning::ALL {
+        assert!(harness.ctx.fonts_mut(|f| f.has_glyphs(&font, p.mark())), "{p:?}");
+    }
+
+    // Set in the inspector's Details.
+    harness.state_mut().show_inspector = true;
+    harness.state_mut().select(second.clone());
+    harness.run_steps(3);
+    // (Its drop-down: the third in Details, after Status and Label.)
+    harness.get_by_label("Planning");
+    harness.get_all_by_role(egui::accesskit::Role::ComboBox).nth(2).unwrap().click();
+    harness.run_steps(2);
+    harness.get_by_label(&format!("{}  Undefined", Planning::Undefined.mark())).click();
+    harness.run_steps(2);
+    let planning = |h: &Harness<'static, WriterApp>, id: &str| h.state().project.as_ref().unwrap().node(id).unwrap().meta.planning;
+    assert_eq!(planning(&harness, &second), Some(Planning::Undefined));
+    {
+        let project = harness.state_mut().project.as_mut().unwrap();
+        let mut meta = project.node(&third).unwrap().meta.clone();
+        meta.planning = Some(Planning::Fixed);
+        project.set_meta(&third, meta);
+    }
+
+    // The manuscript's corkboard: the filter shows once something's planned.
+    harness.state_mut().select("manuscript".into());
+    harness.state_mut().folder_views.insert("manuscript".into(), super::views::FolderView::Corkboard);
+    harness.run_steps(3);
+    harness.get_by_label("Any planning").click();
+    harness.run_steps(2);
+    harness.get_by_label(&format!("{}  Undefined", Planning::Undefined.mark())).click();
+    harness.run_steps(3);
+    let titles = |h: &mut Harness<'static, WriterApp>, p| h.state_mut().filtered_items("manuscript", None, Some(p)).into_iter().map(|i| i.title).collect::<Vec<_>>();
+    assert_eq!(harness.state().folder_planning.get("manuscript"), Some(&Some(Planning::Undefined)));
+    assert_eq!(titles(&mut harness, Some(Planning::Undefined)), ["The crossing"]);
+    assert_eq!(titles(&mut harness, None), ["Untitled"]);
+
+    // Its card's mark moves it on: Undefined, then none.
+    harness.get_by_label("Planning: Undefined").click();
+    harness.run_steps(2);
+    assert_eq!(planning(&harness, &second), None);
 }
