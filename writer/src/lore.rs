@@ -348,6 +348,26 @@ pub fn bring_in(book: &mut Project, picked: &[Copy]) -> io::Result<Vec<String>> 
     Ok(out)
 }
 
+/// A book's profile into the Lore at `lore_root` (closed): made in its
+/// kind's folder (the folder too, if the Lore hasn't got one), with its
+/// text and synopsis. Returns the Lore's id for it, to link the book's
+/// copy to.
+pub fn add_to_lore(lore_root: &Path, copy: &Copy) -> io::Result<String> {
+    let mut lore = Project::open(lore_root)?;
+    let kind = match lore.profile_kinds().iter().find(|k| k.id == copy.kind.id) {
+        Some(k) => k.id.clone(),
+        None => lore.add_profile_folder(copy.kind.clone())?,
+    };
+    let id = lore.add_document(&Place::Into(kind), &copy.title)?;
+    write(&lore, &id, &copy.text)?;
+    if let Some(mut meta) = lore.node(&id).map(|n| n.meta.clone()) {
+        meta.synopsis = copy.synopsis.clone();
+        lore.set_meta(&id, meta);
+    }
+    lore.save()?;
+    Ok(id)
+}
+
 /// Rename a profile in a project, its [[references]] everywhere in the
 /// project following.
 fn rename(project: &mut Project, kind: &str, id: &str, title: &str) -> io::Result<()> {
@@ -448,6 +468,231 @@ pub fn apply(lore_root: &Path, groups: &[Group]) -> io::Result<Gathered> {
     Ok(done)
 }
 
+// ----- keeping in step ----------------------------------------------------------
+//
+// A book's linked copy, the Lore's profile and the base (the text they
+// last agreed on, kept in the book's .sloth/lore) say which side changed:
+// only one, and it goes to the other; both, and they're merged paragraph
+// by paragraph, a paragraph changed differently on both sides being the
+// only thing ever asked about.
+
+/// A text's paragraphs (between blank lines), each without the space
+/// around it.
+pub fn paragraphs(text: &str) -> Vec<String> {
+    text.replace("\r\n", "\n").split("\n\n").map(|p| p.trim_matches('\n').trim_end().to_owned()).filter(|p| !p.trim().is_empty()).collect()
+}
+
+/// A piece of a merged text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Piece {
+    /// Agreed (or changed on one side only): these paragraphs.
+    Same(Vec<String>),
+    /// Changed differently on both sides: the book's and the Lore's.
+    Clash { book: Vec<String>, lore: Vec<String> },
+}
+
+/// For each of `a`'s paragraphs, the one in `b` it's unchanged as, if any.
+fn matched(a: &[String], b: &[String]) -> Vec<Option<usize>> {
+    let mut out = vec![None; a.len()];
+    for op in similar::capture_diff_slices(similar::Algorithm::Myers, a, b) {
+        if let similar::DiffOp::Equal { old_index, new_index, len } = op {
+            for k in 0..len {
+                out[old_index + k] = Some(new_index + k);
+            }
+        }
+    }
+    out
+}
+
+/// Three-way merge by paragraph: between paragraphs all three still
+/// share, a stretch changed on one side only takes that side's; changed
+/// the same on both, either; changed differently, a clash.
+pub fn merge3(base: &str, book: &str, lore: &str) -> Vec<Piece> {
+    let (b, o, t) = (paragraphs(base), paragraphs(book), paragraphs(lore));
+    let (mo, mt) = (matched(&b, &o), matched(&b, &t));
+    let mut out: Vec<Piece> = Vec::new();
+    let mut push = |piece: Piece| match (out.last_mut(), piece) {
+        (Some(Piece::Same(have)), Piece::Same(more)) => have.extend(more),
+        (_, Piece::Same(more)) if more.is_empty() => {}
+        (_, piece) => out.push(piece),
+    };
+    let (mut ib, mut io, mut it) = (0, 0, 0);
+    loop {
+        // The next paragraph all three share, in order.
+        let anchor = (ib..b.len()).find(|&j| mo[j].is_some_and(|x| x >= io) && mt[j].is_some_and(|x| x >= it));
+        let (jb, jo, jt) = match anchor {
+            Some(j) => (j, mo[j].unwrap_or(o.len()), mt[j].unwrap_or(t.len())),
+            None => (b.len(), o.len(), t.len()),
+        };
+        let (cb, co, ct) = (&b[ib..jb], &o[io..jo], &t[it..jt]);
+        if co == cb {
+            push(Piece::Same(ct.to_vec()));
+        } else if ct == cb || co == ct {
+            push(Piece::Same(co.to_vec()));
+        } else {
+            for piece in merge_stretch(cb, co, ct) {
+                push(piece);
+            }
+        }
+        match anchor {
+            Some(j) => {
+                push(Piece::Same(vec![b[j].clone()]));
+                (ib, io, it) = (j + 1, jo + 1, jt + 1);
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+/// A side's changes to a stretch of paragraphs: which of the base's it
+/// replaces (none, for an insertion before that point), and with what. A
+/// stretch replaced by as many paragraphs is taken one by one, so a
+/// change to the next paragraph isn't tied to this one.
+fn edits(base: &[String], side: &[String]) -> Vec<(std::ops::Range<usize>, Vec<String>)> {
+    let mut out = Vec::new();
+    for op in similar::capture_diff_slices(similar::Algorithm::Myers, base, side) {
+        match op {
+            similar::DiffOp::Equal { .. } => {}
+            similar::DiffOp::Delete { old_index, old_len, .. } => out.push((old_index..old_index + old_len, Vec::new())),
+            similar::DiffOp::Insert { old_index, new_index, new_len } => out.push((old_index..old_index, side[new_index..new_index + new_len].to_vec())),
+            similar::DiffOp::Replace { old_index, old_len, new_index, new_len } if old_len == new_len => {
+                for k in 0..old_len {
+                    out.push((old_index + k..old_index + k + 1, vec![side[new_index + k].clone()]));
+                }
+            }
+            similar::DiffOp::Replace { old_index, old_len, new_index, new_len } => {
+                out.push((old_index..old_index + old_len, side[new_index..new_index + new_len].to_vec()));
+            }
+        }
+    }
+    out
+}
+
+/// Whether two edits touch the same paragraphs (or both insert at the
+/// same point, or one inserts inside what the other replaces).
+fn overlap(a: &std::ops::Range<usize>, b: &std::ops::Range<usize>) -> bool {
+    if a.is_empty() && b.is_empty() {
+        return a.start == b.start;
+    }
+    if a.is_empty() {
+        return b.start < a.start && a.start < b.end;
+    }
+    if b.is_empty() {
+        return a.start < b.start && b.start < a.end;
+    }
+    a.start < b.end && b.start < a.end
+}
+
+/// A stretch both sides changed: each side's edits, one paragraph at a
+/// time, both taken where they don't touch; where they do, a clash of
+/// just those paragraphs.
+fn merge_stretch(base: &[String], book: &[String], lore: &[String]) -> Vec<Piece> {
+    // Every edit, with its side (true: the book's), in base order.
+    let mut all: Vec<(std::ops::Range<usize>, Vec<String>, bool)> =
+        edits(base, book).into_iter().map(|(r, p)| (r, p, true)).chain(edits(base, lore).into_iter().map(|(r, p)| (r, p, false))).collect();
+    all.sort_by_key(|(r, _, side)| (r.start, r.end, !side));
+    // Edits that touch, in clusters.
+    let mut clusters: Vec<Vec<usize>> = Vec::new();
+    for i in 0..all.len() {
+        let joins = clusters.last().is_some_and(|c| c.iter().any(|&j| overlap(&all[i].0, &all[j].0)));
+        if joins {
+            clusters.last_mut().expect("checked").push(i);
+        } else {
+            clusters.push(vec![i]);
+        }
+    }
+    let mut out = Vec::new();
+    let mut at = 0;
+    for cluster in clusters {
+        let start = cluster.iter().map(|&i| all[i].0.start).min().unwrap_or(at);
+        let end = cluster.iter().map(|&i| all[i].0.end).max().unwrap_or(at);
+        out.push(Piece::Same(base[at..start].to_vec()));
+        // What each side makes of this part of the base.
+        let side = |which: bool| {
+            let mut paras = Vec::new();
+            let mut k = start;
+            for &i in cluster.iter().filter(|&&i| all[i].2 == which) {
+                let (r, p, _) = &all[i];
+                paras.extend(base[k..r.start].iter().cloned());
+                paras.extend(p.iter().cloned());
+                k = r.end;
+            }
+            paras.extend(base[k..end].iter().cloned());
+            paras
+        };
+        let (from_book, from_lore) = (side(true), side(false));
+        let theirs_only = cluster.iter().all(|&i| !all[i].2);
+        let ours_only = cluster.iter().all(|&i| all[i].2);
+        if ours_only || from_book == from_lore {
+            out.push(Piece::Same(from_book));
+        } else if theirs_only {
+            out.push(Piece::Same(from_lore));
+        } else {
+            out.push(Piece::Clash { book: from_book, lore: from_lore });
+        }
+        at = end;
+    }
+    out.push(Piece::Same(base[at..].to_vec()));
+    out
+}
+
+/// Pieces back into text, each clash settled by `pick` (its index among
+/// the clashes, the book's paragraphs and the Lore's).
+pub fn settle(pieces: &[Piece], mut pick: impl FnMut(usize, &[String], &[String]) -> Vec<String>) -> String {
+    let mut paras: Vec<String> = Vec::new();
+    let mut n = 0;
+    for piece in pieces {
+        match piece {
+            Piece::Same(p) => paras.extend(p.iter().cloned()),
+            Piece::Clash { book, lore } => {
+                paras.extend(pick(n, book, lore));
+                n += 1;
+            }
+        }
+    }
+    paras.join("\n\n")
+}
+
+/// Where a linked copy stands against the Lore.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// Both say the same.
+    Agreed,
+    /// Changed in the Lore only: this, into the book.
+    FromLore(String),
+    /// Changed in the book only: this, to the Lore.
+    ToLore(String),
+    /// Changed in both, in different places: this, to both.
+    Merged(String),
+    /// Changed in both in the same place: to choose.
+    Clash(Vec<Piece>),
+}
+
+/// Compare a book's copy with the Lore's, against the base (`None`: not
+/// known, so any difference is a clash, of the whole).
+pub fn step(base: Option<&str>, book: &str, lore: &str) -> Step {
+    let same = |a: &str, b: &str| a.trim_end() == b.trim_end();
+    if same(book, lore) {
+        return Step::Agreed;
+    }
+    let Some(base) = base else {
+        return Step::Clash(vec![Piece::Clash { book: paragraphs(book), lore: paragraphs(lore) }]);
+    };
+    if same(book, base) {
+        return Step::FromLore(lore.to_owned());
+    }
+    if same(lore, base) {
+        return Step::ToLore(book.to_owned());
+    }
+    let pieces = merge3(base, book, lore);
+    if pieces.iter().any(|p| matches!(p, Piece::Clash { .. })) {
+        Step::Clash(pieces)
+    } else {
+        Step::Merged(settle(&pieces, |_, b, _| b.to_vec()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -475,6 +720,50 @@ mod tests {
         }
         p.save().unwrap();
         p
+    }
+
+    #[test]
+    fn a_change_on_one_side_goes_to_the_other() {
+        let base = "Dina is a reporter.\n\nShe keeps time.";
+        assert_eq!(step(Some(base), base, base), Step::Agreed);
+        let lore = "Dina is a political reporter.\n\nShe keeps time.";
+        assert_eq!(step(Some(base), base, lore), Step::FromLore(lore.into()));
+        assert_eq!(step(Some(base), lore, base), Step::ToLore(lore.into()));
+        // The same change on both: in step.
+        assert_eq!(step(Some(base), lore, lore), Step::Agreed);
+    }
+
+    #[test]
+    fn changes_in_different_paragraphs_are_merged() {
+        let base = "One.\n\nTwo.\n\nThree.";
+        let book = "One, in the book.\n\nTwo.\n\nThree.\n\nFour, from the book.";
+        let lore = "One.\n\nTwo.\n\nThree, in the Lore.";
+        assert_eq!(step(Some(base), book, lore), Step::Merged("One, in the book.\n\nTwo.\n\nThree, in the Lore.\n\nFour, from the book.".into()));
+        // A paragraph taken out on one side, another changed on the other.
+        let book = "One.\n\nThree.";
+        let lore = "One.\n\nTwo, changed.\n\nThree.";
+        assert!(matches!(step(Some(base), book, lore), Step::Clash(_)), "taken out here, changed there: asked");
+        let lore = "One, changed.\n\nTwo.\n\nThree.";
+        assert_eq!(step(Some(base), book, lore), Step::Merged("One, changed.\n\nThree.".into()));
+    }
+
+    #[test]
+    fn the_same_paragraph_changed_on_both_sides_is_asked_about() {
+        let base = "One.\n\nTwo.\n\nThree.";
+        let book = "One.\n\nTwo, as the book has it.\n\nThree.";
+        let lore = "One.\n\nTwo, as the Lore has it.\n\nThree, too.";
+        let Step::Clash(pieces) = step(Some(base), book, lore) else { panic!("a clash") };
+        assert_eq!(
+            pieces,
+            [
+                Piece::Same(vec!["One.".into()]),
+                Piece::Clash { book: vec!["Two, as the book has it.".into()], lore: vec!["Two, as the Lore has it.".into()] },
+                Piece::Same(vec!["Three, too.".into()]),
+            ]
+        );
+        assert_eq!(settle(&pieces, |_, b, l| [b, l].concat()), "One.\n\nTwo, as the book has it.\n\nTwo, as the Lore has it.\n\nThree, too.");
+        // No base: the whole, to choose.
+        assert!(matches!(step(None, book, lore), Step::Clash(p) if p.len() == 1));
     }
 
     const DINA: &str = "Dina Rhoze is a political reporter.\n\n**Background**\nA long story about a campaign.";

@@ -34,6 +34,50 @@ pub(super) struct LorePicker {
     search: String,
 }
 
+/// Where a linked profile stands with the Lore.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum LoreState {
+    InStep,
+    /// Changed here, waiting for the Lore to be closed elsewhere.
+    Waiting,
+    /// Changed here and there in the same place: to choose.
+    Clash(Vec<lore::Piece>),
+    /// The Lore hasn't got it any more.
+    Gone,
+}
+
+/// What a profile's form says about the Lore.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LoreLine {
+    NotIn,
+    InStep,
+    Waiting,
+    Clash,
+    Gone,
+}
+
+/// Which side's paragraphs to keep, in a clash.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Keep {
+    Book,
+    Lore,
+    Both,
+}
+
+/// A clash being settled.
+pub(super) struct Resolving {
+    id: String,
+    pieces: Vec<lore::Piece>,
+    choices: Vec<Keep>,
+}
+
+fn write_base(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    sloth_core::document::write_atomically(path, text.as_bytes())
+}
+
 /// A project's title from its folder, if it's one of Writer's.
 fn title(root: &Path) -> Option<String> {
     super::projects_ui::title_of(root).map(|(t, _)| t)
@@ -307,6 +351,264 @@ impl WriterApp {
         self.named = None;
         let n = made.len();
         self.set_status(format!("Brought {n} in from the Lore"), now);
+    }
+
+    // ----- keeping in step ------------------------------------------------------
+
+    /// Every so often (and when `now` says so), each of the open book's
+    /// linked profiles against the Lore's: a change on one side goes to the
+    /// other, changes on both are merged, and a paragraph changed on both
+    /// is left for you to choose. Nothing's sent while the Lore is open on
+    /// another computer.
+    pub(super) fn keep_in_step(&mut self, now: f64, force: bool) {
+        if !force && self.lore_checked.is_some_and(|t| now - t < super::LORE_STEP_SECONDS) {
+            return;
+        }
+        if self.project.is_none() {
+            return;
+        }
+        self.lore_checked = Some(now);
+        let Some(lore_root) = self.lore_root() else { return };
+        let Some(project) = &self.project else { return };
+        let book_root = project.root.clone();
+        let linked: Vec<(String, String, String)> = project
+            .profile_kinds()
+            .iter()
+            .flat_map(|k| project.profile_items(&k.id))
+            .filter_map(|n| Some((n.id.clone(), n.meta.lore.clone()?, n.title.clone())))
+            .collect();
+        if linked.is_empty() {
+            return;
+        }
+        let Ok(lore) = crate::project::Project::open(&lore_root) else { return };
+        let can_send = !matches!(crate::lock::holder(&lore_root), crate::lock::Holder::Other(_));
+        let (mut came, mut went, mut new_clashes) = (0, 0, Vec::new());
+        let mut states = std::collections::HashMap::new();
+        for (id, lore_id, title) in linked {
+            let Some(lore_path) = lore.file_path(&lore_id).filter(|p| p.is_file()) else {
+                states.insert(id, LoreState::Gone);
+                continue;
+            };
+            let (Some(book_text), Ok(lore_text)) = (self.document_text(&id), std::fs::read_to_string(&lore_path)) else { continue };
+            let base_path = lore::base_path(&book_root, &lore_id);
+            let base = std::fs::read_to_string(&base_path).ok();
+            let state = match lore::step(base.as_deref(), &book_text, &lore_text) {
+                lore::Step::Agreed => {
+                    if base.as_deref() != Some(book_text.as_str()) {
+                        let _ = write_base(&base_path, &book_text);
+                    }
+                    LoreState::InStep
+                }
+                lore::Step::FromLore(text) => {
+                    self.set_book_text(&id, &text);
+                    let _ = write_base(&base_path, &text);
+                    came += 1;
+                    LoreState::InStep
+                }
+                lore::Step::ToLore(text) | lore::Step::Merged(text) if can_send => {
+                    if text != book_text {
+                        self.set_book_text(&id, &text);
+                    }
+                    if sloth_core::document::write_atomically(&lore_path, text.as_bytes()).is_ok() {
+                        let _ = write_base(&base_path, &text);
+                        went += 1;
+                        LoreState::InStep
+                    } else {
+                        LoreState::Waiting
+                    }
+                }
+                lore::Step::ToLore(_) | lore::Step::Merged(_) => LoreState::Waiting,
+                lore::Step::Clash(pieces) => {
+                    if !matches!(self.lore_states.get(&id), Some(LoreState::Clash(_))) {
+                        new_clashes.push(title);
+                    }
+                    LoreState::Clash(pieces)
+                }
+            };
+            states.insert(id, state);
+        }
+        self.lore_states = states;
+        if came + went > 0 {
+            let mut said = Vec::new();
+            if came > 0 {
+                said.push(format!("{came} from the Lore"));
+            }
+            if went > 0 {
+                said.push(format!("{went} to it"));
+            }
+            self.set_status(format!("Kept in step with the Lore: {}", said.join(", ")), now);
+        }
+        if !new_clashes.is_empty() {
+            self.notice = Some(format!(
+                "{} changed here and in the Lore in the same place. Choose what to keep in {} profile.",
+                new_clashes.join(", "),
+                if new_clashes.len() == 1 { "its" } else { "each" }
+            ));
+        }
+    }
+
+    /// A book document's text, changed from outside the editor: in its tab
+    /// if it's open (to be saved as usual), or on disk. Not counted as
+    /// written today.
+    fn set_book_text(&mut self, id: &str, text: &str) {
+        self.note_moved(id, text);
+        if let Some(tab) = self.tab_of(id) {
+            tab.doc.text = text.to_owned();
+            return;
+        }
+        if let Some(path) = self.project.as_ref().and_then(|p| p.file_path(id))
+            && let Err(e) = sloth_core::document::write_atomically(&path, text.as_bytes())
+        {
+            self.error = Some(format!("Couldn't save {}: {e}", path.display()));
+        }
+    }
+
+    /// For a profile's form: where it stands with the Lore, if there's one.
+    pub(super) fn lore_line(&self, id: &str) -> Option<LoreLine> {
+        self.lore_root()?;
+        let project = self.project.as_ref()?;
+        if project.profile_of(id)?.id == crate::project::THREADS {
+            return None;
+        }
+        let node = project.node(id)?;
+        if node.meta.lore.is_none() {
+            return Some(LoreLine::NotIn);
+        }
+        Some(match self.lore_states.get(id) {
+            Some(LoreState::Clash(_)) => LoreLine::Clash,
+            Some(LoreState::Waiting) => LoreLine::Waiting,
+            Some(LoreState::Gone) => LoreLine::Gone,
+            _ => LoreLine::InStep,
+        })
+    }
+
+    /// Add to the Lore: a book's profile in, and this copy linked to it.
+    pub(super) fn add_profile_to_lore(&mut self, id: &str, now: f64) {
+        let Some(lore_root) = self.lore_root() else { return };
+        if let crate::lock::Holder::Other(lock) = crate::lock::holder(&lore_root) {
+            self.error = Some(format!("The Lore is open on {}. Close it there, then add it.", lock.host));
+            return;
+        }
+        let Some(project) = &self.project else { return };
+        let Some(node) = project.node(id) else { return };
+        let Some(kind) = project.profile_of(id).cloned() else { return };
+        let text = self.document_text(id).unwrap_or_default();
+        let copy = lore::Copy {
+            root: project.root.clone(),
+            project: project.title().to_owned(),
+            kind,
+            id: id.to_owned(),
+            title: node.title.clone(),
+            text: text.clone(),
+            synopsis: node.meta.synopsis.clone(),
+            linked: None,
+        };
+        match lore::add_to_lore(&lore_root, &copy) {
+            Ok(lore_id) => {
+                let book_root = copy.root.clone();
+                let _ = write_base(&lore::base_path(&book_root, &lore_id), &text);
+                if let Some(project) = self.project.as_mut()
+                    && let Some(mut meta) = project.node(id).map(|n| n.meta.clone())
+                {
+                    meta.lore = Some(lore_id);
+                    project.set_meta(id, meta);
+                    self.manifest_dirty = true;
+                }
+                self.lore_states.insert(id.to_owned(), LoreState::InStep);
+                self.set_status(format!("{} is in the Lore now", copy.title), now);
+            }
+            Err(e) => self.error = Some(format!("Couldn't add it to the Lore: {e}")),
+        }
+    }
+
+    /// Choose…: the clash in a profile, to settle.
+    pub(super) fn start_resolving(&mut self, id: &str) {
+        if let Some(LoreState::Clash(pieces)) = self.lore_states.get(id) {
+            let clashes = pieces.iter().filter(|p| matches!(p, lore::Piece::Clash { .. })).count();
+            self.lore_resolving = Some(Resolving { id: id.to_owned(), pieces: pieces.clone(), choices: vec![Keep::Lore; clashes] });
+        }
+    }
+
+    pub(super) fn resolve_window(&mut self, ctx: &egui::Context) {
+        let Some(r) = self.lore_resolving.as_mut() else { return };
+        let title = self.project.as_ref().and_then(|p| p.node(&r.id)).map(|n| n.title.clone()).unwrap_or_default();
+        let (mut open, mut done) = (true, false);
+        egui::Window::new(format!("{title}: the Book and the Lore"))
+            .open(&mut open)
+            .collapsible(false)
+            .default_width(720.0)
+            .default_height(520.0)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(ctx.content_rect().center())
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.weak("Changed here and in the Lore in the same place. Everything else is already in step.");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| super::about_ui::help_button(ui, "lore"));
+                });
+                ui.separator();
+                egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(ui.available_height() - 40.0).show(ui, |ui| {
+                    let mut n = 0;
+                    for piece in &r.pieces {
+                        match piece {
+                            lore::Piece::Same(paras) => {
+                                for p in paras {
+                                    let start: String = p.chars().take(140).collect();
+                                    let more = if p.chars().count() > 140 { "\u{2026}" } else { "" };
+                                    ui.add(egui::Label::new(RichText::new(format!("{start}{more}")).small().weak()).wrap());
+                                }
+                            }
+                            lore::Piece::Clash { book, lore } => {
+                                let choice = &mut r.choices[n];
+                                ui.add_space(6.0);
+                                ui.columns(2, |cols| {
+                                    for (col, (label, paras, keep)) in cols.iter_mut().zip([("This book", book, Keep::Book), ("The Lore", lore, Keep::Lore)]) {
+                                        col.radio_value(choice, keep, RichText::new(label).strong());
+                                        let text = if paras.is_empty() { "(taken out)".to_owned() } else { paras.join("\n\n") };
+                                        col.add(egui::Label::new(text).wrap());
+                                    }
+                                });
+                                ui.radio_value(choice, Keep::Both, "Both, the book's first");
+                                ui.add_space(6.0);
+                                ui.separator();
+                                n += 1;
+                            }
+                        }
+                    }
+                });
+                if ui.button("Keep These, Here and in the Lore").clicked() {
+                    done = true;
+                }
+            });
+        if done {
+            self.finish_resolving();
+        } else if !open {
+            self.lore_resolving = None;
+        }
+    }
+
+    /// The choices made: the text, to the book and the Lore.
+    fn finish_resolving(&mut self) {
+        let Some(r) = self.lore_resolving.take() else { return };
+        let text = lore::settle(&r.pieces, |i, book, lore| match r.choices[i] {
+            Keep::Book => book.to_vec(),
+            Keep::Lore => lore.to_vec(),
+            Keep::Both => [book, lore].concat(),
+        });
+        let Some(lore_root) = self.lore_root() else { return };
+        if let crate::lock::Holder::Other(lock) = crate::lock::holder(&lore_root) {
+            self.error = Some(format!("The Lore is open on {}. Close it there, then choose again.", lock.host));
+            return;
+        }
+        let Some(lore_id) = self.project.as_ref().and_then(|p| p.node(&r.id)).and_then(|n| n.meta.lore.clone()) else { return };
+        let Some(lore_path) = crate::project::Project::open(&lore_root).ok().and_then(|l| l.file_path(&lore_id)) else { return };
+        self.set_book_text(&r.id, &text);
+        if let Err(e) = sloth_core::document::write_atomically(&lore_path, text.as_bytes()) {
+            self.error = Some(format!("Couldn't save it to the Lore: {e}"));
+            return;
+        }
+        let book_root = self.project.as_ref().map(|p| p.root.clone()).unwrap_or_default();
+        let _ = write_base(&lore::base_path(&book_root, &lore_id), &text);
+        self.lore_states.insert(r.id.clone(), LoreState::InStep);
     }
 
     #[cfg(test)]

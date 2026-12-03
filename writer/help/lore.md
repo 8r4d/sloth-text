@@ -26,4 +26,15 @@ While writing a scene, **+ Character** (or + Location, and so on) in the inspect
 
 The first time, **Choose the Lore…** says which project it is (Gather into Lore remembers it too).
 
-Keeping the Lore and the books in step as you write comes next. See also [Profiles and References](profiles).
+## Keeping in step
+
+Write about them wherever you are: in the Lore or in a book. While a book is open, Writer keeps its linked copies in step with the Lore, every little while and when you close it:
+
+- **Changed in the book**: it goes to the Lore.
+- **Changed in the Lore**: it comes into the book.
+- **Changed in both, in different paragraphs**: both changes are kept, in both.
+- **The same paragraph changed in both**: Writer doesn't guess. The profile says so (and a note at the top), with **Choose…**: each paragraph that clashed, the book's beside the Lore's, to keep one or both. What you keep goes to both.
+
+A linked profile says **From the Lore · in step** under its kind. If the Lore is open on another computer, changes wait until it's closed there.
+
+A profile the Lore hasn't got says **Not in the Lore**, with **Add to the Lore** to put it in and keep this copy in step with it. See also [Profiles and References](profiles).

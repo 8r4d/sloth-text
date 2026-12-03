@@ -5871,3 +5871,72 @@ fn a_scene_brings_characters_in_from_the_lore() {
     assert!(project.node(&scene).unwrap().meta.links[CHARACTERS].contains(&copy.id));
     assert!(harness.state().lore_picker.is_none());
 }
+
+#[test]
+fn a_books_linked_profiles_keep_in_step_with_the_lore() {
+    use crate::project::CHARACTERS;
+    let (dir, lore_dir) = (TempDir::new("in-step-book"), TempDir::new("in-step-lore"));
+    let mut lore = Project::create(&lore_dir.0, "Lore Bible").unwrap();
+    let dina_lore = lore.add_document(&Place::Into(CHARACTERS.into()), "Dina Rhoze").unwrap();
+    let lore_file = lore.file_path(&dina_lore).unwrap();
+    fs::write(&lore_file, "A reporter.\n\nShe keeps time.").unwrap();
+    lore.save().unwrap();
+    let mut book = project(&dir, "Dina wrote.");
+    let copies = crate::lore::read(&lore_dir.0).unwrap();
+    let dina = crate::lore::bring_in(&mut book, &copies).unwrap().remove(0);
+    let teah = book.add_document(&Place::Into(CHARACTERS.into()), "Teah Clay").unwrap();
+    fs::write(book.file_path(&teah).unwrap(), "A miner.").unwrap();
+    book.save().unwrap();
+    let book_file = book.file_path(&dina).unwrap();
+    let mut harness = harness(book);
+    harness.state_mut().settings.lore_root = Some(lore_dir.0.to_string_lossy().into_owned());
+    let step = |h: &mut Harness<'static, WriterApp>| {
+        h.state_mut().keep_in_step(0.0, true);
+        h.state_mut().save_all();
+        h.run_steps(2);
+    };
+    let read = |p: &std::path::Path| fs::read_to_string(p).unwrap();
+
+    // Changed in the Lore: into the book.
+    fs::write(&lore_file, "A political reporter.\n\nShe keeps time.").unwrap();
+    step(&mut harness);
+    assert_eq!(read(&book_file), "A political reporter.\n\nShe keeps time.");
+
+    // Changed in the book (open, typed into): to the Lore.
+    harness.state_mut().select(dina.clone());
+    harness.run_steps(3);
+    harness.get_by_label_contains("From the Lore \u{b7} in step");
+    harness.state_mut().current().unwrap().doc.text = "A political reporter.\n\nShe keeps time, always.".into();
+    step(&mut harness);
+    assert_eq!(read(&lore_file), "A political reporter.\n\nShe keeps time, always.");
+
+    // Both, in different paragraphs: merged, to both.
+    harness.state_mut().current().unwrap().doc.text = "A political columnist.\n\nShe keeps time, always.".into();
+    fs::write(&lore_file, "A political reporter.\n\nShe keeps time, always.\n\nShe lives on Edmond Avenue.").unwrap();
+    step(&mut harness);
+    let merged = "A political columnist.\n\nShe keeps time, always.\n\nShe lives on Edmond Avenue.";
+    assert_eq!((read(&lore_file).as_str(), read(&book_file).as_str()), (merged, merged));
+
+    // Both, the same paragraph: asked; the book's kept, here and there.
+    harness.state_mut().current().unwrap().doc.text = merged.replace("columnist", "columnist, first").to_string();
+    fs::write(&lore_file, merged.replace("columnist", "columnist, ten years")).unwrap();
+    step(&mut harness);
+    harness.get_by_label("Choose\u{2026}").click();
+    harness.run_steps(3);
+    harness.get_by_label("This book").click();
+    harness.run_steps(1);
+    harness.get_by_label("Keep These, Here and in the Lore").click();
+    harness.run_steps(2);
+    harness.state_mut().save_all();
+    let kept = merged.replace("columnist", "columnist, first");
+    assert_eq!((read(&lore_file), read(&book_file)), (kept.clone(), kept));
+
+    // A profile the Lore hasn't got: added, and linked.
+    harness.state_mut().select(teah.clone());
+    harness.run_steps(3);
+    harness.get_by_label("Add to the Lore").click();
+    harness.run_steps(2);
+    let lore = Project::open(&lore_dir.0).unwrap();
+    let in_lore = lore.profile_items(CHARACTERS).into_iter().find(|n| n.title == "Teah Clay").unwrap().id.clone();
+    assert_eq!(harness.state().project.as_ref().unwrap().node(&teah).unwrap().meta.lore.as_deref(), Some(in_lore.as_str()));
+}

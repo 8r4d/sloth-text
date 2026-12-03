@@ -67,6 +67,8 @@ impl WriterApp {
         let prose = FontId::new(size, sloth_core::fonts::prose_family());
         let mut rename = None;
         let mut open = None;
+        let lore_line = self.lore_line(id);
+        let mut lore_act: Option<super::lore_ui::LoreLine> = None;
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let side = ((ui.available_width() - COLUMN) / 2.0).max(0.0);
@@ -75,6 +77,36 @@ impl WriterApp {
                 ui.vertical(|ui| {
                     ui.set_max_width(COLUMN.min(ui.available_width()));
                     ui.label(RichText::new(&kind.item).small().weak());
+                    // Where it stands with the Lore, if there's one.
+                    if let Some(line) = lore_line {
+                        use super::lore_ui::LoreLine;
+                        ui.horizontal_wrapped(|ui| {
+                            let weak = |t: &str| RichText::new(t).small().weak();
+                            match line {
+                                LoreLine::InStep => {
+                                    ui.label(weak("From the Lore \u{b7} in step"));
+                                }
+                                LoreLine::Waiting => {
+                                    ui.label(weak("From the Lore \u{b7} changes wait until it's closed on the other computer"));
+                                }
+                                LoreLine::Gone => {
+                                    ui.label(weak("Linked to the Lore, which hasn't got it any more"));
+                                }
+                                LoreLine::Clash => {
+                                    ui.label(RichText::new("Changed here and in the Lore in the same place").small().color(ui.visuals().warn_fg_color));
+                                    if ui.small_button("Choose\u{2026}").clicked() {
+                                        lore_act = Some(LoreLine::Clash);
+                                    }
+                                }
+                                LoreLine::NotIn => {
+                                    ui.label(weak("Not in the Lore"));
+                                    if ui.small_button("Add to the Lore").on_hover_text("Put it in your Lore project, and keep this copy in step with it").clicked() {
+                                        lore_act = Some(LoreLine::NotIn);
+                                    }
+                                }
+                            }
+                        });
+                    }
 
                     // The name: the item's title.
                     let buffer = self.profile_name.entry(id.to_owned()).or_insert_with(|| title.clone());
@@ -183,6 +215,14 @@ impl WriterApp {
             tab.doc.text = written.clone();
         }
         self.profile_sheet.insert(id.to_owned(), ProfileSheet { written, sheet });
+        match lore_act {
+            Some(super::lore_ui::LoreLine::Clash) => self.start_resolving(id),
+            Some(super::lore_ui::LoreLine::NotIn) => {
+                let now = ui.input(|i| i.time);
+                self.add_profile_to_lore(id, now);
+            }
+            _ => {}
+        }
         if let Some(name) = rename {
             self.apply(BinderAction::FinishRename { id: id.to_owned(), title: name });
         }

@@ -105,6 +105,8 @@ use crate::project::{Discovery, MANIFEST_FILE, Meta, Node, PathChange, Place, Pr
 /// Where the last open project is remembered between launches.
 const LAST_PROJECT_KEY: &str = "last_project";
 /// Unsaved edits are written this often, and when switching documents.
+/// How often the open book's linked profiles are kept in step with the Lore.
+pub(crate) const LORE_STEP_SECONDS: f64 = 20.0;
 const AUTOSAVE_SECONDS: f64 = 2.0;
 /// How often to see whether the day's automatic backup is due.
 const BACKUP_CHECK_SECONDS: f64 = 600.0;
@@ -233,6 +235,12 @@ pub struct WriterApp {
     /// Gather into Lore's window, while it's open (see lore_ui.rs).
     gathering: Option<lore_ui::Gathering>,
     lore_picker: Option<lore_ui::LorePicker>,
+    /// Keeping the open book's linked profiles in step with the Lore: when
+    /// last looked, where each stands (by the book's id), and a clash
+    /// being settled (see lore_ui.rs).
+    lore_checked: Option<f64>,
+    lore_states: HashMap<String, lore_ui::LoreState>,
+    lore_resolving: Option<lore_ui::Resolving>,
     discoveries_done: bool,
     slow_draft: Option<String>,
     /// New Short Story's window, while it's open.
@@ -525,6 +533,9 @@ impl WriterApp {
             show_discoveries: false,
             gathering: None,
             lore_picker: None,
+            lore_checked: None,
+            lore_states: HashMap::new(),
+            lore_resolving: None,
             discoveries_done: false,
             story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
@@ -720,6 +731,14 @@ impl WriterApp {
     fn close_project(&mut self) {
         self.notice = None;
         self.save_all();
+        // The Lore gets what was changed here before the book goes.
+        if self.project.is_some() {
+            self.keep_in_step(0.0, true);
+            self.save_all();
+        }
+        self.lore_checked = None;
+        self.lore_states.clear();
+        self.lore_resolving = None;
         self.keep_unsaved_if_taken();
         self.auto_backup(crate::backup::When::Closing);
         if let Some(project) = &self.project {
@@ -2423,6 +2442,7 @@ impl eframe::App for WriterApp {
         self.discoveries_window(&ctx);
         self.gather_window(&ctx);
         self.lore_picker_window(&ctx);
+        self.resolve_window(&ctx);
         self.plan_window(&ctx);
         self.restore_window(&ctx);
         self.style_window(&ctx);
@@ -2454,6 +2474,7 @@ impl eframe::App for WriterApp {
             ctx.request_repaint_after(Duration::from_secs_f64(AUTOSAVE_SECONDS));
         }
         self.sync_tick(&ctx, now);
+        self.keep_in_step(now, false);
     }
 
     /// Called now and then and when quitting: save the words, and remember
