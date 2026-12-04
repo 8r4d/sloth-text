@@ -68,6 +68,9 @@ class Page {
       }
     };
     await Promise.all(['Page.enable', 'Runtime.enable', 'DOM.enable'].map(m => this.send(m)));
+    // Light mode always: headless Chrome follows the computer's appearance,
+    // and the tests expect the light colours (a Mac on Auto turns dark at dusk).
+    await this.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
     // Dialogs (alert, prompt, confirm) are answered from this queue, and noted.
     this.dialogs = [];
     this.answers = [];
