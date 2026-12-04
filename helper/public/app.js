@@ -202,6 +202,44 @@ function setDraft(key, draft) {
   }
 }
 
+/// A draft kept on this device as it's typed, but not on every key: writing
+/// all the drafts to storage each time is a lot of work for a phone. `make`
+/// gives the draft as it is now (or null: nothing to keep); `now` writes any
+/// that's waiting, before saving or leaving.
+function draftKeeper(key, make) {
+  let timer = null;
+  const now = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = null;
+    waitingDrafts.delete(now);
+    setDraft(key, make());
+  };
+  return {
+    soon: () => {
+      if (timer) return;
+      timer = setTimeout(now, 1000);
+      waitingDrafts.add(now);
+    },
+    now,
+    drop: () => {
+      clearTimeout(timer);
+      timer = null;
+      waitingDrafts.delete(now);
+      setDraft(key, null);
+    },
+  };
+}
+
+/// Drafts waiting to be kept: kept at once if the app's put away (it may
+/// not be woken again).
+const waitingDrafts = new Set();
+const keepWaiting = () => [...waitingDrafts].forEach(now => now());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') keepWaiting();
+});
+window.addEventListener('pagehide', keepWaiting);
+
 // ----- kept on this device, to read and write offline ------------------------------------
 // Each project opened here is kept on the device: its list (the index), and
 // its documents' text with their versions (notes and the notepad too), from
@@ -280,7 +318,16 @@ function emDashes(textarea) {
 /// meanwhile, or the browser would scroll up to fit the shorter page (the text
 /// jumping about while typing).
 function autoGrow(textarea) {
+  let length = textarea.value.length;
   const fit = () => {
+    // Longer: grown only if it no longer fits (no shrinking and measuring,
+    // which lays the page out twice, on every key).
+    const longer = textarea.value.length >= length;
+    length = textarea.value.length;
+    if (longer && textarea.style.height) {
+      if (textarea.scrollHeight > textarea.clientHeight) textarea.style.height = `${textarea.scrollHeight + 4}px`;
+      return;
+    }
     const y = window.scrollY;
     app.style.minHeight = `${app.offsetHeight}px`;
     textarea.style.height = 'auto';
@@ -582,7 +629,16 @@ function paragraphEditor(el) {
     // Older browsers: the tidying below copes with what they make instead.
   }
 
-  const text = () => readLines(el).join('\n');
+  // Its text, worked out again only when the editor's changed (styling a
+  // paragraph changes it too, harmlessly).
+  let known = null;
+  const watcher = new MutationObserver(() => { known = null; });
+  watcher.observe(el, { childList: true, characterData: true, subtree: true });
+  const text = () => {
+    if (watcher.takeRecords().length) known = null;
+    if (known === null) known = readLines(el).join('\n');
+    return known;
+  };
   const build = value => {
     el.replaceChildren(...value.split('\n').map(line => {
       const p = document.createElement('p');
@@ -705,9 +761,12 @@ function paragraphEditor(el) {
       if (p !== here) styleParagraph(p);
     }
   };
-  document.addEventListener('selectionchange', () => {
+  // Gone with its page: stop listening, or every scene opened adds another.
+  const moved = () => {
     if (el.isConnected) restyle();
-  });
+    else document.removeEventListener('selectionchange', moved);
+  };
+  document.addEventListener('selectionchange', moved);
   return el;
 }
 
@@ -1082,11 +1141,14 @@ async function showScene(project, sceneId) {
   const show = state => (stateEl.textContent = state);
   // Words saved here since the page opened, for today's figure.
   let savedHere = 0;
+  // The words in what's saved, counted again only when that changes.
+  let savedCount = { text: null, n: 0 };
   const count = () => {
     const n = words(textarea.value);
     countEl.innerHTML = entry.target ? `${fmt(n)} / ${fmt(entry.target)} words${meter(n, entry.target)}` : plural(n, 'word', 'words');
     if (isPad) return;  // notes, not the day's writing
-    const typed = n - words(saved);
+    if (savedCount.text !== saved) savedCount = { text: saved, n: words(saved) };
+    const typed = n - savedCount.n;
     todayEl.innerHTML = todayHtml({ ...todayAtOpen, words: Math.max(0, todayAtOpen.words + savedHere + typed) });
   };
   count();
@@ -1094,9 +1156,11 @@ async function showScene(project, sceneId) {
   let timer = null;
   let saving = false;
   let clash = null;
+  const keeper = draftKeeper(key, () => (textarea.value === saved ? null : { text: textarea.value, base, title }));
 
   async function save({ keepalive = false } = {}) {
     clearTimeout(timer);
+    keeper.now();
     if (saving || clash || textarea.value === saved) {
       if (textarea.value === saved && !clash) show('Saved');
       return;
@@ -1114,7 +1178,7 @@ async function showScene(project, sceneId) {
       keepScene(project, sceneId, sending, version);
       count();
       if (textarea.value === saved) {
-        setDraft(key, null);
+        keeper.drop();
         show('Saved');
       } else {
         schedule();
@@ -1183,7 +1247,7 @@ async function showScene(project, sceneId) {
       saved = textarea.value;
       clash = null;
       box.hidden = true;
-      setDraft(key, null);
+      keeper.drop();
       textarea.dispatchEvent(new Event('input'));
       show('Saved');
     };
@@ -1192,7 +1256,7 @@ async function showScene(project, sceneId) {
   textarea.addEventListener('input', () => {
     count();
     if (textarea.value !== saved) {
-      setDraft(key, { text: textarea.value, base, title });
+      keeper.soon();
       show('Not saved yet');
       schedule();
     }
@@ -1234,6 +1298,7 @@ async function showScene(project, sceneId) {
   // finish even as the browser puts the page away).
   const flush = () => {
     if (document.visibilityState !== 'hidden') return;
+    keeper.now();
     save({ keepalive: true });
     notes.save({ keepalive: true });
   };
@@ -1270,6 +1335,7 @@ function sceneNotes(project, sceneId, title) {
   let ready = false;
   let timer = null;
   let saving = false;
+  const keeper = draftKeeper(key, () => (field.value === saved ? null : { text: field.value, base, title: `${title} (notes)` }));
 
   const showGlimpse = () => {
     const first = field.value.split('\n').find(l => l.trim()) || '';
@@ -1304,6 +1370,7 @@ function sceneNotes(project, sceneId, title) {
 
   async function save({ keepalive = false } = {}) {
     clearTimeout(timer);
+    keeper.now();
     if (!ready || saving || field.value === saved) return;
     saving = true;
     const sending = field.value;
@@ -1312,7 +1379,7 @@ function sceneNotes(project, sceneId, title) {
       base = r.version;
       saved = sending;
       keepScene(project, id, sending, r.version);
-      if (field.value === saved) setDraft(key, null);
+      if (field.value === saved) keeper.drop();
       else schedule();
     } catch (err) {
       if (err.status === 409) {
@@ -1337,7 +1404,7 @@ function sceneNotes(project, sceneId, title) {
 
   field.addEventListener('input', () => {
     if (!ready) return;
-    setDraft(key, { text: field.value, base, title: `${title} (notes)` });
+    keeper.soon();
     schedule();
   });
   return { save };
@@ -1367,13 +1434,15 @@ function showNewScene(project) {
     <button id="send" class="primary">Send to My Mac</button>`);
   const textarea = setUpWriting(document.getElementById('text'), draft.text);
   const titleEl = document.getElementById('title');
-  const keep = () => setDraft(key, { title: titleEl.value, text: textarea.value, key: inboxKey });
-  textarea.addEventListener('input', keep);
-  titleEl.addEventListener('input', keep);
+  const keeper = draftKeeper(key, () => ({ title: titleEl.value, text: textarea.value, key: inboxKey }));
+  textarea.addEventListener('input', keeper.soon);
+  titleEl.addEventListener('input', keeper.soon);
+  leaving = async () => keeper.now();
   document.getElementById('send').onclick = async () => {
+    keeper.now();
     try {
       await api('inbox_add', { title: titleEl.value, text: textarea.value, key: inboxKey }, q(project));
-      setDraft(key, null);
+      keeper.drop();
       location.hash = `#/p/${encodeURIComponent(project)}`;
     } catch (err) {
       document.getElementById('error').textContent = offline(err) ? 'Offline: kept on this device; send it when you\'re back online.' : err.message;
@@ -1468,17 +1537,20 @@ async function showSlowPages(project) {
     document.getElementById('count').innerHTML = todayHtml({ words: now, goal });
   };
   count();
+  const keeper = draftKeeper(key, () => ({ ...draft, text: text.value }));
+  leaving = async () => keeper.now();
   text.addEventListener('input', () => {
-    setDraft(key, { ...draft, text: text.value });
+    keeper.soon();
     count();
   });
   document.getElementById('send').onclick = async () => {
+    keeper.now();
     const written = text.value.trim();
     if (!written) return;
     try {
       await api('inbox_add', { title: `Slow Pages ${draft.date}`, text: written, key: draft.key }, q(project));
       noteWritten(project, words(written), Date.now());
-      setDraft(key, null);
+      keeper.drop();
       location.hash = '#/';
     } catch (err) {
       document.getElementById('error').textContent = offline(err) ? 'Offline: kept on this device. Press Done again when you\'re back online.' : err.message;
