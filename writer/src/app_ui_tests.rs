@@ -6028,3 +6028,96 @@ fn in_this_scenes_pills_wrap_inside_the_inspector() {
     let inspector = harness.get_by_label("Synopsis").rect();
     assert!(inspector.left() > 650.0, "the inspector's widened: {inspector:?}");
 }
+
+#[test]
+fn a_big_sync_waits_to_be_told_and_backs_up_first() {
+    let dir = TempDir::new("big-sync");
+    let backups = TempDir::new("big-sync-backups");
+    let p = project(&dir, "The draft.");
+    let id = p.documents()[0].id.clone();
+    let root = p.root.clone();
+    let mut harness = harness(p);
+    harness.state_mut().settings.auto_backup_folder = Some(backups.0.to_string_lossy().into_owned());
+    let held = crate::sync::Held { incoming: vec![id.clone()], outgoing: vec![id.clone()], gone: vec![id], documents: 3 };
+    harness.state_mut().sync_held = Some((root.clone(), held.clone()));
+    harness.run_steps(2);
+    harness.get_by_label("Look before it syncs");
+    harness.get_by_label_contains("would replace 3 of the project's 3 documents");
+    assert_eq!(harness.state().context_help(), "syncing");
+
+    // Not now: put away, and no automatic syncs meanwhile.
+    harness.get_by_label("Not Now").click();
+    harness.run_steps(2);
+    assert!(harness.state().sync_held.is_none());
+    assert!(harness.state().sync_paused);
+    assert!(harness.query_by_label("Look before it syncs").is_none());
+
+    // Asked again, and gone ahead with: backed up, then synced unguarded.
+    harness.state_mut().sync_held = Some((root, held));
+    harness.run_steps(2);
+    harness.get_by_label("Back Up and Sync").click();
+    harness.run_steps(1);
+    assert!(harness.state().sync_held.is_none());
+    assert!(harness.state().sync_go_ahead && harness.state().sync_now);
+    let zips: Vec<_> = walk_files(&backups.0).into_iter().filter(|p| p.to_string_lossy().ends_with("before a big sync.zip")).collect();
+    assert_eq!(zips.len(), 1, "backed up first");
+}
+
+fn walk_files(dir: &std::path::Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk_files(&path));
+        } else {
+            out.push(path);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_reckoning_works_out_each_line_beside_it() {
+    let dir = TempDir::new("reckoning");
+    let mut harness = harness(project(&dir, "A chapter."));
+    let selected = harness.state().selected.clone().unwrap();
+    harness.state_mut().apply(BinderAction::NewReckoning(selected));
+    harness.run_steps(3);
+    harness.event(egui::Event::Text("Timeline".into()));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    let app = harness.state();
+    let p = app.project.as_ref().unwrap();
+    let node = p.documents().into_iter().find(|n| n.title == "Timeline").expect("made");
+    assert!(node.meta.reckoner && node.meta.exclude_from_compile, "a Reckoning, left out of compiling");
+    assert!(current_text(&mut harness).unwrap().starts_with("<!-- A sum on each line"), "started with a note");
+
+    // (The inspector's ? for help is one already.)
+    let helps = harness.query_all_by_label("?").count();
+    harness.state_mut().current().unwrap().doc.text = "Day 1 = 3 March 1887\nthe trial = Day 1 + 9 days\nx = 3 + flurb".into();
+    harness.run_steps(3);
+    harness.get_by_label("Thu 3 Mar 1887 \u{b7} Day 1");
+    harness.get_by_label("Sat 12 Mar 1887 \u{b7} Day 10");
+    assert_eq!(harness.query_all_by_label("?").count(), helps + 1, "the line that can't be worked out");
+    assert_eq!(harness.state().context_help(), "reckoner");
+    // Its sums aren't the book's words.
+    assert_eq!(harness.state().today_and_total().1, 2);
+
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.state_mut().current().unwrap().doc.text = "# The trial\n\nDay 1 = 3 March 1887\nthe trial = Day 1 + 9 days\nMara born = 2 June 1871\nMara's age at the trial\n\n## Getting there\nferry = 40 km at 12 km/h\narrive = the trial at dusk + ferry\n\n## Money\n1 crown = 12 shillings\npurse = 3 crowns - 20 shillings\n\n## Words\nstory = 5,000 words\npart 3 = story × 15%\nx = 3 + flurb".into();
+        harness.run_steps(3);
+        harness.render().unwrap().save(format!("{dir}/reckoning.png")).unwrap();
+        harness.state_mut().show_inspector = false;
+        harness.run_steps(3);
+        harness.render().unwrap().save(format!("{dir}/reckoning-wide.png")).unwrap();
+        harness.state_mut().show_inspector = true;
+    }
+
+    // Not a Reckoning any more: no answers.
+    let id = harness.state().selected.clone().unwrap();
+    let p = harness.state_mut().project.as_mut().unwrap();
+    let meta = p.node(&id).unwrap().meta.clone();
+    p.set_meta(&id, crate::project::Meta { reckoner: false, ..meta });
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Sat 12 Mar 1887 \u{b7} Day 10").is_none());
+}

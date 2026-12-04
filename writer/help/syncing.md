@@ -19,6 +19,17 @@ Changes made apart are merged item by item. If the same thing changed on both, W
 
 > Update Writer on every computer that shares a project, so an older one doesn't drop what it doesn't know about.
 
+## When a sync would change a lot
+
+Before it changes anything, a sync counts the documents it would replace: here by the helper's version, on the helper by this computer's, or removed because another computer removed them. Writing only added at the end doesn't count. If it's more than ten documents, or more than a quarter of the project, nothing is synced yet and **Look before it syncs** shows what would change.
+
+- **Back Up and Sync** backs the project up ("… before a big sync", with the automatic backups), then syncs.
+- **Not Now** leaves everything as it is. Automatic syncing stops for this project until you click **Sync**, which asks again.
+
+Expect it after a while away from this computer, or after a big change across the project. If you don't expect it, an old copy may be about to win: choose Not Now, and look at your other computer first.
+
+This applies to documents on the [web helper](web-helper) too, not only to whole projects.
+
 ## Going back to a backup
 
 **More → Restore from Backup…** puts a synced project back as it was and sends that to the helper and your other computers as the newest. See [Backups and Restoring](backups).

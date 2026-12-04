@@ -13,6 +13,8 @@ pub enum BinderAction {
     CancelRename,
     /// New items go next to (or inside) the given item; see `WriterApp::place_near`.
     NewDocument(String),
+    /// New Reckoning: a document of sums, worked out beside each line.
+    NewReckoning(String),
     NewFolder(String),
     /// Add File…: research files (PDFs, pictures…) beside it.
     AddFile(String),
@@ -364,6 +366,10 @@ fn row(ui: &mut egui::Ui, node: &Node, inside: bool, top: Option<Role>, next: Op
         }
         if ui.button("New Document").clicked() {
             actions.push(BinderAction::NewDocument(node.id.clone()));
+            ui.close();
+        }
+        if ui.button("New Reckoning").on_hover_text("A page of sums worked out as you write, the answers beside them: dates and story days, ages, journeys, money, word budgets").clicked() {
+            actions.push(BinderAction::NewReckoning(node.id.clone()));
             ui.close();
         }
         if ui.button("New Folder").clicked() {

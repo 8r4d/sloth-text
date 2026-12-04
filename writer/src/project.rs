@@ -167,6 +167,9 @@ pub struct Meta {
     /// Synced to the helper for editing in a web browser (a folder: everything in it).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub on_ipad: bool,
+    /// A Reckoning (reckon.rs): each line's sum worked out, its answer beside it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reckoner: bool,
     /// Comments resolved in a document, oldest first: taken out of the
     /// text, kept here to look back on or reopen.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1575,6 +1578,7 @@ impl Project {
             url: m.url.clone(),
             resolved: m.resolved.clone(),
             exclude_from_compile: m.exclude_from_compile,
+            reckoner: m.reckoner,
             status: same(&self.manifest.statuses, m.status, &dest.manifest.statuses),
             label: same(&labels(self), m.label, &labels(dest)),
             ..Meta::default()
@@ -2684,6 +2688,7 @@ mod tests {
             tracker: TrackRules { away: Some(5), open_on_purpose: true, ..TrackRules::default() },
             url: "https://example.com/the-harbour".into(),
             on_ipad: true,
+            reckoner: true,
             resolved: vec![ResolvedComment { passage: "too late".into(), words: "Earlier?".into(), on: "2026-11-30".into() }],
             deadline: Some("2026-12-15".into()),
             submissions: Vec::new(),

@@ -2,6 +2,25 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.33.0
+
+The Reckoner: the sums a story depends on, worked out as you write.
+
+- Right-click in the binder → New Reckoning: a document of plain lines, each one's answer beside it. Give a line a name (`the trial = Day 1 + 9 days`) to use it further down; change it, and everything that hangs off it follows.
+- Dates with their weekdays, times of day, spans of time, and story days (`Day 1 = 3 March 1887`, and every date says which day of the story it is).
+- Ages (`Mara born = 2 June 1871`, then `Mara's age at the trial`), journeys (`40 km at 12 km/h`), distances, weights and speeds, and units of your own: `1 crown = 12 shillings`, answered in the largest whole units.
+- Word budgets: `story = 5,000 words`, `part 3 = story × 15%`.
+- A line that can't be worked out shows a ?, with why on hovering it. Prose, headings and notes get no answer.
+- A Reckoning is left out of compiling and of the Manuscript's word count. Any document can be one: Reckoning, in the inspector's Details.
+- A new page in the Guide: The Reckoner.
+
+Syncing: look before a big change.
+
+- Before a sync changes anything, it counts the documents it would replace, here or on the helper, or remove. Past ten, or a quarter of the project, it waits: Look before it syncs lists them, with Back Up and Sync, or Not Now (no syncing for that project until you click Sync). Writing only added at the end doesn't count.
+- In the Guide: One Project, Every Computer → When a sync would change a lot.
+
+The web helper does less work as you type, for a phone's battery: drafts are kept on the device once a second rather than at every key, among other things. Upload the helper's new app.js to your host.
+
 ## 2.32.1
 
 - Fixed: a scene with several characters or threads In This Scene made the inspector, and the whole window, wider than the screen, pushing the binder and the text partly out of sight. The names wrap onto the next line now. If the inspector is still wide afterwards, drag its edge back.

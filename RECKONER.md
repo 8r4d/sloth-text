@@ -7,9 +7,28 @@ idea for a separate calculator-notepad app built on the text editor, and
 was brought into Writer instead, for fiction. Sizes are as in ROADMAP.md:
 **S** is an hour or two, **M** about a day, **L** several days.
 
-Not started. Written 2026-12-01; the user chose all four areas (story time
-and dates, ages, travel, money and made-up units) and asked for these notes
-before anything is built.
+Written 2026-12-01; the user chose all four areas (story time and dates,
+ages, travel, money and made-up units) and asked for these notes before
+anything is built.
+
+**Phase 1 built in Writer 2.33.0 (2026-12-03)**, with all five decisions
+as recommended: `Meta.reckoner`, one Day 1 per Reckoning, years alone from
+18, answers in a column at the right, Gregorian only (a hover note before
+1752). reckon.rs (language, pure, tested) and reckon_ui.rs (New
+Reckoning, the answers' column, drawn at the editor's `anchor_tops` as
+comment cards are: no core editor change was needed). Differences from
+the plan:
+- Simple ages (`X born = …`, `X's age at …`) came in phase 1; reading
+  Born from a profile is still phase 2.
+- Answers are left-aligned in their column (next to the text), and the
+  column narrows with the window (at most 40% of it).
+- A number before an unknown word makes a counting unit (`3 apples + 2
+  apples`); on a line without `=`, an unknown word means prose.
+- `1 shilling = 12 pence` after `1 crown = 12 shillings` joins the
+  families.
+- A date says "· N days before Day 1" only within a month of it.
+- `40 km at 12 km/h` and `the trial at dusk` work now; speeds by era
+  (`at walking`) are still phase 3.
 
 ## What it's for
 

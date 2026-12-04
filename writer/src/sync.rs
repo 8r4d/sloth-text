@@ -44,6 +44,14 @@
 //! Each computer keeps its own sync record (`.sloth/sync-<device>.ron`), so
 //! a project in a synced folder can't have two computers sharing one.
 //!
+//! **The guard**: before anything goes either way, a sync counts the
+//! documents it would replace: the helper's version taking the place of
+//! this computer's, this computer's taking the helper's, and documents
+//! removed on another computer. A document only added to at the end
+//! doesn't count. Past a limit (`too_much`), nothing is sent or taken and
+//! the sync comes back `held`, for the app to ask first (sync_ui.rs): the
+//! next old copy that tries to win is caught before it does.
+//!
 //! The rules (`run`) work against `Remote`, so tests can use a stand-in;
 //! `Http` is the real helper.
 
@@ -166,6 +174,36 @@ pub struct Input {
     /// newest. The helper's versions become the base, so everything here
     /// that differs is sent, whatever the sync record said before.
     pub rebase: bool,
+    /// Hold a sync that would replace a lot (see `too_much`) rather than
+    /// run it. Off once the person has said to go ahead.
+    pub guard: bool,
+}
+
+/// A sync that would replace a lot at once, held until the person says.
+/// Documents by id.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Held {
+    /// Here, the helper's version would take the place of this computer's.
+    pub incoming: Vec<String>,
+    /// On the helper, this computer's would take the place of its version.
+    pub outgoing: Vec<String>,
+    /// Removed on another computer, to go from here too.
+    pub gone: Vec<String>,
+    /// How many documents there are, to weigh it against.
+    pub documents: usize,
+}
+
+impl Held {
+    pub fn count(&self) -> usize {
+        self.incoming.len() + self.outgoing.len() + self.gone.len()
+    }
+}
+
+/// Too much to replace in one sync without asking: more than ten
+/// documents, or more than a quarter of them (from three up, so a small
+/// project's ordinary sync doesn't ask).
+pub fn too_much(replaced: usize, documents: usize) -> bool {
+    replaced >= 3 && (replaced > 10 || replaced * 4 > documents)
 }
 
 /// The mobile notepad's id on the helper. Ids here are six letters and
@@ -210,6 +248,9 @@ pub enum Action {
 
 #[derive(Debug, Default)]
 pub struct Outcome {
+    /// Held by the guard: nothing was sent or taken (and `state` isn't to
+    /// be saved).
+    pub held: Option<Held>,
     pub state: SyncState,
     pub actions: Vec<Action>,
     pub sent: usize,
@@ -278,7 +319,7 @@ pub trait Remote {
 
 /// Sync once. See the module's description for the rules.
 pub fn run(remote: &mut dyn Remote, input: Input) -> Result<Outcome, SyncError> {
-    let Input { project, title, index, scenes, state, stats, binder, today, canvas, rebase } = input;
+    let Input { project, title, index, scenes, state, stats, binder, today, canvas, rebase, guard } = input;
     let mut out = Outcome { state, ..Outcome::default() };
     let whole = binder.is_some();
 
@@ -309,6 +350,15 @@ pub fn run(remote: &mut dyn Remote, input: Input) -> Result<Outcome, SyncError> 
 
     let (changes, seq) = remote.changes(&project, out.state.seq)?;
     let theirs: BTreeMap<&str, &Change> = changes.iter().map(|c| (c.id.as_str(), c)).collect();
+    // A lot to replace: asked first. (Not after a restore: that's meant to
+    // replace everything, and was asked already.)
+    if guard && !rebase {
+        let held = survey(&scenes, &out.state, &theirs, binder.as_ref(), &today);
+        if too_much(held.count(), held.documents) {
+            out.held = Some(held);
+            return Ok(out);
+        }
+    }
     // Plain sends (changed only here), saved in batches after the rest.
     let mut pending: Vec<(String, String, u32)> = Vec::new();
 
@@ -455,17 +505,13 @@ fn sync_binder(
     let newer = theirs.get(BINDER).filter(|t| last.as_ref().is_none_or(|l| t.version > l.version)).copied();
     let (send, base_version) = match newer.and_then(|t| Some((t, SharedBinder::from_text(&t.text)?))) {
         Some((change, there)) => {
-            // Documents changed since the last sync, on each side.
+            // Documents changed since the last sync, here.
             let edited_here: BTreeSet<String> = scenes
                 .iter()
                 .filter(|(id, text)| out.state.scenes.get(*id).is_none_or(|s| s.text != **text))
                 .map(|(id, _)| id.clone())
                 .collect();
-            let edited_there: BTreeSet<String> = theirs.keys().filter(|id| !id.starts_with('_')).map(|id| (*id).to_owned()).collect();
-            // Never agreed before: everything on both sides is new to the other.
-            let empty = crate::project::Manifest { binder: Vec::new(), ..ours.manifest.clone() };
-            let base_manifest = base.as_ref().map_or(&empty, |b| &b.manifest);
-            let merged = crate::merge::merge(base_manifest, &ours.manifest, &there.manifest, &edited_here, &edited_there, &there.from, today);
+            let merged = merge_binder(base.as_ref(), &ours, &there, &edited_here, theirs, today);
             let mine: BTreeSet<String> = documents(&ours.manifest);
             let all: BTreeSet<String> = documents(&merged.manifest);
             // New from there, with their text (and recorded as synced).
@@ -503,6 +549,80 @@ fn sync_binder(
         Put::Clash { .. } => {}
     }
     Ok(())
+}
+
+/// This computer's binder and the helper's, merged from where they last
+/// agreed (`base`; none: everything on both sides is new to the other).
+fn merge_binder(
+    base: Option<&SharedBinder>,
+    ours: &SharedBinder,
+    there: &SharedBinder,
+    edited_here: &BTreeSet<String>,
+    theirs: &BTreeMap<&str, &Change>,
+    today: &str,
+) -> crate::merge::Merged {
+    let edited_there: BTreeSet<String> = theirs.keys().filter(|id| !id.starts_with('_')).map(|id| (*id).to_owned()).collect();
+    let empty = crate::project::Manifest { binder: Vec::new(), ..ours.manifest.clone() };
+    let base_manifest = base.map_or(&empty, |b| &b.manifest);
+    crate::merge::merge(base_manifest, &ours.manifest, &there.manifest, edited_here, &edited_there, &there.from, today)
+}
+
+/// What a sync would replace, worked out before it does anything (the
+/// same rules as `run` and `sync_binder`, without the sending).
+fn survey(scenes: &BTreeMap<String, String>, state: &SyncState, theirs: &BTreeMap<&str, &Change>, binder: Option<&SharedBinder>, today: &str) -> Held {
+    let whole = binder.is_some();
+    // Documents, not the binder, tallies, notes or the notepad (whose
+    // additions are merged, not replaced).
+    let counts = |id: &str| !id.starts_with('_') && id != NOTEPAD && notes_of(id).is_none();
+    // Only added to at the end: nothing of the old is lost.
+    let extends = |new: &str, old: &str| new.starts_with(old.trim_end());
+    let mut held = Held { documents: scenes.keys().filter(|id| counts(id)).count(), ..Held::default() };
+    // Taken from the helper: as `run` leaves the record, these differ from
+    // the text here, which is what the binder's merge reads as edited here.
+    let mut taken = BTreeSet::new();
+    for (id, mine) in scenes {
+        let theirs = theirs.get(id.as_str()).copied();
+        let last = state.scenes.get(id);
+        let (incoming, outgoing) = match (last, theirs) {
+            (None, Some(t)) if t.text == *mine => (false, false),
+            (None, Some(t)) if whole && counts(id) => {
+                taken.insert(id.clone());
+                (!extends(&t.text, mine), false)
+            }
+            // Both changed: this computer's goes over the helper's.
+            (None, Some(t)) => (false, !extends(mine, &t.text)),
+            (None, None) => (false, false),
+            (Some(last), theirs) => {
+                let mine_changed = *mine != last.text;
+                match theirs.filter(|t| t.version > last.version) {
+                    None => (false, mine_changed && !extends(mine, &last.text)),
+                    Some(t) if t.text == *mine => (false, false),
+                    Some(t) if !mine_changed => {
+                        taken.insert(id.clone());
+                        (!extends(&t.text, mine), false)
+                    }
+                    Some(t) => (false, !extends(mine, &t.text)),
+                }
+            }
+        };
+        if counts(id) && incoming {
+            held.incoming.push(id.clone());
+        }
+        if counts(id) && outgoing {
+            held.outgoing.push(id.clone());
+        }
+    }
+    // Documents another computer removed.
+    if let Some(ours) = binder {
+        let last = state.binder.as_ref();
+        let newer = theirs.get(BINDER).filter(|t| last.is_none_or(|l| t.version > l.version));
+        if let Some(there) = newer.and_then(|t| SharedBinder::from_text(&t.text)) {
+            let base = last.and_then(|s| SharedBinder::from_text(&s.text));
+            let merged = merge_binder(base.as_ref(), ours, &there, &taken, theirs, today);
+            held.gone = documents(&ours.manifest).difference(&documents(&merged.manifest)).cloned().collect();
+        }
+    }
+    held
 }
 
 /// A whole project's Canvas: sent if only this side changed; merged with
@@ -946,6 +1066,7 @@ mod tests {
             today: "2026-11-25".into(),
             canvas: None,
             rebase: false,
+            guard: false,
         }
     }
 
@@ -964,7 +1085,7 @@ mod tests {
     }
 
     /// One computer's sync against any helper, real or stand-in.
-    fn sync_to(helper: &mut dyn Remote, project: &str, p: &mut crate::project::Project, state: &mut SyncState, host: &str, stats: &mut crate::stats::Stats) {
+    fn sync_to(helper: &mut dyn Remote, project: &str, p: &mut crate::project::Project, state: &mut SyncState, host: &str, stats: &mut crate::stats::Stats) -> Option<Held> {
         let mut scenes: BTreeMap<String, String> = p
             .documents()
             .iter()
@@ -984,8 +1105,12 @@ mod tests {
             today: "2026-11-25".into(),
             canvas: Some(crate::canvas::Canvas::load(&p.root)),
             rebase: std::mem::take(&mut REBASE.with(|r| r.replace(false))),
+            guard: GUARD.with(|g| g.get()),
         };
         let out = run(helper, input).unwrap();
+        if out.held.is_some() {
+            return out.held;
+        }
         for action in out.actions {
             match action {
                 Action::Replace { id, text, .. } | Action::FromComputer { id, text, .. } => std::fs::write(p.file_path(&id).unwrap(), text).unwrap(),
@@ -1001,6 +1126,111 @@ mod tests {
             }
         }
         *state = out.state;
+        None
+    }
+
+    /// A guarded sync, as the app makes one: what it held, if anything.
+    fn guarded(helper: &mut Fake, p: &mut crate::project::Project, state: &mut SyncState, host: &str) -> Option<Held> {
+        GUARD.with(|g| g.set(true));
+        let held = sync_to(helper, "p", p, state, host, &mut crate::stats::Stats::default());
+        GUARD.with(|g| g.set(false));
+        held
+    }
+
+    /// A whole project of `n` documents, synced once from the Mac.
+    fn synced_book(dir: &TempDir, helper: &mut Fake, n: usize) -> (crate::project::Project, SyncState, Vec<String>) {
+        let mut mac = crate::project::Project::create(&dir.0.join("mac"), "Book").unwrap();
+        mac.manifest.whole_sync = true;
+        let ids: Vec<String> = (0..n)
+            .map(|i| {
+                let id = mac.add_document(&crate::project::Place::Into("manuscript".into()), &format!("Chapter {i}")).unwrap();
+                std::fs::write(mac.file_path(&id).unwrap(), format!("Chapter {i}, as first written.")).unwrap();
+                id
+            })
+            .collect();
+        let mut state = SyncState::default();
+        sync_computer(helper, &mut mac, &mut state, "Mac");
+        (mac, state, ids)
+    }
+
+    #[test]
+    fn the_guard_asks_past_ten_documents_or_a_quarter_from_three() {
+        assert!(!too_much(2, 4), "two is never too much");
+        assert!(too_much(3, 8), "three of eight is more than a quarter");
+        assert!(!too_much(3, 12), "three of twelve is a quarter");
+        assert!(!too_much(10, 100));
+        assert!(too_much(11, 100));
+    }
+
+    #[test]
+    fn the_guard_holds_an_old_copy_replacing_everything_until_told() {
+        let dir = TempDir::new("guard-old-copy");
+        let mut helper = Fake::default();
+        let (mut mac, mut mac_state, ids) = synced_book(&dir, &mut helper, 4);
+        // The PC has a copy from before, and no sync record.
+        copy_dir(&mac.root, &dir.0.join("pc"));
+        for id in &ids {
+            std::fs::write(mac.file_path(id).unwrap(), "Rewritten since, on the Mac.").unwrap();
+        }
+        sync_computer(&mut helper, &mut mac, &mut mac_state, "Mac");
+
+        let mut pc = crate::project::Project::open(&dir.0.join("pc")).unwrap();
+        let mut pc_state = SyncState::default();
+        let held = guarded(&mut helper, &mut pc, &mut pc_state, "PC").expect("held");
+        assert_eq!(held.incoming.len(), 4);
+        assert_eq!(pc_state, SyncState::default(), "no record made");
+        assert_eq!(text(&pc, "Chapter 0"), "Chapter 0, as first written.", "nothing taken");
+        assert_eq!(helper.text(&ids[0]), Some("Rewritten since, on the Mac."), "nothing sent");
+
+        // Told to go ahead: as before the guard.
+        assert!(sync_to(&mut helper, "p", &mut pc, &mut pc_state, "PC", &mut crate::stats::Stats::default()).is_none());
+        assert_eq!(text(&pc, "Chapter 0"), "Rewritten since, on the Mac.");
+    }
+
+    #[test]
+    fn the_guard_lets_writing_added_at_the_end_through() {
+        let dir = TempDir::new("guard-added");
+        let mut helper = Fake::default();
+        let (mut mac, mut state, ids) = synced_book(&dir, &mut helper, 12);
+        for (i, id) in ids.iter().enumerate() {
+            helper.computer_edit(id, &format!("Chapter {i}, as first written. And more, on the PC."));
+        }
+        assert_eq!(guarded(&mut helper, &mut mac, &mut state, "Mac"), None);
+        assert_eq!(text(&mac, "Chapter 3"), "Chapter 3, as first written. And more, on the PC.");
+    }
+
+    #[test]
+    fn the_guard_holds_a_lot_going_out_and_a_lot_removed_elsewhere() {
+        let dir = TempDir::new("guard-out");
+        let mut helper = Fake::default();
+        let (mut mac, mut state, ids) = synced_book(&dir, &mut helper, 12);
+        for id in &ids {
+            std::fs::write(mac.file_path(id).unwrap(), "All new.").unwrap();
+        }
+        let held = guarded(&mut helper, &mut mac, &mut state, "Mac").expect("held");
+        // (A new project has a document of its own, as well as the twelve.)
+        assert_eq!((held.outgoing.len(), held.incoming.len(), held.documents), (12, 0, 13));
+        assert_eq!(helper.text(&ids[0]), Some("Chapter 0, as first written."), "nothing sent");
+        // A small change goes through.
+        for (i, id) in ids.iter().enumerate() {
+            std::fs::write(mac.file_path(id).unwrap(), format!("Chapter {i}, as first written.")).unwrap();
+        }
+        std::fs::write(mac.file_path(&ids[0]).unwrap(), "A new start.").unwrap();
+        assert_eq!(guarded(&mut helper, &mut mac, &mut state, "Mac"), None);
+        assert_eq!(helper.text(&ids[0]), Some("A new start."));
+
+        // Another computer removes most of the book.
+        copy_dir(&mac.root, &dir.0.join("pc"));
+        let mut pc = crate::project::Project::open(&dir.0.join("pc")).unwrap();
+        let mut pc_state = state.clone();
+        for id in &ids[..10] {
+            pc.trash(id).unwrap();
+        }
+        pc.empty_trash(&mut |_| Ok(())).unwrap();
+        sync_computer(&mut helper, &mut pc, &mut pc_state, "PC");
+        let held = guarded(&mut helper, &mut mac, &mut state, "Mac").expect("held");
+        assert_eq!(held.gone.len(), 10);
+        assert_eq!(mac.documents().len(), 13, "nothing removed yet");
     }
 
     /// A folder for a test, removed after it.
@@ -1038,6 +1268,8 @@ mod tests {
     thread_local! {
         /// The next `sync_to` is a computer's first after restoring a backup.
         static REBASE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// `sync_to` makes guarded syncs (see `guarded`).
+        static GUARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     #[test]

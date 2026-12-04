@@ -67,7 +67,8 @@ impl WriterApp {
     fn manuscript_ids(&self) -> Vec<String> {
         let Some(project) = &self.project else { return Vec::new() };
         let Some(top) = project.manifest.binder.iter().find(|n| n.role == Some(Role::Manuscript)) else { return Vec::new() };
-        project.documents_under(&top.id).iter().map(|n| n.id.clone()).collect()
+        // A Reckoning's sums aren't the book's words.
+        project.documents_under(&top.id).iter().filter(|n| !n.meta.reckoner).map(|n| n.id.clone()).collect()
     }
 
     /// A document's words now, counting unsaved typing.

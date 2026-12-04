@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use eframe::egui;
+use eframe::egui::{self, RichText};
 use serde_json::json;
 
 use super::WriterApp;
@@ -47,7 +47,9 @@ impl WriterApp {
         if let Some(running) = &self.sync_running {
             match running.result.try_recv() {
                 Ok(result) => {
-                    let (root, number, ok) = (running.root.clone(), running.number, result.is_ok());
+                    // Held by the guard: not synced (Break Up waits on that).
+                    let ok = result.as_ref().is_ok_and(|o| o.held.is_none());
+                    let (root, number) = (running.root.clone(), running.number);
                     self.sync_running = None;
                     self.finish_sync(&root, result, now);
                     if ok {
@@ -62,6 +64,10 @@ impl WriterApp {
             return;
         }
         if !self.sync_ready() {
+            return;
+        }
+        // Waiting on the person about a big sync: only Sync tries again.
+        if (self.sync_held.is_some() || self.sync_paused) && !self.sync_now {
             return;
         }
         if std::mem::take(&mut self.sync_now) || self.last_sync.is_none_or(|t| now - t >= SYNC_SECONDS) {
@@ -181,6 +187,8 @@ impl WriterApp {
             today: crate::stats::key(crate::stats::today()),
             // Just restored from a backup here: send it as the newest (see backup.rs).
             rebase: project.root.join(crate::backup::restored_flag(&self.settings.device_id)).exists(),
+            // Asked about a big change already: go ahead this time.
+            guard: !std::mem::take(&mut self.sync_go_ahead),
         };
         let (url, token) = (self.settings.helper_url.clone(), self.helper_token.clone());
         let (send, result) = mpsc::channel();
@@ -208,6 +216,14 @@ impl WriterApp {
                 return;
             }
         };
+        // A lot to replace: nothing was done; ask (held_sync_window).
+        if let Some(held) = outcome.held.take() {
+            self.sync_message = format!("Not synced: it would replace {} documents, waiting for you to say", held.count());
+            self.sync_held = Some((root.to_path_buf(), held));
+            return;
+        }
+        self.sync_held = None;
+        self.sync_paused = false;
         let mut clashed = Vec::new();
         let mut new_scenes = 0;
         let mut binder_news: Vec<(String, usize, usize, usize)> = Vec::new();
@@ -317,6 +333,96 @@ impl WriterApp {
                 parts.push(format!("{new_scenes} new, in the Manuscript"));
             }
             self.set_status(format!("From the web: {}", parts.join(", ")), now);
+        }
+    }
+
+    /// A sync held by the guard (it would replace a lot): what it would
+    /// do, and going ahead (after a backup) or not now.
+    pub(super) fn held_sync_window(&mut self, ctx: &egui::Context) {
+        let Some((root, held)) = &self.sync_held else { return };
+        if self.project.as_ref().map(|p| p.root.as_path()) != Some(root.as_path()) {
+            return;
+        }
+        let names = |ids: &[String]| -> Vec<String> {
+            let mut t: Vec<String> = ids.iter().map(|id| self.title_of(id)).map(|t| if t.is_empty() { "Untitled".to_owned() } else { t }).collect();
+            t.sort();
+            t
+        };
+        let lists = [
+            ("replaced here by the helper's version", names(&held.incoming)),
+            ("replaced on the helper by this computer's", names(&held.outgoing)),
+            ("removed on another computer, to go here too", names(&held.gone)),
+        ];
+        let (count, documents) = (held.count(), held.documents);
+        let mut go = false;
+        let mut later = false;
+        egui::Window::new("A Big Sync")
+            .id(egui::Id::unique("held-sync"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_max_width(460.0);
+                ui.horizontal(|ui| {
+                    ui.heading("Look before it syncs");
+                    super::about_ui::help_button(ui, "syncing");
+                });
+                ui.add_space(6.0);
+                ui.label(format!(
+                    "This sync would replace {count} of the project's {documents} documents, more than usual, so nothing's been synced yet."
+                ));
+                ui.add_space(4.0);
+                for (what, titles) in &lists {
+                    if titles.is_empty() {
+                        continue;
+                    }
+                    egui::CollapsingHeader::new(format!("{} {what}", titles.len())).id_salt(what).show(ui, |ui| {
+                        egui::ScrollArea::vertical().max_height(140.0).show(ui, |ui| {
+                            for t in titles {
+                                ui.label(t);
+                            }
+                        });
+                    });
+                }
+                ui.add_space(6.0);
+                ui.label("If you expect it (you've been writing on another computer, or changed a lot here), go ahead: the project is backed up first.");
+                ui.label(RichText::new("If not, an old copy may be about to win. Choose Not Now and look at the other computer first.").color(ui.visuals().weak_text_color()));
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Back Up and Sync").clicked() {
+                        go = true;
+                    }
+                    if ui.button("Not Now").on_hover_text("No syncing for this project until you click Sync").clicked() {
+                        later = true;
+                    }
+                });
+            });
+        let now = ctx.input(|i| i.time);
+        if later {
+            self.sync_held = None;
+            self.sync_paused = true;
+            self.set_status("Not synced. Click Sync when you're ready to look again.".to_owned(), now);
+        }
+        if go {
+            self.go_ahead_with_sync(now);
+        }
+    }
+
+    /// Back the project up, then sync without the guard.
+    fn go_ahead_with_sync(&mut self, now: f64) {
+        self.save_all();
+        let Some(project) = &self.project else { return };
+        let folder = crate::backup::auto_folder(&self.settings.backups_root(), &project.root);
+        let stamp = chrono::Local::now().format("%Y-%m-%d %H.%M");
+        let name = format!("{} {stamp} before a big sync.zip", crate::project::portable_name(project.title()));
+        match std::fs::create_dir_all(&folder).and_then(|()| crate::backup::back_up(&project.root, &folder, &name)) {
+            Ok(_) => {
+                self.sync_held = None;
+                self.sync_go_ahead = true;
+                self.sync_now = true;
+                self.set_status(format!("Backed up as {name}; syncing"), now);
+            }
+            Err(e) => self.error = Some(format!("Couldn't back up the project, so it hasn't synced: {e}")),
         }
     }
 

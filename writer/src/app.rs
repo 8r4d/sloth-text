@@ -17,6 +17,8 @@ use crate::binder::{self, BinderAction, Renaming};
 
 #[path = "about_ui.rs"]
 mod about_ui;
+#[path = "reckon_ui.rs"]
+mod reckon_ui;
 #[path = "profiles_ui.rs"]
 mod profiles_ui;
 #[path = "discoveries_ui.rs"]
@@ -403,6 +405,13 @@ pub struct WriterApp {
     sync_now: bool,
     /// How the last sync went, for the Sync button's tooltip.
     sync_message: String,
+    /// A sync the guard held (it would replace a lot), for this project:
+    /// asked about, and no automatic syncs meanwhile (see sync_ui.rs).
+    sync_held: Option<(PathBuf, crate::sync::Held)>,
+    /// The person said to go ahead: the next sync isn't guarded.
+    sync_go_ahead: bool,
+    /// Not Now, to a held sync: no automatic syncs until Sync is clicked.
+    sync_paused: bool,
     /// Syncs started so far, and which of them (by number) last finished
     /// well and last failed: for Break Up and Combine to wait for a sync
     /// begun after they opened (see breakup_ui.rs).
@@ -471,6 +480,9 @@ impl WriterApp {
             sync_running: None,
             last_sync: None,
             sync_now: false,
+            sync_held: None,
+            sync_go_ahead: false,
+            sync_paused: false,
             sync_message: String::new(),
             syncs_started: 0,
             sync_ok: 0,
@@ -745,6 +757,9 @@ impl WriterApp {
             crate::lock::release(&project.root);
         }
         self.lock_lost = None;
+        self.sync_held = None;
+        self.sync_go_ahead = false;
+        self.sync_paused = false;
         self.project = None;
         self.selected = None;
         self.restore_cursor = None;
@@ -1286,6 +1301,7 @@ impl WriterApp {
                 }
             }
             BinderAction::NewDocument(near) => self.new_item(Some(near), true),
+            BinderAction::NewReckoning(near) => self.new_reckoning(Some(near)),
             BinderAction::NewFolder(near) => self.new_item(Some(near), false),
             BinderAction::AddFile(near) => self.pick_research_files(Some(near)),
             BinderAction::Trash(id) => self.trash(&id),
@@ -2089,7 +2105,13 @@ impl WriterApp {
         let marks = self.with_style_marks(marks, &ui.ctx().clone(), &visuals);
         let fixes = self.style_fixes();
         // Where each comment is, for its card in the margin.
-        let anchors: Vec<usize> = self.current().map(|t| sloth_core::markdown::comments(&t.doc.text).iter().map(|c| c.passage.as_ref().map_or(c.words.start, |p| p.start)).collect()).unwrap_or_default();
+        let mut anchors: Vec<usize> = self.current().map(|t| sloth_core::markdown::comments(&t.doc.text).iter().map(|c| c.passage.as_ref().map_or(c.words.start, |p| p.start)).collect()).unwrap_or_default();
+        let comment_count = anchors.len();
+        // A Reckoning: where each answer's line is, for its answer beside it.
+        let reckoned = if self.showing_reckoning() { self.current().map(|t| reckon_ui::reckoned(&t.doc.text)) } else { None };
+        if let Some(r) = &reckoned {
+            anchors.extend(&r.starts);
+        }
         let highlights = Highlights { all: &matches, current: self.find.current.clone(), marks: &marks, anchors: &anchors, fixes: &fixes };
         let reveal = self.reveal.take();
         let mut split = None;
@@ -2129,17 +2151,22 @@ impl WriterApp {
                         }
                         // With comments, the text leaves room for their column.
                         let full = ui.available_rect_before_wrap();
-                        let column = (show_cards && !anchors.is_empty()).then(|| {
+                        let column = (show_cards && comment_count > 0).then(|| {
                             egui::Rect::from_min_max(egui::pos2(full.right() - comments_ui::COLUMN, full.top()), full.max)
+                        });
+                        let mut right = column.map_or(full.right(), |c| c.left() - comments_ui::GAP);
+                        // A Reckoning's answers, between the text and any comments.
+                        let answers = reckoned.as_ref().map(|_| {
+                            let width = reckon_ui::column_width(right - full.left());
+                            let r = egui::Rect::from_min_max(egui::pos2(right - width, full.top()), egui::pos2(right, full.bottom()));
+                            right = r.left() - reckon_ui::GAP;
+                            r
                         });
                         // Always in the same child, comments or not: the
                         // scroll position is kept by the Ui's id, so adding
                         // the first comment (or resolving the last) would
                         // otherwise jump back to the top.
-                        let text_rect = match column {
-                            Some(column) => egui::Rect::from_min_max(full.min, egui::pos2(column.left() - comments_ui::GAP, full.bottom())),
-                            None => full,
-                        };
+                        let text_rect = egui::Rect::from_min_max(full.min, egui::pos2(right, full.bottom()));
                         let mut left = ui.new_child(egui::UiBuilder::new().id_salt("editor-text").max_rect(text_rect).layout(egui::Layout::top_down(egui::Align::Min)));
                         let info = editor::show(&mut left, tab.id, &mut tab.doc.text, &settings, highlights, reveal, None);
                         ui.advance_cursor_after_rect(left.min_rect());
@@ -2169,8 +2196,12 @@ impl WriterApp {
                             self.start_track_this(words);
                         }
                         self.suggestions_ui(ui, &doc, &info);
+                        let (comment_tops, answer_tops) = info.anchor_tops.split_at(comment_count.min(info.anchor_tops.len()));
                         if let Some(column) = column {
-                            self.comment_cards(ui, column, &info.anchor_tops);
+                            self.comment_cards(ui, column, comment_tops);
+                        }
+                        if let (Some(column), Some(r)) = (answers, &reckoned) {
+                            self.reckon_answers(ui, column, r, answer_tops);
                         }
                     }
                     None => {
@@ -2445,6 +2476,7 @@ impl eframe::App for WriterApp {
         self.resolve_window(&ctx);
         self.plan_window(&ctx);
         self.restore_window(&ctx);
+        self.held_sync_window(&ctx);
         self.style_window(&ctx);
         self.verbs_window(&ctx);
         self.track_this_window(&ctx);

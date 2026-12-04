@@ -222,6 +222,9 @@ impl WriterApp {
         if self.gathering.is_some() || self.lore_picker.is_some() || self.lore_resolving.is_some() {
             return "lore";
         }
+        if self.sync_held.is_some() {
+            return "syncing";
+        }
         if self.discovery.is_some() || self.show_discoveries {
             return "discovery-notes";
         }
@@ -236,6 +239,9 @@ impl WriterApp {
         }
         if self.canvas_open {
             return "canvas";
+        }
+        if self.showing_reckoning() {
+            return "reckoner";
         }
         if self.compile_open {
             return "compile";

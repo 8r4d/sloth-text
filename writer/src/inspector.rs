@@ -594,6 +594,15 @@ impl WriterApp {
                     }
                 });
                 ui.add_space(4.0);
+                if is_document && !is_profile && file.is_none() {
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut meta.reckoner, "Reckoning")
+                            .on_hover_text("Work out the sum on each line, with its answer beside it: dates, story days, ages, journeys, money, word budgets");
+                        if meta.reckoner {
+                            super::about_ui::help_button(ui, "reckoner");
+                        }
+                    });
+                }
                 if in_manuscript && file.is_none() {
                     let mut include = !meta.exclude_from_compile;
                     if ui.checkbox(&mut include, "Include when compiling").changed() {
