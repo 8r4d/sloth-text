@@ -78,8 +78,22 @@ impl WriterApp {
             Some(g) => format!("{} to go today. Statistics and goals", thousands(g - written)),
             None => "Writing statistics and goals".to_owned(),
         };
-        if (ring | label).on_hover_text(hint).clicked() {
+        let response = (ring | label).on_hover_text(hint);
+        if response.clicked() {
             self.open_stats();
+        }
+        // A right-click: Log Today, if there's a Writing Log.
+        if self.can_log() {
+            let mut log_now = false;
+            response.context_menu(|ui| {
+                if ui.button("Log Today").on_hover_text(self.log_hint()).clicked() {
+                    log_now = true;
+                    ui.close();
+                }
+            });
+            if log_now {
+                self.log_today(ui.input(|i| i.time));
+            }
         }
     }
 

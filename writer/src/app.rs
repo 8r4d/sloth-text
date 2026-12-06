@@ -93,6 +93,8 @@ mod split_ui;
 mod strays_ui;
 #[path = "sync_ui.rs"]
 mod sync_ui;
+#[path = "writing_log_ui.rs"]
+mod writing_log_ui;
 #[path = "restore_ui.rs"]
 mod restore_ui;
 #[path = "parts_grid_ui.rs"]
@@ -399,6 +401,13 @@ pub struct WriterApp {
     // Syncing with the web helper (see sync_ui.rs).
     /// The helper token, from the Keychain.
     helper_token: String,
+    /// The Writing Log's key, from the Keychain, and a Log Today under way
+    /// (see writing_log_ui.rs).
+    log_key: String,
+    log_running: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
+    /// When typing was last seen at an autosave (seconds since 1970), to
+    /// count the time spent writing (see stats.rs).
+    last_typing: Option<f64>,
     sync_running: Option<sync_ui::Running>,
     last_sync: Option<f64>,
     /// Sync as soon as possible (the Sync button, a new token).
@@ -477,6 +486,9 @@ impl WriterApp {
             font_filter: String::new(),
             // Tests never touch the real Keychain.
             helper_token: if cfg!(test) { String::new() } else { crate::keychain::load_token() },
+            log_key: if cfg!(test) { String::new() } else { crate::keychain::load(crate::keychain::LOG) },
+            log_running: None,
+            last_typing: None,
             sync_running: None,
             last_sync: None,
             sync_now: false,
@@ -719,6 +731,7 @@ impl WriterApp {
         let first = first_document(&project.manifest.binder[0]);
         let back = self.place_in(&project);
         self.stats = crate::stats::Stats::load(&project.root);
+        self.last_typing = None;
         if let Err(e) = crate::lock::take(&project.root) {
             self.error = Some(format!("Couldn't mark the project as open here: {e}"));
         }
@@ -890,6 +903,13 @@ impl WriterApp {
             .iter()
             .filter_map(|(id, &tab)| self.docs.get(tab).filter(|t| t.doc.is_dirty()).map(|t| (id.clone(), t.doc.text.clone())))
             .collect();
+        // …and the time it took (see stats.rs).
+        if !edited.is_empty() {
+            let now = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
+            self.stats.add_time(crate::stats::today(), self.last_typing, now);
+            self.last_typing = Some(now);
+            self.stats_dirty = true;
+        }
         for (id, text) in edited {
             self.note_words(&id, &text);
         }
@@ -1905,6 +1925,11 @@ impl WriterApp {
                 self.restore_dialog();
                 ui.close();
             }
+            if self.can_log() && ui.button("Log Today").on_hover_text(self.log_hint()).clicked() {
+                let now = ui.input(|i| i.time);
+                self.log_today(now);
+                ui.close();
+            }
             if ui.add(egui::Button::new("App Settings\u{2026}").shortcut_text(sloth_core::keys::shown("\u{2318},"))).clicked() {
                 self.settings_open = true;
                 ui.close();
@@ -2426,6 +2451,7 @@ impl eframe::App for WriterApp {
         self.lock_tick(now);
 
         self.slow_web_tick(&ctx, now);
+        self.log_tick(&ctx, now);
         if self.project.is_none() {
             self.start_screen(ui);
             self.slow_pages_popup(&ctx);

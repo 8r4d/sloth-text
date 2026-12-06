@@ -2,6 +2,14 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.34.0
+
+Writing time, and Log Today.
+
+- Writer counts the time you spend writing: typing in any document, with pauses of up to five minutes counted in. Statistics shows today's under the words. A project synced whole adds up every computer's.
+- Log Today sends the open project's day (its minutes, words and name) to a tracker of your own in one click: from the Project menu, the Statistics window, or a right-click on the goal ring. Set it up in App Settings → Writing Log, with the tracker's address and key (the key is kept in the Keychain). Sending again later the same day brings the tracker's entry up to date.
+- In the Guide: Goals, Statistics and Sprints → Writing time, and Log Today (with what's sent, for a tracker of your own).
+
 ## 2.33.0
 
 The Reckoner: the sums a story depends on, worked out as you write.

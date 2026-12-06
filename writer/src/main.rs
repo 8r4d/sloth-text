@@ -50,6 +50,7 @@ mod sync;
 mod teleprompter;
 mod verbs;
 mod version;
+mod writing_log;
 
 use eframe::egui;
 

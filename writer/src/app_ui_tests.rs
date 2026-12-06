@@ -6121,3 +6121,82 @@ fn a_reckoning_works_out_each_line_beside_it() {
     harness.run_steps(3);
     assert!(harness.query_by_label("Sat 12 Mar 1887 \u{b7} Day 10").is_none());
 }
+
+// ----- the Writing Log -------------------------------------------------------
+
+/// A tracker that answers one request with `message`, and hands back the
+/// JSON it was sent.
+fn one_tracker(message: &'static str) -> (String, std::thread::JoinHandle<serde_json::Value>) {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/log", listener.local_addr().unwrap());
+    let handle = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream.try_clone().unwrap());
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            if let Some(n) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                length = n.trim().parse().unwrap();
+            }
+            if line == "\r\n" {
+                break;
+            }
+        }
+        let mut body = vec![0; length];
+        reader.read_exact(&mut body).unwrap();
+        let reply = serde_json::json!({ "message": message }).to_string();
+        let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", reply.len());
+        stream.write_all(format!("{head}{reply}").as_bytes()).unwrap();
+        serde_json::from_slice(&body).unwrap()
+    });
+    (url, handle)
+}
+
+#[test]
+fn log_today_sends_the_days_minutes_and_words() {
+    let dir = TempDir::new("log-today");
+    let mut harness = harness(project(&dir, "Already here."));
+    harness.run_steps(2);
+
+    // Typing, saved; two minutes on, more typing, saved: two minutes' writing.
+    harness.event(egui::Event::Text(" Then the snow came.".into()));
+    harness.run_steps(2);
+    harness.state_mut().save_all();
+    let typed = harness.state().last_typing.unwrap();
+    harness.state_mut().last_typing = Some(typed - 120.0);
+    harness.event(egui::Event::Text(" More.".into()));
+    harness.run_steps(2);
+    harness.state_mut().save_all();
+    assert_eq!(harness.state().stats.minutes(crate::stats::today()), 2);
+
+    // Statistics says so; without a Writing Log, there's nothing to log to.
+    harness.state_mut().open_stats();
+    harness.run_steps(2);
+    harness.get_by_label("2 minutes writing today");
+    assert!(harness.query_by_label("Log Today").is_none());
+
+    let (url, sent) = one_tracker("Logged 2 minutes of writing in your codex.");
+    harness.state_mut().settings.log_url = url;
+    harness.state_mut().log_key = "the-key".into();
+    harness.run_steps(2);
+    harness.get_by_label("Log Today").click();
+    for _ in 0..200 {
+        harness.run_steps(1);
+        if harness.state().log_running.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    harness.run_steps(2);
+    assert_eq!(harness.state().error, None);
+    harness.get_by_label_contains("Logged 2 minutes of writing in your codex.");
+    let sent = sent.join().unwrap();
+    assert_eq!(sent["minutes"], 2);
+    assert_eq!(sent["words"], 5);
+    assert_eq!(sent["day"], crate::stats::key(crate::stats::today()));
+    let id = harness.state().project.as_ref().unwrap().manifest.sync_id.clone().unwrap();
+    assert_eq!(sent["id"], format!("sloth-{id}-{}", crate::stats::today().format("%Y%m%d")));
+    assert_eq!(sent["project"], harness.state().project.as_ref().unwrap().manifest.title);
+}

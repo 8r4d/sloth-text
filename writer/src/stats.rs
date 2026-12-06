@@ -6,6 +6,10 @@
 //! Trash isn't writing and doesn't count; neither does editing outside the
 //! Manuscript. Words written on the web count on the day they're synced.
 //!
+//! Time spent writing is counted too, for logging elsewhere (see
+//! writing_log.rs): each stretch of typing in any document, with pauses of
+//! up to `IDLE_SECONDS` counted as part of it (thinking is writing too).
+//!
 //! The daily log lives in `.sloth/stats.ron` in the project folder, beside
 //! the sync record; the goals are in the project file.
 
@@ -17,6 +21,10 @@ use chrono::{Days, NaiveDate};
 use serde::{Deserialize, Serialize};
 
 const STATS_FILE: &str = ".sloth/stats.ron";
+
+/// A pause in typing longer than this isn't writing: the time before it
+/// isn't counted.
+pub const IDLE_SECONDS: f64 = 5.0 * 60.0;
 
 /// The day as the log writes it, e.g. "2026-11-22".
 pub fn key(date: NaiveDate) -> String {
@@ -66,6 +74,9 @@ pub struct Stats {
     /// Writing sprints finished, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sprints: Vec<Sprint>,
+    /// Seconds spent writing on this computer, by day.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub time: BTreeMap<String, u32>,
 }
 
 /// One computer's own words by day, as it sends them to the others, and
@@ -81,6 +92,8 @@ pub struct Tally {
     /// Rewards it's earned, and the last day it celebrated the goal.
     pub rewards: Vec<crate::rewards::Earned>,
     pub celebrated: Option<String>,
+    /// Seconds it spent writing, by day.
+    pub time: BTreeMap<String, u32>,
 }
 
 impl Tally {
@@ -124,6 +137,7 @@ impl Stats {
             synced_at: now,
             rewards: self.rewards.clone(),
             celebrated: self.celebrated.clone(),
+            time: self.time.clone(),
         }
     }
 
@@ -190,6 +204,23 @@ impl Stats {
             *self.mine.entry(key(date)).or_default() += words;
             *self.days.entry(key(date)).or_default() += words;
         }
+    }
+
+    /// Typing went on at `now` (seconds, any clock), the last time having
+    /// been `last`: the time between counts as writing, unless it was a
+    /// long pause.
+    pub fn add_time(&mut self, date: NaiveDate, last: Option<f64>, now: f64) {
+        let Some(gap) = last.map(|last| now - last).filter(|gap| *gap > 0.0 && *gap <= IDLE_SECONDS) else { return };
+        *self.time.entry(key(date)).or_default() += gap.round() as u32;
+    }
+
+    /// Minutes spent writing on a day, on every computer that syncs the
+    /// project.
+    pub fn minutes(&self, date: NaiveDate) -> u32 {
+        let day = key(date);
+        let seconds: u32 = self.time.get(&day).copied().unwrap_or(0)
+            + self.others.values().map(|t| t.time.get(&day).copied().unwrap_or(0)).sum::<u32>();
+        (seconds + 30) / 60
     }
 
     /// Words written on a day; a day of cutting shows as none.
@@ -356,6 +387,23 @@ mod tests {
         let (show, new) = crate::rewards::due(7, None, &stats.rewards);
         assert!(show.is_none() && !new.contains(&"streak-7"), "a week's already been celebrated, there");
         assert_eq!(stats.celebrated.as_deref(), Some("2026-11-25"));
+    }
+
+    #[test]
+    fn writing_time_counts_short_pauses_not_long_ones() {
+        let day = parse_date("2026-12-06").unwrap();
+        let mut stats = Stats::default();
+        stats.add_time(day, None, 100.0); // the first keystroke: nothing yet
+        stats.add_time(day, Some(100.0), 160.0); // typing
+        stats.add_time(day, Some(160.0), 400.0); // a think
+        stats.add_time(day, Some(400.0), 400.0 + IDLE_SECONDS + 1.0); // away
+        assert_eq!(stats.time.get("2026-12-06"), Some(&300));
+        assert_eq!(stats.minutes(day), 5);
+        // Another computer's time adds to the day, as its words do.
+        let other = Tally { time: [("2026-12-06".to_owned(), 600)].into(), ..Tally::default() };
+        stats.set_other("pc", other);
+        assert_eq!(stats.minutes(day), 15);
+        assert_eq!(stats.tally("Mac", 0).time.get("2026-12-06"), Some(&300), "sent as this computer's own");
     }
 
     #[test]

@@ -10,6 +10,20 @@ Any document can have its own target in the inspector; a folder's documents can 
 
 **Today**, in the status bar, fills as you write toward the day's goal. Reaching it is celebrated once a day. Click it for **Statistics**: the day's and week's words, streaks, a calendar of the year's writing, and rewards along the way.
 
+## Writing time
+
+Writer also counts the time you spend writing: typing in any document, with pauses of up to five minutes counted in (thinking is writing too). Statistics shows today's, under the words.
+
+## Log Today
+
+Keep track of your writing somewhere else, such as a habit tracker or a log of your creative work? **Log Today** sends the open project's day to it in one click: its minutes, its words and the project's name.
+
+Set it up once, in **App Settings → Writing Log**: the address your tracker gives you, and its key. The key is kept in the Keychain (Credential Manager on Windows).
+
+Then send the day from **Project → Log Today**, the **Log Today** button in Statistics, or a right-click on the goal ring in the status bar. Each project sends its own day. Send again later and the same day is brought up to date, so log as often as you like. What the tracker said comes up in the status bar.
+
+> For a tracker of your own: Writer sends `POST` with `Authorization: Bearer` and the key, and JSON: `id` (the project's and the day's: letters, digits and dashes), `day` (YYYY-MM-DD), `minutes`, `words`, `project` and `app`. Answer 2xx with a `message` to show, or anything else with an `error`.
+
 ## Sprints
 
 Click **Sprint** in the status bar and pick a time for a burst of writing. The words written in it are counted, and Statistics keeps the week's sprints.

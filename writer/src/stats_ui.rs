@@ -126,6 +126,9 @@ impl WriterApp {
         let most_used = self.most_used_words(ctx.input(|i| i.time));
         let mut find_word = None;
         let common = super::repetition_ui::watch_list(&self.settings.common_words);
+        let minutes = self.stats.minutes(today);
+        let (can_log, logging) = (self.can_log(), self.log_running());
+        let mut log_now = false;
         let Some(project) = self.project.as_mut() else { return };
         let goals = &mut project.manifest.goals;
         let fields = self.goal_fields.get_or_insert_with(|| {
@@ -151,6 +154,21 @@ impl WriterApp {
                 {
                     let goal = goals.today(total, written, today);
                     today_section(ui, written, goal, stats.streak(today, goal));
+                    if minutes > 0 || can_log {
+                        ui.horizontal(|ui| {
+                            match minutes {
+                                0 => ui.weak("No writing time yet today"),
+                                m => ui.weak(format!("{} writing today", crate::writing_log::minutes_text(m))),
+                            };
+                            if can_log {
+                                let label = if logging { "Logging\u{2026}" } else { "Log Today" };
+                                let button = ui.add_enabled(!logging && minutes > 0, egui::Button::new(label));
+                                if button.on_hover_text("Send today's minutes and words to your Writing Log").clicked() {
+                                    log_now = true;
+                                }
+                            }
+                        });
+                    }
                     ui.add_space(10.0);
                     chart(ui, &stats.recent(today, CHART_DAYS), goal);
                     ui.add_space(14.0);
@@ -209,7 +227,7 @@ impl WriterApp {
                         });
                     }
                     ui.add_space(6.0);
-                    ui.weak("Words written are counted as you type in the Manuscript: cutting counts against the day, and moving or trashing documents doesn't count. Words from the web count on the day they sync.");
+                    ui.weak("Words written are counted as you type in the Manuscript: cutting counts against the day, and moving or trashing documents doesn't count. Words from the web count on the day they sync. Writing time is the time you spend typing in any document, with pauses of up to five minutes.");
                 }
             });
         if *goals != before {
@@ -222,6 +240,9 @@ impl WriterApp {
             }
             Some(super::repetition_ui::MostUsedAction::Common(word, common)) => self.set_common(&word, common),
             None => {}
+        }
+        if log_now {
+            self.log_today(ctx.input(|i| i.time));
         }
         if !open {
             self.stats_open = false;

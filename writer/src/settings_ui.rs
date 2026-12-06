@@ -86,6 +86,9 @@ pub struct WriterSettings {
     pub backup_folder: Option<String>,
     /// The web helper's address (its token is in the Keychain).
     pub helper_url: String,
+    /// Where Log Today sends a day's writing (its key is in the Keychain;
+    /// see writing_log.rs).
+    pub log_url: String,
     pub theme: ThemeChoice,
     /// A small moment when the day's goal is reached (see goal_ui.rs).
     pub celebrate_goals: bool,
@@ -164,6 +167,7 @@ impl Default for WriterSettings {
             auto_backup_folder: None,
             backup_folder: None,
             helper_url: String::new(),
+            log_url: String::new(),
             celebrate_goals: true,
             focus_paragraph: true,
             show_repetition: false,
@@ -264,6 +268,8 @@ impl WriterApp {
         let filter = &mut self.font_filter;
         let token = &mut self.helper_token;
         let mut token_changed = false;
+        let log_key = &mut self.log_key;
+        let mut log_key_changed = false;
         let mut show_about = false;
         let mut open = true;
         let mut show_you = std::mem::take(&mut self.settings_page_you);
@@ -509,6 +515,22 @@ impl WriterApp {
                         ui.weak("Make one on the helper's Account page.");
                     });
 
+                    group(ui, "Writing Log");
+                    ui.weak("Log Today sends the day's writing time to a tracker of your own.");
+                    row(ui, "Address", &mut |ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut settings.log_url)
+                                .hint_text("https://example.com/api.php?action=log")
+                                .desired_width(260.0),
+                        );
+                    });
+                    row(ui, "Key", &mut |ui| {
+                        let field = ui.add(egui::TextEdit::singleline(log_key).password(true).hint_text("Paste it here").desired_width(260.0));
+                        // Saved to the Keychain on leaving the field, not per keystroke.
+                        log_key_changed = field.lost_focus();
+                        ui.weak("The one your tracker gave you.");
+                    });
+
                     group(ui, "You");
                     let you = ui.weak("For compiling: on title pages, the copyright page and About the Author, in every project (a project can give its own author in Compile).");
                     if std::mem::take(&mut show_you) {
@@ -578,6 +600,10 @@ impl WriterApp {
         }
         if token_changed {
             self.sync_now = true;
+        }
+        if log_key_changed && !cfg!(test) && !crate::keychain::save(crate::keychain::LOG, &self.log_key) {
+            let place = if cfg!(target_os = "macos") { " to the Keychain" } else if cfg!(windows) { " to Credential Manager" } else { "" };
+            self.error = Some(format!("Couldn't save the Writing Log's key{place}."));
         }
         if !open {
             self.settings_open = false;
