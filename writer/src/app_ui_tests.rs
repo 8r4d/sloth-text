@@ -6199,4 +6199,5 @@ fn log_today_sends_the_days_minutes_and_words() {
     let id = harness.state().project.as_ref().unwrap().manifest.sync_id.clone().unwrap();
     assert_eq!(sent["id"], format!("sloth-{id}-{}", crate::stats::today().format("%Y%m%d")));
     assert_eq!(sent["project"], harness.state().project.as_ref().unwrap().manifest.title);
+    assert_eq!(sent["kind"], harness.state().project.as_ref().unwrap().manifest.kind.name());
 }

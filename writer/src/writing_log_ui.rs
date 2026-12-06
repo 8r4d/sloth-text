@@ -44,7 +44,8 @@ impl WriterApp {
         if project.manifest.sync_id.is_none() {
             self.manifest_dirty = true;
         }
-        let report = Report::new(&project.sync_id(), &project.manifest.title, today, minutes, words);
+        let kind = project.manifest.kind.name();
+        let report = Report::new(&project.sync_id(), &project.manifest.title, kind, today, minutes, words);
         let (url, key) = (self.settings.log_url.clone(), self.log_key.clone());
         let (send, result) = std::sync::mpsc::channel();
         std::thread::spawn(move || {

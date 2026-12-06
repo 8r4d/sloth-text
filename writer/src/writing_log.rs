@@ -5,11 +5,13 @@
 //!
 //! ```json
 //! { "id": "sloth-k3x9…-20261206", "day": "2026-12-06", "minutes": 45,
-//!   "words": 1240, "project": "The Long Winter", "app": "Sloth Writer" }
+//!   "words": 1240, "project": "The Long Winter", "kind": "Novel",
+//!   "app": "Sloth Writer" }
 //! ```
 //!
 //! `id` is the project's and the day's, so sending again later that day
-//! should bring the tracker's entry up to date rather than add another. A
+//! should bring the tracker's entry up to date rather than add another.
+//! `kind` is the project's kind as Project Settings names it. A
 //! tracker answers 2xx when it's logged, with a `message` to show if it
 //! likes; otherwise an `error` saying what was wrong.
 
@@ -26,13 +28,16 @@ pub struct Report {
     pub minutes: u32,
     pub words: u32,
     pub project: String,
+    /// The project's kind, as Project Settings names it ("Novel").
+    pub kind: String,
 }
 
 impl Report {
     /// `project_id`: the project's own id (its sync id), the same on every
     /// computer it's synced to.
-    pub fn new(project_id: &str, project: &str, day: NaiveDate, minutes: u32, words: u32) -> Self {
-        Report { id: format!("sloth-{project_id}-{}", day.format("%Y%m%d")), day, minutes, words, project: project.to_owned() }
+    pub fn new(project_id: &str, project: &str, kind: &str, day: NaiveDate, minutes: u32, words: u32) -> Self {
+        let id = format!("sloth-{project_id}-{}", day.format("%Y%m%d"));
+        Report { id, day, minutes, words, project: project.to_owned(), kind: kind.to_owned() }
     }
 
     pub fn json(&self) -> Value {
@@ -42,6 +47,7 @@ impl Report {
             "minutes": self.minutes,
             "words": self.words,
             "project": self.project,
+            "kind": self.kind,
             "app": "Sloth Writer",
         })
     }
@@ -93,15 +99,16 @@ mod tests {
 
     #[test]
     fn a_report_is_the_projects_and_the_days() {
-        let report = Report::new("k3x9q2", "The Long Winter", day(), 45, 1240);
+        let report = Report::new("k3x9q2", "The Long Winter", "Novel", day(), 45, 1240);
         assert_eq!(report.id, "sloth-k3x9q2-20261206");
         let sent = report.json();
         assert_eq!(sent["day"], "2026-12-06");
         assert_eq!(sent["minutes"], 45);
         assert_eq!(sent["words"], 1240);
         assert_eq!(sent["project"], "The Long Winter");
+        assert_eq!(sent["kind"], "Novel");
         // Ids a tracker can take: letters, digits and dashes, 36 at most.
-        let long = Report::new(&crate::project::random_id(16), "x", day(), 1, 0).id;
+        let long = Report::new(&crate::project::random_id(16), "x", "Writing", day(), 1, 0).id;
         assert!(long.len() <= 36 && long.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "{long}");
     }
 
@@ -145,7 +152,7 @@ mod tests {
     #[test]
     fn sent_with_the_key_and_the_trackers_message_shown() {
         let (url, got) = tracker(200, r#"{"message": "Added 45 minutes to Writing"}"#);
-        let report = Report::new("k3x9q2", "The Long Winter", day(), 45, 1240);
+        let report = Report::new("k3x9q2", "The Long Winter", "Novel", day(), 45, 1240);
         assert_eq!(send(&url, " the-key ", &report), Ok("Added 45 minutes to Writing".to_owned()));
         let got = got.join().unwrap();
         assert!(got.starts_with("POST /api.php?action=log "), "{got}");
@@ -160,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_refusal_says_why() {
-        let report = Report::new("k3x9q2", "The Long Winter", day(), 45, 1240);
+        let report = Report::new("k3x9q2", "The Long Winter", "Novel", day(), 45, 1240);
         let (url, _) = tracker(404, r#"{"error": "There's no Writing discipline to log it in."}"#);
         assert_eq!(send(&url, "k", &report), Err("The Writing Log said no: There's no Writing discipline to log it in.".to_owned()));
         let (url, _) = tracker(403, "<html>Forbidden</html>");
