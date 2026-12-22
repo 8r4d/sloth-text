@@ -6,6 +6,8 @@ It then gets a tile of its own on the start screen, before the projects, and a c
 
 Click it (or Return on the card) to open the project straight into that document, in Focus mode.
 
+While it's open, the status bar shows its share of the day beside the word count: the words still to go, spread over the days left. See [Goals](goals).
+
 When it's done, right-click → **Clear Deadline**, or empty the field in the inspector.
 
 > [New Short Story…](short-stories) can set a story's deadline as it makes it.

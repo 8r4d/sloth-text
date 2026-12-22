@@ -247,6 +247,9 @@ pub struct WriterApp {
     lore_resolving: Option<lore_ui::Resolving>,
     discoveries_done: bool,
     slow_draft: Option<String>,
+    /// Seconds spent writing in Slow Pages' window, not yet in its
+    /// statistics: kept through Later, added on Done.
+    slow_seconds: u32,
     /// New Short Story's window, while it's open.
     story_kit: Option<story_kit_ui::StoryKit>,
     /// The start screen's facts (made when it's first shown), and how many
@@ -298,6 +301,9 @@ pub struct WriterApp {
     /// Each document's words when last looked at, so a change can be
     /// added to the day's tally.
     word_counts: HashMap<String, u32>,
+    /// Each document's words when first looked at today, for its share of
+    /// the day when it has a deadline (see goal_ui.rs).
+    day_start_words: HashMap<String, (chrono::NaiveDate, u32)>,
     stats_open: bool,
     /// The day's goal just reached, being celebrated (see goal_ui.rs).
     celebration: Option<goal_ui::Celebration>,
@@ -563,6 +569,7 @@ impl WriterApp {
             discoveries_done: false,
             story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
+            slow_seconds: 0,
             card_file: Default::default(),
             start_facts: None,
             fact_skip: 0,
@@ -584,6 +591,7 @@ impl WriterApp {
             stats: Default::default(),
             stats_dirty: false,
             word_counts: HashMap::new(),
+            day_start_words: HashMap::new(),
             stats_open: false,
             celebration: None,
             bin_lid: None,
@@ -2015,6 +2023,7 @@ impl WriterApp {
             let inside = id != Role::Manuscript.folder() && p.role_of(id) == Some(Role::Manuscript);
             words.filter(|_| inside).map(|(_, all)| all)
         });
+        let document_goal = words.and_then(|(_, all)| self.document_goal(all as u32));
         let status = self.status.as_ref().map(|(message, _)| message.clone());
         let today = self.today_summary();
         let (written, goal) = self.today_goal();
@@ -2033,6 +2042,9 @@ impl WriterApp {
                         None => crate::story::LENGTHS_HINT.to_owned(),
                     };
                     ui.label(egui::RichText::new(crate::story::length(n)).small().weak()).on_hover_text(hint);
+                }
+                if let Some(target) = document_goal {
+                    self.document_ring(ui, &target);
                 }
                 ui.separator();
                 self.goal_ring(ui, &today, written, goal);

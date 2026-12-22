@@ -49,7 +49,7 @@ impl Card {
     }
 }
 
-const CARD: Vec2 = vec2(400.0, 176.0);
+pub(super) const CARD: Vec2 = vec2(400.0, 176.0);
 /// The bottom half's cards, seen tilted away: shorter than the front one.
 const LOWER: f32 = 100.0;
 /// How much further down each card behind in the bottom half shows.
@@ -71,14 +71,24 @@ fn letter(title: &str) -> char {
 
 /// Where along the top edge a card's tab sits: by its letter, A at the
 /// left and Z at the right, as dividers in a card file are staggered.
-/// (Deadlines, before A, at the left.)
-fn tab_x(card: Rect, of: &Card) -> f32 {
+/// (Deadlines, before A, at the left.) `k` is the card file's scale.
+fn tab_x(card: Rect, of: &Card, k: f32) -> f32 {
     if of.due.is_some() || of.slow.is_some() {
-        return card.left() + 18.0;
+        return card.left() + 18.0 * k;
     }
     let c = letter(&of.title);
     let at = if c.is_ascii_alphabetic() { (c as u8 - b'A') as f32 / 25.0 } else { 0.0 };
-    card.left() + 18.0 + (card.width() - 36.0 - TAB.x) * at
+    card.left() + 18.0 * k + (card.width() - 36.0 * k - TAB.x * k) * at
+}
+
+/// How much larger than its smallest the card file is drawn: as large as
+/// the window has room for between the greeting and the buttons, up to
+/// nearly twice, and no wider than about half the window.
+fn scale(window: Rect) -> f32 {
+    // The sloth, greeting and fact above; the buttons below; some air.
+    let room = (window.height() - 340.0) * 0.85;
+    let tall = TAB.y * 2.0 + STEP * BEHIND as f32 + CARD.y + GAP + LOWER + LAYER * 2.0 + 8.0;
+    (room / tall).min(window.width() * 0.45 / CARD.x).clamp(1.0, 1.8)
 }
 
 impl WriterApp {
@@ -143,7 +153,11 @@ impl WriterApp {
         // The space: the top half, with room above for the cards behind and
         // their tabs; the bottom half below the rings, its cards' tabs
         // hanging under it; the rotary's knobs either side.
-        let height = 4.0 + TAB.y + STEP * BEHIND as f32 + CARD.y + GAP + LOWER + LAYER * 2.0 + TAB.y + 4.0;
+        // Everything drawn `k` times its smallest (see `scale`).
+        let k = scale(ui.ctx().content_rect());
+        let (card_size, tab_size) = (CARD * k, TAB * k);
+        let (step, gap, lower_h, layer_h) = (STEP * k, GAP * k, LOWER * k, LAYER * k);
+        let height = 4.0 + tab_size.y + step * BEHIND as f32 + card_size.y + gap + lower_h + layer_h * 2.0 + tab_size.y + 4.0;
         let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), egui::Sense::hover());
         // Anywhere over the card file, the cards on it included (which take
         // the hover themselves).
@@ -174,18 +188,18 @@ impl WriterApp {
 
         let visuals = ui.visuals().clone();
         let painter = ui.painter_at(area);
-        let hinge = area.top() + 4.0 + TAB.y + STEP * BEHIND as f32 + CARD.y + GAP / 2.0;
-        let front_rect = Rect::from_min_size(pos2(area.center().x - CARD.x / 2.0, hinge - GAP / 2.0 - CARD.y), CARD);
+        let hinge = area.top() + 4.0 + tab_size.y + step * BEHIND as f32 + card_size.y + gap / 2.0;
+        let front_rect = Rect::from_min_size(pos2(area.center().x - card_size.x / 2.0, hinge - gap / 2.0 - card_size.y), card_size);
         // A card `offset` places back (0 in front, fractions while flipping):
         // higher and a little narrower.
         let place = |offset: f32| {
             let o = offset.max(0.0);
-            Rect::from_center_size(front_rect.center() - vec2(0.0, o * STEP), vec2(CARD.x - o * 14.0, CARD.y))
+            Rect::from_center_size(front_rect.center() - vec2(0.0, o * step), vec2(card_size.x - o * 14.0 * k, card_size.y))
         };
         // The bottom half's card `layer` places back: lower and narrower.
         let lower = |layer: f32| {
-            let w = CARD.x - layer * 14.0;
-            Rect::from_min_size(pos2(front_rect.center().x - w / 2.0, hinge + GAP / 2.0), vec2(w, LOWER + layer * LAYER))
+            let w = card_size.x - layer * 14.0 * k;
+            Rect::from_min_size(pos2(front_rect.center().x - w / 2.0, hinge + gap / 2.0), vec2(w, lower_h + layer * layer_h))
         };
         let line_for = |back: f32| visuals.widgets.noninteractive.bg_stroke.color.gamma_multiply(1.0 - back * 0.15);
         let fill_for = |back: f32| visuals.extreme_bg_color.lerp_to_gamma(visuals.panel_fill, (back / BEHIND as f32).min(1.0) * 0.6);
@@ -194,24 +208,25 @@ impl WriterApp {
         let draw_back = |rect: Rect, card: Option<&Card>, back: f32| {
             let (fill, line) = (fill_for(back + 0.5), line_for(back));
             if let Some(card) = card {
-                let tab = Rect::from_min_size(pos2(tab_x(rect, card), rect.bottom() - 1.0), TAB);
-                painter.rect(tab, egui::CornerRadius { nw: 0, ne: 0, sw: 5, se: 5 }, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
-                painter.text(tab.center() - vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, card.tab(), FontId::proportional(12.0), visuals.weak_text_color());
+                let tab = Rect::from_min_size(pos2(tab_x(rect, card, k), rect.bottom() - 1.0), tab_size);
+                let round = (5.0 * k) as u8;
+                painter.rect(tab, egui::CornerRadius { nw: 0, ne: 0, sw: round, se: round }, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+                painter.text(tab.center() - vec2(0.0, k), egui::Align2::CENTER_CENTER, card.tab(), FontId::proportional(12.0 * k), visuals.weak_text_color());
             }
-            painter.rect(rect, 6.0, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+            painter.rect(rect, 6.0 * k, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
         };
 
         // The rotary's knobs, their ridges turning as the cards go by.
         let ridge = visuals.weak_text_color().gamma_multiply(0.5);
         for side in [-1.0, 1.0] {
-            let x = front_rect.center().x + side * (CARD.x / 2.0 + 26.0);
-            let spacing = 7.0;
+            let x = front_rect.center().x + side * (card_size.x / 2.0 + 26.0 * k);
+            let spacing = 7.0 * k;
             let turn = shown.fract() * spacing;
-            for k in 0..11 {
-                let y = hinge - 38.0 + k as f32 * spacing + turn;
+            for n in 0..11 {
+                let y = hinge - 38.0 * k + n as f32 * spacing + turn;
                 // Shorter towards the ends, as on a round knob.
-                let w = 18.0 * (1.0 - ((y - hinge) / 42.0).powi(2)).max(0.2).sqrt();
-                painter.line_segment([pos2(x - w / 2.0, y), pos2(x + w / 2.0, y)], Stroke::new(2.0, ridge));
+                let w = 18.0 * k * (1.0 - ((y - hinge) / (42.0 * k)).powi(2)).max(0.2).sqrt();
+                painter.line_segment([pos2(x - w / 2.0, y), pos2(x + w / 2.0, y)], Stroke::new(2.0 * k, ridge));
             }
         }
 
@@ -251,7 +266,7 @@ impl WriterApp {
                 if t < 0.5 {
                     let r = front_rect;
                     let rect = Rect::from_min_max(pos2(r.left(), r.bottom() - r.height() * (1.0 - 2.0 * t)), r.right_bottom());
-                    painter.rect(rect, 6.0, fill_for(0.0), Stroke::new(1.0, line_for(0.0)), egui::StrokeKind::Inside);
+                    painter.rect(rect, 6.0 * k, fill_for(0.0), Stroke::new(1.0, line_for(0.0)), egui::StrokeKind::Inside);
                 } else {
                     let r = lower(0.0);
                     draw_back(Rect::from_min_size(r.min, vec2(r.width(), r.height() * (2.0 * t - 1.0))), None, 0.0);
@@ -266,12 +281,13 @@ impl WriterApp {
             };
 
             // Its tab, with the letter (a deadline's: the day).
-            let tab = Rect::from_min_size(pos2(tab_x(rect, card), rect.top() - TAB.y + 1.0), TAB);
-            painter.rect(tab, egui::CornerRadius { nw: 5, ne: 5, sw: 0, se: 0 }, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
-            painter.line_segment([tab.left_top() + vec2(5.0, 2.5), tab.right_top() + vec2(-5.0, 2.5)], Stroke::new(2.0, accent));
-            painter.text(tab.center() + vec2(0.0, 1.5), egui::Align2::CENTER_CENTER, card.tab(), FontId::proportional(12.0), visuals.strong_text_color());
+            let tab = Rect::from_min_size(pos2(tab_x(rect, card, k), rect.top() - tab_size.y + 1.0), tab_size);
+            let round = (5.0 * k) as u8;
+            painter.rect(tab, egui::CornerRadius { nw: round, ne: round, sw: 0, se: 0 }, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+            painter.line_segment([tab.left_top() + vec2(5.0, 2.5) * k, tab.right_top() + vec2(-5.0, 2.5) * k], Stroke::new(2.0 * k, accent));
+            painter.text(tab.center() + vec2(0.0, 1.5 * k), egui::Align2::CENTER_CENTER, card.tab(), FontId::proportional(12.0 * k), visuals.strong_text_color());
             // The card.
-            painter.rect(rect, 6.0, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+            painter.rect(rect, 6.0 * k, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
 
             if offset < 0.5
                 && let Some(status) = &card.slow
@@ -290,8 +306,8 @@ impl WriterApp {
                 choice = front_card(ui, &painter, rect, response.id.with(("front", i)), card, facts.as_ref(), fade).map(|c| (card.root.clone(), c));
             } else if i <= front + BEHIND {
                 // The strip above the card in front of it can be clicked.
-                let strip = Rect::from_min_max(tab.left_top(), pos2(rect.right(), rect.top() + STEP));
-                let strip = strip.union(Rect::from_min_max(rect.left_top(), pos2(rect.right(), rect.top() + STEP)));
+                let strip = Rect::from_min_max(tab.left_top(), pos2(rect.right(), rect.top() + step));
+                let strip = strip.union(Rect::from_min_max(rect.left_top(), pos2(rect.right(), rect.top() + step)));
                 if ui.interact(strip, response.id.with(("card", i)), egui::Sense::click()).on_hover_text(&card.title).clicked() {
                     clicked_behind = Some(i);
                 }
@@ -300,9 +316,9 @@ impl WriterApp {
 
         // The rings the cards hang from, across the gap.
         let ring = visuals.hyperlink_color;
-        for x in [front_rect.center().x - 46.0, front_rect.center().x + 46.0] {
-            let r = Rect::from_center_size(pos2(x, hinge), vec2(7.0, 34.0));
-            painter.rect_filled(r, 3.5, ring.gamma_multiply(0.85));
+        for x in [front_rect.center().x - 46.0 * k, front_rect.center().x + 46.0 * k] {
+            let r = Rect::from_center_size(pos2(x, hinge), vec2(7.0, 34.0) * k);
+            painter.rect_filled(r, 3.5 * k, ring.gamma_multiply(0.85));
         }
 
         if let Some(i) = clicked_behind {
@@ -327,7 +343,8 @@ fn front_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::
     let strong = visuals.strong_text_color().gamma_multiply(fade * if card.available { 1.0 } else { 0.5 });
     let weak = visuals.weak_text_color().gamma_multiply(fade);
     let color = kind_color(card.kind).gamma_multiply(fade);
-    let inner = rect.shrink2(vec2(22.0, 16.0));
+    let k = rect.height() / CARD.y;
+    let inner = rect.shrink2(vec2(22.0, 16.0) * k);
 
     let sense = if card.available { egui::Sense::click() } else { egui::Sense::hover() };
     let response = ui.interact(rect, id, sense);
@@ -335,7 +352,7 @@ fn front_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, card.available, format!("{}, {}, {place}", card.title, card.kind.name())));
     let response = response.on_hover_text(card.root.display().to_string());
     if response.hovered() && card.available {
-        painter.rect_stroke(rect, 6.0, Stroke::new(1.5, color.gamma_multiply(0.8)), egui::StrokeKind::Inside);
+        painter.rect_stroke(rect, 6.0 * k, Stroke::new(1.5, color.gamma_multiply(0.8)), egui::StrokeKind::Inside);
     }
 
     let fit = |text: &str, size: f32, c: Color32| {
@@ -343,9 +360,9 @@ fn front_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::
         job.wrap = egui::text::TextWrapping::truncate_at_width(inner.width());
         ui.fonts_mut(|f| f.layout_job(job))
     };
-    painter.text(inner.left_top(), egui::Align2::LEFT_TOP, card.kind.icon(), FontId::proportional(22.0), color);
-    let title = fit(&card.title, 28.0, strong);
-    let title_pos = Pos2::new(inner.center().x - title.size().x / 2.0, inner.top() + 26.0);
+    painter.text(inner.left_top(), egui::Align2::LEFT_TOP, card.kind.icon(), FontId::proportional(22.0 * k), color);
+    let title = fit(&card.title, 28.0 * k, strong);
+    let title_pos = Pos2::new(inner.center().x - title.size().x / 2.0, inner.top() + 26.0 * k);
     painter.galley(title_pos, title, strong);
 
     let mut lines = vec![match facts {
@@ -362,17 +379,17 @@ fn front_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::
         }
     }
     lines.push(place);
-    let mut y = inner.top() + 70.0;
+    let mut y = inner.top() + 70.0 * k;
     for text in lines {
-        let galley = fit(&text, 12.5, weak);
+        let galley = fit(&text, 12.5 * k, weak);
         let x = inner.center().x - galley.size().x / 2.0;
         let h = galley.size().y;
         painter.galley(pos2(x, y), galley, weak);
-        y += h + 3.0;
+        y += h + 3.0 * k;
     }
     // Towards its target: a thin bar under the lines.
     if let Some((words, target)) = facts.and_then(|f| f.target.map(|t| (f.words, t))) {
-        let bar = Rect::from_min_size(pos2(inner.left() + 60.0, y + 4.0), vec2(inner.width() - 120.0, 2.0));
+        let bar = Rect::from_min_size(pos2(inner.left() + 60.0 * k, y + 4.0 * k), vec2(inner.width() - 120.0 * k, 2.0 * k));
         painter.rect_filled(bar, 1.0, color.gamma_multiply(0.2));
         let done = (words as f32 / target as f32).clamp(0.0, 1.0);
         painter.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * done, bar.height())), 1.0, color);
@@ -394,7 +411,8 @@ fn due_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::Id
     let visuals = ui.visuals().clone();
     let strong = visuals.strong_text_color().gamma_multiply(fade);
     let weak = visuals.weak_text_color().gamma_multiply(fade);
-    let inner = rect.shrink2(vec2(22.0, 16.0));
+    let k = rect.height() / CARD.y;
+    let inner = rect.shrink2(vec2(22.0, 16.0) * k);
 
     let response = ui.interact(rect, id, egui::Sense::click());
     let when = crate::deadline::written(due.date, stats::today());
@@ -406,32 +424,32 @@ fn due_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::Id
     }
     response.context_menu(|ui| due_menu(ui, &due.id, &mut choice));
     if response.hovered() {
-        painter.rect_stroke(rect, 6.0, Stroke::new(1.5, accent.gamma_multiply(0.8 * fade)), egui::StrokeKind::Inside);
+        painter.rect_stroke(rect, 6.0 * k, Stroke::new(1.5, accent.gamma_multiply(0.8 * fade)), egui::StrokeKind::Inside);
     }
 
     // The index card's ruled line under the heading.
-    let rule = rect.top() + 58.0;
+    let rule = rect.top() + 58.0 * k;
     painter.line_segment([pos2(rect.left() + 1.0, rule), pos2(rect.right() - 1.0, rule)], Stroke::new(1.0, accent.gamma_multiply(0.7 * fade)));
-    paint_calendar(ui, painter, Rect::from_min_size(inner.left_top(), vec2(36.0, 40.0)), due.date, accent, fade);
+    paint_calendar(ui, painter, Rect::from_min_size(inner.left_top(), vec2(36.0, 40.0) * k), due.date, accent, fade);
 
     let fit = |text: &str, size: f32, c: Color32, width: f32| {
         let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), FontId::proportional(size), c);
         job.wrap = egui::text::TextWrapping::truncate_at_width(width);
         ui.fonts_mut(|f| f.layout_job(job))
     };
-    let heading = fit(&format!("Due {when}"), 15.0, strong, inner.width() - 50.0);
-    painter.galley(pos2(inner.left() + 48.0, inner.top() + 2.0), heading, strong);
-    let project = fit(&format!("{} {}", tile.kind.icon(), tile.project), 11.5, weak, inner.width() - 50.0);
-    painter.galley(pos2(inner.left() + 48.0, inner.top() + 22.0), project, weak);
+    let heading = fit(&format!("Due {when}"), 15.0 * k, strong, inner.width() - 50.0 * k);
+    painter.galley(pos2(inner.left() + 48.0 * k, inner.top() + 2.0 * k), heading, strong);
+    let project = fit(&format!("{} {}", tile.kind.icon(), tile.project), 11.5 * k, weak, inner.width() - 50.0 * k);
+    painter.galley(pos2(inner.left() + 48.0 * k, inner.top() + 22.0 * k), project, weak);
 
-    let title = fit(&due.title, 24.0, strong, inner.width());
-    painter.galley(pos2(inner.center().x - title.size().x / 2.0, rule + 18.0), title, strong);
+    let title = fit(&due.title, 24.0 * k, strong, inner.width());
+    painter.galley(pos2(inner.center().x - title.size().x / 2.0, rule + 18.0 * k), title, strong);
     let soon = if crate::deadline::urgency(due.date, stats::today()) == crate::deadline::Urgency::Later { weak } else { accent.gamma_multiply(fade) };
-    let detail = fit(&due_detail(due), 12.5, soon, inner.width());
-    let y = rule + 58.0;
+    let detail = fit(&due_detail(due), 12.5 * k, soon, inner.width());
+    let y = rule + 58.0 * k;
     painter.galley(pos2(inner.center().x - detail.size().x / 2.0, y), detail, soon);
     if let Some(target) = due.target {
-        let bar = Rect::from_min_size(pos2(inner.left() + 60.0, y + 24.0), vec2(inner.width() - 120.0, 2.0));
+        let bar = Rect::from_min_size(pos2(inner.left() + 60.0 * k, y + 24.0 * k), vec2(inner.width() - 120.0 * k, 2.0 * k));
         painter.rect_filled(bar, 1.0, accent.gamma_multiply(0.2 * fade));
         let done = (due.words as f32 / target as f32).clamp(0.0, 1.0);
         painter.rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * done, bar.height())), 1.0, accent.gamma_multiply(fade));

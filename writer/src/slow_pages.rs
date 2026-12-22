@@ -147,8 +147,9 @@ pub fn words_on(root: &Path, date: NaiveDate) -> Option<usize> {
 }
 
 /// Add `entry` to the day in the project at `root`, making the month's
-/// document if need be. Returns the day's words now.
-pub fn write_entry(root: &Path, date: NaiveDate, entry: &str) -> io::Result<usize> {
+/// document if need be, with the `seconds` it took to write (for the
+/// Writing Log). Returns the day's words now.
+pub fn write_entry(root: &Path, date: NaiveDate, entry: &str, seconds: u32) -> io::Result<usize> {
     let mut project = Project::open(root)?;
     let id = month_document(&mut project, date)?;
     let path = project.file_path(&id).ok_or_else(|| io::Error::other("the month's document has no file"))?;
@@ -163,6 +164,7 @@ pub fn write_entry(root: &Path, date: NaiveDate, entry: &str) -> io::Result<usiz
     let words = day_words(&text, date);
     let mut log = Stats::load(root);
     log.add(date, words as i64 - day_words(&old, date) as i64);
+    log.add_seconds(date, seconds);
     log.save(root)?;
     Ok(words)
 }
@@ -211,7 +213,7 @@ pub fn sync_web(remote: &mut impl crate::sync::Remote, root: &Path, today: Naive
     for item in remote.inbox(&id).map_err(|e| e.to_string())? {
         // Not one of ours (a document sent from the web's New Document, say): today's.
         let day = web_date(&item.title).unwrap_or(today);
-        write_entry(root, day, &item.text).map_err(|e| e.to_string())?;
+        write_entry(root, day, &item.text, 0).map_err(|e| e.to_string())?;
         done.push(item.id);
     }
     if !done.is_empty() {
@@ -301,7 +303,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join("Slow Pages");
         create(&root, 3).unwrap();
-        write_entry(&root, day(3), "Home again today.").unwrap();
+        write_entry(&root, day(3), "Home again today.", 0).unwrap();
         let item = |id, title: &str, text: &str| crate::sync::InboxItem { id, title: title.into(), text: text.into() };
         let mut helper = Helper { inbox: vec![item(1, "Slow Pages 2026-12-01", "Rain on the ferry."), item(2, "Slow Pages 2026-12-02", "Fog, all day long.")], ..Default::default() };
 
@@ -367,8 +369,8 @@ mod tests {
         assert_eq!(project.manifest.goals.daily, Some(5));
         assert_eq!(words_on(&root, day(1)), Some(0));
 
-        assert_eq!(write_entry(&root, day(1), "A slow start.").unwrap(), 3);
-        assert_eq!(write_entry(&root, day(1), "And more.").unwrap(), 5);
+        assert_eq!(write_entry(&root, day(1), "A slow start.", 0).unwrap(), 3);
+        assert_eq!(write_entry(&root, day(1), "And more.", 0).unwrap(), 5);
         assert_eq!(words_on(&root, day(1)), Some(5));
         // In the writing log too: a day at the goal, and a streak.
         assert_eq!(Stats::load(&root).written(day(1)), 5);

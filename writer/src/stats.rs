@@ -26,6 +26,12 @@ const STATS_FILE: &str = ".sloth/stats.ron";
 /// isn't counted.
 pub const IDLE_SECONDS: f64 = 5.0 * 60.0;
 
+/// The writing time between two keystrokes, in seconds: none for the
+/// first, or after a pause longer than `IDLE_SECONDS`.
+pub fn typing_gap(last: Option<f64>, now: f64) -> u32 {
+    last.map(|last| now - last).filter(|gap| *gap > 0.0 && *gap <= IDLE_SECONDS).map_or(0, |gap| gap.round() as u32)
+}
+
 /// The day as the log writes it, e.g. "2026-11-22".
 pub fn key(date: NaiveDate) -> String {
     date.format("%Y-%m-%d").to_string()
@@ -210,8 +216,15 @@ impl Stats {
     /// been `last`: the time between counts as writing, unless it was a
     /// long pause.
     pub fn add_time(&mut self, date: NaiveDate, last: Option<f64>, now: f64) {
-        let Some(gap) = last.map(|last| now - last).filter(|gap| *gap > 0.0 && *gap <= IDLE_SECONDS) else { return };
-        *self.time.entry(key(date)).or_default() += gap.round() as u32;
+        self.add_seconds(date, typing_gap(last, now));
+    }
+
+    /// Seconds of writing counted elsewhere (Slow Pages' window), added to
+    /// the day.
+    pub fn add_seconds(&mut self, date: NaiveDate, seconds: u32) {
+        if seconds > 0 {
+            *self.time.entry(key(date)).or_default() += seconds;
+        }
     }
 
     /// Minutes spent writing on a day, on every computer that syncs the

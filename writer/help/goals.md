@@ -10,9 +10,13 @@ Any document can have its own target in the inspector; a folder's documents can 
 
 **Today**, in the status bar, fills as you write toward the day's goal. Reaching it is celebrated once a day. Click it for **Statistics**: the day's and week's words, streaks, a calendar of the year's writing, and rewards along the way.
 
+## This document's target
+
+When the open document has a target of its own (or a folder, its documents' added up), a smaller ring sits beside its word count in the status bar: **1,260 to go**. Give the document a [deadline](deadlines) too and it shows what today needs to finish on time instead: **85 / 252 today**, worked out from its words when you first opened it that day. Hover it for the date and what's left; click it to show the inspector.
+
 ## Writing time
 
-Writer also counts the time you spend writing: typing in any document, with pauses of up to five minutes counted in (thinking is writing too). Statistics shows today's, under the words.
+Writer also counts the time you spend writing: typing in any document, or on [Slow Pages](slow-pages)' quiet page from the start screen, with pauses of up to five minutes counted in (thinking is writing too). Statistics shows today's, under the words.
 
 ## Log Today
 

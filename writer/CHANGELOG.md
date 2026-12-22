@@ -2,6 +2,17 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.35.0
+
+A document's own goal, in the status bar.
+
+- When the open document has a target (or a folder, its documents' added up), a small ring beside its word count says how many words are still to go. With a deadline as well, it shows what today needs to finish on time: 85 / 252 today.
+- In the Guide: Goals, Statistics and Sprints → This document's target, and a line in Deadlines.
+
+The Card File is drawn as large as the window has room for, up to nearly twice its old size, text and all.
+
+Fixed: writing in Slow Pages from the start screen now counts as writing time, so Log Today from the Slow Pages project sends those minutes. (Its words were counted already.)
+
 ## 2.34.0
 
 Writing time, and Log Today.

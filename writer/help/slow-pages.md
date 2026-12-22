@@ -20,7 +20,7 @@ Manuscript › 2026 › December
 The river was high this morning.
 ```
 
-It's an ordinary project: open it from the tile's right-click menu to read back. Its words count in its writing log, so the tile and the project's own tile show how many days in a row you've kept it up.
+It's an ordinary project: open it from the tile's right-click menu to read back. Its words count in its writing log, so the tile and the project's own tile show how many days in a row you've kept it up. The time you spend on the quiet page counts too: open the project and [Log Today](goals) sends its minutes and words.
 
 ## On the web
 

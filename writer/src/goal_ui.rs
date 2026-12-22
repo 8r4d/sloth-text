@@ -18,6 +18,14 @@ const FADE_OUT: f64 = 0.8;
 /// How long the ring pulses.
 const PULSE: f64 = 0.9;
 
+/// The open document's (or folder's) own target, for the status bar.
+pub(super) struct DocumentGoal {
+    words: u32,
+    target: u32,
+    /// With a deadline: when, today's words in it, and today's share.
+    due: Option<(chrono::NaiveDate, u32, u32)>,
+}
+
 /// A moment being celebrated (the day's goal reached, a sprint done):
 /// since when, and what to say.
 pub(super) struct Celebration {
@@ -38,6 +46,59 @@ impl WriterApp {
         let (written, total) = self.today_and_total();
         let goals = self.project.as_ref().map(|p| p.manifest.goals.clone()).unwrap_or_default();
         (written, goals.today(total, written, stats::today()).filter(|&g| g > 0))
+    }
+
+    /// The selected document's (or folder's) target, if it has one: from
+    /// the inspector, or a folder's documents' added up. `words` is its
+    /// length now.
+    pub(super) fn document_goal(&mut self, words: u32) -> Option<DocumentGoal> {
+        let id = self.selected.clone()?;
+        let project = self.project.as_ref()?;
+        let meta = &project.node(&id)?.meta;
+        let target = meta.target_words.or_else(|| project.targets_inside(&id)).filter(|&t| t > 0)?;
+        let date = meta.deadline.as_deref().and_then(stats::parse_date);
+        let today = stats::today();
+        // Its words when first seen today, so the day's share holds steady.
+        let start = self.day_start_words.entry(id).or_insert((today, words));
+        if start.0 != today {
+            *start = (today, words);
+        }
+        let at_start = start.1;
+        let due = date.map(|d| (d, words.saturating_sub(at_start), crate::deadline::per_day(target, at_start, d, today)));
+        Some(DocumentGoal { words, target, due })
+    }
+
+    /// A small ring and "1,260 to go" beside the word count; with a
+    /// deadline, "85 / 252 today". Clicking shows the inspector.
+    pub(super) fn document_ring(&mut self, ui: &mut egui::Ui, goal: &DocumentGoal) {
+        let to_go = goal.target.saturating_sub(goal.words);
+        let (fraction, label, hint) = match goal.due {
+            _ if to_go == 0 => (1.0, "Target reached".to_owned(), format!("{} words, the target set in the inspector", thousands(goal.target))),
+            Some((date, today_words, share)) => {
+                let today = stats::today();
+                let label = if today_words >= share { "Done today".to_owned() } else { format!("{} / {} today", thousands(today_words), thousands(share)) };
+                let when = crate::deadline::written(date, today);
+                let soon = crate::deadline::how_soon(date, today);
+                let hint = format!("Due {when} ({soon}): {} words a day finishes it on time. {} to go to {}.", thousands(share), thousands(to_go), thousands(goal.target));
+                ((today_words as f32 / share.max(1) as f32).min(1.0), label, hint)
+            }
+            None => {
+                let hint = format!("{} of {} words: {} to go to the target set in the inspector. Give it a deadline there, and this shows what today needs.", thousands(goal.words), thousands(goal.target), thousands(to_go));
+                ((goal.words as f32 / goal.target as f32).min(1.0), format!("{} to go", thousands(to_go)), hint)
+            }
+        };
+        let size = 12.0;
+        let (rect, ring) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+        let visuals = ui.visuals();
+        let (accent, track) = (visuals.hyperlink_color, visuals.weak_text_color().gamma_multiply(0.35));
+        ring_shape(ui.painter(), rect.center(), size / 2.0 - 1.5, fraction, accent, track, 1.5);
+        if fraction >= 1.0 {
+            ui.painter().circle_filled(rect.center(), 1.5, accent);
+        }
+        let text = ui.add(egui::Button::new(RichText::new(label).small().weak()).frame(false));
+        if (ring | text).on_hover_text(hint).clicked() {
+            self.show_inspector = true;
+        }
     }
 
     /// The ring and "Today: 412 / 1,000", in the status bar. Clicking

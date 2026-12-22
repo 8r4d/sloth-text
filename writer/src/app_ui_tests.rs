@@ -4984,7 +4984,12 @@ fn slow_pages_asks_until_todays_words_are_written() {
     }
     harness.get_by_label("Slow Pages, 6 words to go today").click();
     harness.run_steps(3);
-    harness.event(egui::Event::Text("The river was high.".into()));
+    harness.event(egui::Event::Text("The river".into()));
+    harness.run_steps(2);
+    // Two minutes' thinking before the rest: writing time, for the log.
+    let typed = harness.state().slow_popup.as_ref().unwrap().last_typing.unwrap();
+    harness.state_mut().slow_popup.as_mut().unwrap().last_typing = Some(typed - 120.0);
+    harness.event(egui::Event::Text(" was high.".into()));
     harness.run_steps(2);
     assert_eq!(harness.state().slow_popup.as_ref().map(|p| p.text.clone()), Some("The river was high.".into()));
     harness.get_by_label("4 of 6 words today");
@@ -5006,6 +5011,10 @@ fn slow_pages_asks_until_todays_words_are_written() {
     let month = crate::slow_pages::find_month(&project, today).unwrap();
     let text = fs::read_to_string(project.file_path(&month).unwrap()).unwrap();
     assert_eq!(text, format!("{}\nThe river was high.\n", crate::slow_pages::day_heading(today)));
+    // Its words and time are Slow Pages' day, as Log Today from it sends.
+    let tally = crate::stats::Stats::load(&root);
+    assert_eq!((tally.written(today), tally.minutes(today)), (4, 2));
+    assert_eq!(harness.state().slow_seconds, 0, "added once");
     harness.get_by_label("Slow Pages, 4 of 6 words today").click();
     harness.run_steps(3);
     if let Ok(dir) = std::env::var("SHOT_DIR") {
@@ -5037,7 +5046,7 @@ fn slow_pages_is_a_card_in_the_card_file_and_its_draft_outlives_a_quit() {
     // Yesterday's words met the goal: a run of one so far.
     let root = dir.0.join("Slow Pages");
     let yesterday = crate::stats::today().pred_opt().unwrap();
-    crate::slow_pages::write_entry(&root, yesterday, "One two three.").unwrap();
+    crate::slow_pages::write_entry(&root, yesterday, "One two three.", 0).unwrap();
     harness.state_mut().slow_words = None;
     harness.run_steps(3);
     if let Ok(dir) = std::env::var("SHOT_DIR") {

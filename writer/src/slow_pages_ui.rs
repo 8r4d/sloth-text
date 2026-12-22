@@ -24,6 +24,8 @@ pub(super) struct SlowPopup {
     pub(super) text: String,
     /// Put the cursor in the text on the next frame.
     focus: bool,
+    /// The last keystroke, for the writing time (see stats.rs).
+    pub(super) last_typing: Option<f64>,
 }
 
 /// Where Slow Pages stands today, for its tile and its card.
@@ -117,7 +119,7 @@ impl WriterApp {
         }
         if self.slow_popup.is_none() {
             let text = self.slow_draft.take().unwrap_or_default();
-            self.slow_popup = Some(SlowPopup { text, focus: true });
+            self.slow_popup = Some(SlowPopup { text, focus: true, last_typing: None });
         }
     }
 
@@ -181,6 +183,12 @@ impl WriterApp {
                         .desired_rows(12)
                         .desired_width(f32::INFINITY),
                 );
+                // The time it takes counts as writing, for the Writing Log.
+                if field.changed() {
+                    let now = ui.input(|i| i.time);
+                    self.slow_seconds += stats::typing_gap(popup.last_typing, now);
+                    popup.last_typing = Some(now);
+                }
                 // Until it takes: a new window's first frame is only for sizing.
                 if popup.focus {
                     field.request_focus();
@@ -280,8 +288,11 @@ impl WriterApp {
         }
         let Some(popup) = self.slow_popup.as_ref() else { return };
         let today = stats::today();
-        match slow_pages::write_entry(&root, today, &popup.text) {
+        // The time it took goes in with the words, so Log Today from Slow
+        // Pages sends it.
+        match slow_pages::write_entry(&root, today, &popup.text, self.slow_seconds) {
             Ok(words) => {
+                self.slow_seconds = 0;
                 self.slow_popup = None;
                 self.slow_draft = None;
                 let goal = self.settings.slow_pages_goal.max(1);
@@ -399,7 +410,9 @@ pub(super) fn slow_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: egui::
     let visuals = ui.visuals().clone();
     let strong = visuals.strong_text_color().gamma_multiply(fade);
     let weak = visuals.weak_text_color().gamma_multiply(fade);
-    let inner = rect.shrink2(egui::vec2(22.0, 16.0));
+    // Drawn larger with the card file (see card_file_ui.rs).
+    let k = rect.height() / super::card_file_ui::CARD.y;
+    let inner = rect.shrink2(egui::vec2(22.0, 16.0) * k);
     let today = stats::today();
 
     let response = ui.interact(rect, id, egui::Sense::click());
@@ -412,31 +425,31 @@ pub(super) fn slow_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: egui::
     }
     response.context_menu(|ui| slow_menu(ui, status.set_up, &mut choice));
     if response.hovered() {
-        painter.rect_stroke(rect, 6.0, egui::Stroke::new(1.5, accent.gamma_multiply(0.8 * fade)), egui::StrokeKind::Inside);
+        painter.rect_stroke(rect, 6.0 * k, egui::Stroke::new(1.5, accent.gamma_multiply(0.8 * fade)), egui::StrokeKind::Inside);
     }
 
     // The index card's ruled line under the heading.
-    let rule = rect.top() + 58.0;
+    let rule = rect.top() + 58.0 * k;
     painter.line_segment([egui::pos2(rect.left() + 1.0, rule), egui::pos2(rect.right() - 1.0, rule)], egui::Stroke::new(1.0, accent.gamma_multiply(0.7 * fade)));
-    paint_calendar(ui, painter, egui::Rect::from_min_size(inner.left_top(), egui::vec2(36.0, 40.0)), today, accent, fade);
+    paint_calendar(ui, painter, egui::Rect::from_min_size(inner.left_top(), egui::vec2(36.0, 40.0) * k), today, accent, fade);
     let fit = |text: &str, size: f32, c: egui::Color32, width: f32| {
         let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), egui::FontId::proportional(size), c);
         job.wrap = egui::text::TextWrapping::truncate_at_width(width);
         ui.fonts_mut(|f| f.layout_job(job))
     };
-    let heading = fit(&today.format("%A, %-d %B").to_string(), 15.0, strong, inner.width() - 50.0);
-    painter.galley(egui::pos2(inner.left() + 48.0, inner.top() + 2.0), heading, strong);
+    let heading = fit(&today.format("%A, %-d %B").to_string(), 15.0 * k, strong, inner.width() - 50.0 * k);
+    painter.galley(egui::pos2(inner.left() + 48.0 * k, inner.top() + 2.0 * k), heading, strong);
     let beside = status.run().unwrap_or_else(|| "A little every day".to_owned());
-    let run = fit(&format!("{} {beside}", Kind::Journal.icon()), 11.5, weak, inner.width() - 50.0);
-    painter.galley(egui::pos2(inner.left() + 48.0, inner.top() + 22.0), run, weak);
+    let run = fit(&format!("{} {beside}", Kind::Journal.icon()), 11.5 * k, weak, inner.width() - 50.0 * k);
+    painter.galley(egui::pos2(inner.left() + 48.0 * k, inner.top() + 22.0 * k), run, weak);
 
-    let title = fit(status.title(), 24.0, strong, inner.width());
-    painter.galley(egui::pos2(inner.center().x - title.size().x / 2.0, rule + 18.0), title, strong);
-    let detail = fit(&status.detail(), 12.5, weak, inner.width());
-    let y = rule + 58.0;
+    let title = fit(status.title(), 24.0 * k, strong, inner.width());
+    painter.galley(egui::pos2(inner.center().x - title.size().x / 2.0, rule + 18.0 * k), title, strong);
+    let detail = fit(&status.detail(), 12.5 * k, weak, inner.width());
+    let y = rule + 58.0 * k;
     painter.galley(egui::pos2(inner.center().x - detail.size().x / 2.0, y), detail, weak);
     if status.set_up {
-        let bar = egui::Rect::from_min_size(egui::pos2(inner.left() + 60.0, y + 24.0), egui::vec2(inner.width() - 120.0, 2.0));
+        let bar = egui::Rect::from_min_size(egui::pos2(inner.left() + 60.0 * k, y + 24.0 * k), egui::vec2(inner.width() - 120.0 * k, 2.0 * k));
         progress(painter, bar, status, accent, fade);
     }
     choice

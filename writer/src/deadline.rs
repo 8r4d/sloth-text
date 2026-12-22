@@ -209,6 +209,14 @@ pub fn urgency(date: NaiveDate, today: NaiveDate) -> Urgency {
     }
 }
 
+/// Words a day to reach `target` by `date`, counting today: from the
+/// words there were when the day began, so the figure holds steady while
+/// you write. Due today, or overdue: all of what's left.
+pub fn per_day(target: u32, at_start: u32, date: NaiveDate, today: NaiveDate) -> u32 {
+    let days_left = ((date - today).num_days() + 1).max(1) as u32;
+    target.saturating_sub(at_start).div_ceil(days_left)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,5 +262,15 @@ mod tests {
         assert_eq!(said, ["due today", "due tomorrow", "in 5 days", "in 4 weeks", "in 4 months", "1 day overdue", "10 days overdue"]);
         assert_eq!(written(day("2026-12-15"), today), "Tue 15 Dec");
         assert_eq!(written(day("2027-01-15"), today), "Fri 15 Jan 2027");
+    }
+
+    #[test]
+    fn a_days_share_of_a_documents_target() {
+        let today = day("2026-12-22");
+        // 2,500 words, 1,240 written, due in four days (five, counting today).
+        assert_eq!(per_day(2_500, 1_240, day("2026-12-26"), today), 252);
+        assert_eq!(per_day(2_500, 1_240, today, today), 1_260, "due today: all of it");
+        assert_eq!(per_day(2_500, 1_240, day("2026-12-20"), today), 1_260, "overdue: all of it");
+        assert_eq!(per_day(2_500, 3_000, day("2026-12-26"), today), 0, "already there");
     }
 }
