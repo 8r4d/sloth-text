@@ -1929,6 +1929,8 @@ impl eframe::App for SlothApp {
     /// window is minimized or hidden, eframe skips that frame (and only calls
     /// this), so ask for it anyway or the other windows would freeze.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // This Month's theme follows the calendar.
+        crate::theme::keep_current(self.settings.theme, ctx);
         let main_out_of_sight = ctx.input(|i| {
             let v = i.viewport();
             v.minimized == Some(true) || v.visible() == Some(false)

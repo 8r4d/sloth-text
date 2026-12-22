@@ -10,7 +10,7 @@ On the start screen:
 - **New Short Story…** makes one ready for a single story: its target length, a deadline if it has one, and Characters and Threads waiting. See [Short Stories](short-stories).
 - **Open Project…** opens one you have, and **Import from Scrivener…** makes a Writer project from a Scrivener 3 one (which isn't changed).
 
-Your recent projects sit in the middle: tiles, or cards in the **Card File** if you'd rather flip through them A to Z (switch between the two in the bottom-left corner). The Card File grows with the window: make it bigger and the cards follow. The buttons run along the bottom, faint until you move the pointer near them. A document with a [deadline](deadlines), and [Slow Pages](slow-pages) until today's words are written, come first.
+Your recent projects sit in the middle: tiles, or cards in the **Card File** if you'd rather flip through them A to Z (switch between the two in the bottom-left corner). The Card File grows with the window: make it bigger and the cards follow. The sprig on each tile and on the front card is [Moss](moss): a few words for that project without opening it. The buttons run along the bottom, faint until you move the pointer near them. A document with a [deadline](deadlines), and [Slow Pages](slow-pages) until today's words are written, come first.
 
 ## The parts of a project
 
@@ -24,6 +24,10 @@ Your recent projects sit in the middle: tiles, or cards in the **Card File** if 
 The text is plain Markdown, shown as it reads: `*italics*`, `**bold**`, `#` headings and a line with only `#` for a scene break. Two hyphens make an em dash. See [Writing](writing) for notes to yourself, comments and links.
 
 > Everything saves by itself as you go. ⌘5 takes a snapshot of a document to come back to.
+
+## Colours
+
+Pick a theme in **App Settings → Appearance → Theme**: Match System, light ones, dark ones, and **Seasonal**, one for each month, from January Frost to December Pine. Choose **This Month** and it changes by itself when the month does. Your theme's colours go to the [web helper](web-helper) too.
 
 ## Finding your way around
 

@@ -1009,7 +1009,7 @@ fn recent_projects_are_listed_and_reopen() {
     harness.run_steps(2);
     assert_eq!(harness.state().recent.len(), 2);
 
-    harness.get_by_label_contains("Alpha").click();
+    harness.get_by_label_contains("Alpha,").click();
     harness.run_steps(3);
     assert_eq!(harness.state().project.as_ref().unwrap().title(), "Alpha");
     assert_eq!(harness.state().recent[0], dir.0.join("Alpha"));
@@ -1040,6 +1040,25 @@ fn start_screen_sizes() {
             harness.run_steps(30);
             harness.render().unwrap().save(format!("{shots}/start-{name}-{w}x{h}.png")).unwrap();
         }
+    }
+}
+
+/// Not a check: a document open in each month's theme, for a person to
+/// look at. `SHOT_DIR=/some/dir cargo test seasonal_themes -- --ignored`
+#[test]
+#[ignore]
+fn seasonal_themes() {
+    let Ok(shots) = std::env::var("SHOT_DIR") else { return };
+    let dir = TempDir::new("seasonal");
+    let text = "# The Ferry\n\nRain again on the bay. Mara counted the lamps along the quay, *one, two, three*, and lost her place.\n\n\"You're late,\" said the ferryman.\n\nShe had been late all winter.\n";
+    let mut harness = harness(project(&dir, text));
+    harness.set_size(egui::vec2(1000.0, 600.0));
+    let ctx = harness.ctx.clone();
+    for (n, &theme) in sloth_core::theme::SEASONAL.iter().enumerate() {
+        harness.state_mut().settings.theme = theme;
+        harness.state_mut().apply_settings(&ctx);
+        harness.run_steps(3);
+        harness.render().unwrap().save(format!("{shots}/month-{:02}.png", n + 1)).unwrap();
     }
 }
 
@@ -5029,6 +5048,51 @@ fn slow_pages_asks_until_todays_words_are_written() {
     assert!(harness.query_by_label_contains("Slow Pages, ").is_none());
     let text = fs::read_to_string(project.file_path(&month).unwrap()).unwrap();
     assert!(text.ends_with("The river was high.\n\nFog lifting.\n"), "{text}");
+}
+
+#[test]
+fn moss_takes_a_few_words_for_a_project_from_the_start_screen() {
+    let dir = TempDir::new("moss");
+    let mut harness = harness(project(&dir, "Chapter one."));
+    let root = harness.state().project.as_ref().unwrap().root.clone();
+    let title = harness.state().project.as_ref().unwrap().title().to_owned();
+    harness.state_mut().close_project();
+    harness.run_steps(3);
+
+    // The sprig on the tile opens Moss for that project.
+    harness.get_by_label(&format!("Moss for {title}")).click();
+    harness.run_steps(3);
+    harness.event(egui::Event::Text("The ferry".into()));
+    harness.run_steps(2);
+    // A minute's thinking before the rest: writing time, for the log.
+    let typed = harness.state().moss_popup.as_ref().unwrap().last_typing.unwrap();
+    harness.state_mut().moss_popup.as_mut().unwrap().last_typing = Some(typed - 60.0);
+    harness.event(egui::Event::Text(", but at night.".into()));
+    harness.run_steps(2);
+    harness.get_by_label("5 words");
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/moss.png")).unwrap();
+    }
+
+    // Later: put away for this project, and back when it's opened again.
+    harness.get_by_label("Later").click();
+    harness.run_steps(3);
+    assert!(harness.state().moss_popup.is_none());
+    assert_eq!(harness.state().moss_drafts_to_keep().get(&root).map(String::as_str), Some("The ferry, but at night."));
+    harness.get_by_label(&format!("Moss for {title}")).click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().moss_popup.as_ref().unwrap().text, "The ferry, but at night.");
+
+    harness.get_by_label("Done").click();
+    harness.run_steps(3);
+    assert!(harness.state().moss_popup.is_none());
+    assert!(harness.state().moss_drafts_to_keep().is_empty());
+    let project = Project::open(&root).unwrap();
+    let moss = project.moss().expect("made");
+    assert_eq!(project.role_of(&moss.id), Some(crate::project::Role::Notes));
+    let text = fs::read_to_string(project.file_path(&moss.id).unwrap()).unwrap();
+    assert!(text.starts_with("## ") && text.ends_with("\n\nThe ferry, but at night.\n"), "{text}");
+    assert_eq!(crate::stats::Stats::load(&root).minutes(crate::stats::today()), 1);
 }
 
 #[test]

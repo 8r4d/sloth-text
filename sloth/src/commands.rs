@@ -208,7 +208,7 @@ const FIND_MENU: &[MenuEntry] = &[
     Item(Command::FindInTabs),
 ];
 
-/// Match System, then the light themes, then the dark ones (as
+/// Match System, then the light themes, the dark ones, and the months (as
 /// `theme::ALL` has them; a test checks none is missing).
 const THEME_MENU: &[MenuEntry] = &[
     Item(Command::SetTheme(ThemeChoice::System)),
@@ -247,6 +247,27 @@ const THEME_MENU: &[MenuEntry] = &[
     Item(Command::SetTheme(ThemeChoice::EverforestDark)),
     Item(Command::SetTheme(ThemeChoice::Monokai)),
     Item(Command::SetTheme(ThemeChoice::HighContrastDark)),
+    Separator,
+    Submenu("Seasonal", SEASONAL_MENU),
+];
+
+/// This Month (whichever it is), then a theme for each month, January to
+/// December.
+const SEASONAL_MENU: &[MenuEntry] = &[
+    Item(Command::SetTheme(ThemeChoice::ThisMonth)),
+    Separator,
+    Item(Command::SetTheme(ThemeChoice::January)),
+    Item(Command::SetTheme(ThemeChoice::February)),
+    Item(Command::SetTheme(ThemeChoice::March)),
+    Item(Command::SetTheme(ThemeChoice::April)),
+    Item(Command::SetTheme(ThemeChoice::May)),
+    Item(Command::SetTheme(ThemeChoice::June)),
+    Item(Command::SetTheme(ThemeChoice::July)),
+    Item(Command::SetTheme(ThemeChoice::August)),
+    Item(Command::SetTheme(ThemeChoice::September)),
+    Item(Command::SetTheme(ThemeChoice::October)),
+    Item(Command::SetTheme(ThemeChoice::November)),
+    Item(Command::SetTheme(ThemeChoice::December)),
 ];
 
 /// Every command, in menu order.

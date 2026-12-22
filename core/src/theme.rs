@@ -2,7 +2,8 @@
 //!
 //! Each theme is a small `Palette`; `Palette::visuals` turns it into egui's
 //! styling. To add a theme: add a variant to `ThemeChoice`, list it in `ALL`
-//! (with the light or the dark ones), and give it a label and a palette. It
+//! (with the light or the dark ones, or the seasonal ones at the end), and
+//! give it a label and a palette. It
 //! then shows up in both apps' Settings (see `picker`); in Sloth's View →
 //! Theme menu too, once it's added to that list (sloth/src/commands.rs).
 //! The tests check every palette's text can be read on its background.
@@ -61,9 +62,37 @@ pub enum ThemeChoice {
     EverforestDark,
     Monokai,
     HighContrastDark,
+    /// Whichever month it is: January Frost in January, and so on.
+    ThisMonth,
+    // Seasonal: one for each month (see `SEASONAL`).
+    /// Snow light: slate ink on frosted white, ice blue.
+    January,
+    /// By the fire: warm ivory on wine-dark, a rose red.
+    February,
+    /// First shoots: moss ink on pale sage, new green.
+    March,
+    /// Rain on the window: indigo ink on soft grey-lilac.
+    April,
+    /// Cherry blossom: plum ink on petal white, a deep pink.
+    May,
+    /// Long grass: leaf ink on buttercup cream.
+    June,
+    /// Sand and sea: deep teal on warm sand.
+    July,
+    /// Late summer evening: peach light on violet dusk.
+    August,
+    /// Apples in the grass: bark brown on cream, apple red.
+    September,
+    /// Harvest night: parchment on dark loam, pumpkin orange.
+    October,
+    /// Rain and fallen leaves: pale grey on slate, old brass.
+    November,
+    /// Evergreen by candlelight: ivory on deep pine, gold.
+    December,
 }
 
-/// Every theme: Match System, then the light ones, then the dark ones.
+/// Every theme: Match System, then the light ones, then the dark ones,
+/// then This Month and the seasonal ones, a month each.
 pub const ALL: &[ThemeChoice] = &[
     ThemeChoice::System,
     ThemeChoice::Light,
@@ -99,7 +128,23 @@ pub const ALL: &[ThemeChoice] = &[
     ThemeChoice::EverforestDark,
     ThemeChoice::Monokai,
     ThemeChoice::HighContrastDark,
+    ThemeChoice::ThisMonth,
+    ThemeChoice::January,
+    ThemeChoice::February,
+    ThemeChoice::March,
+    ThemeChoice::April,
+    ThemeChoice::May,
+    ThemeChoice::June,
+    ThemeChoice::July,
+    ThemeChoice::August,
+    ThemeChoice::September,
+    ThemeChoice::October,
+    ThemeChoice::November,
+    ThemeChoice::December,
 ];
+
+/// The seasonal themes, January to December, after the light and dark ones.
+pub const SEASONAL: &[ThemeChoice] = ALL.split_at(ALL.len() - 12).1;
 
 impl ThemeChoice {
     pub fn label(self) -> &'static str {
@@ -138,11 +183,34 @@ impl ThemeChoice {
             ThemeChoice::EverforestDark => "Everforest Dark",
             ThemeChoice::Monokai => "Monokai",
             ThemeChoice::HighContrastDark => "High Contrast Dark",
+            ThemeChoice::ThisMonth => "This Month",
+            ThemeChoice::January => "January Frost",
+            ThemeChoice::February => "February Hearth",
+            ThemeChoice::March => "March Thaw",
+            ThemeChoice::April => "April Showers",
+            ThemeChoice::May => "May Blossom",
+            ThemeChoice::June => "June Meadow",
+            ThemeChoice::July => "July Seaside",
+            ThemeChoice::August => "August Dusk",
+            ThemeChoice::September => "September Orchard",
+            ThemeChoice::October => "October Harvest",
+            ThemeChoice::November => "November Rain",
+            ThemeChoice::December => "December Pine",
         }
     }
 
     /// One of the two Severance themes, which bring the office touches
     /// that are only looks (the start screen's emblem, say).
+    /// One of the months' themes (see `SEASONAL`), or This Month.
+    pub fn is_seasonal(self) -> bool {
+        self == ThemeChoice::ThisMonth || SEASONAL.contains(&self)
+    }
+
+    /// The theme in use: This Month's is the month's own.
+    pub fn current(self) -> ThemeChoice {
+        if self == ThemeChoice::ThisMonth { this_month() } else { self }
+    }
+
     pub fn is_severance(self) -> bool {
         matches!(self, ThemeChoice::Severance | ThemeChoice::SeveranceLight)
     }
@@ -177,6 +245,7 @@ impl ThemeChoice {
     fn palette(self) -> Option<Palette> {
         Some(match self {
             ThemeChoice::System => return None,
+            ThemeChoice::ThisMonth => return this_month().palette(),
             ThemeChoice::Light => LIGHT,
             ThemeChoice::Dark => DARK,
             ThemeChoice::SolarizedLight => Palette {
@@ -737,6 +806,18 @@ impl ThemeChoice {
                     type_: hex(0x4ec9b0),
                 },
             },
+            ThemeChoice::January => seasonal(false, [0xf4f7fa, 0xe6ecf2, 0x263646, 0x8796a6, 0xcdd7e1, 0x3a6d9e, 0xd2e1ef]),
+            ThemeChoice::February => seasonal(true, [0x261a1d, 0x1f1517, 0xecdad6, 0x8f7376, 0x412e32, 0xe5788a, 0x4c2c35]),
+            ThemeChoice::March => seasonal(false, [0xf3f5ee, 0xe5e9dc, 0x2f3b29, 0x8c9783, 0xd2d8c6, 0x4a8436, 0xd6e5c5]),
+            ThemeChoice::April => seasonal(false, [0xf2f3f8, 0xe3e5ef, 0x333852, 0x8b8ea6, 0xcfd2e2, 0x5561ab, 0xd5d9ef]),
+            ThemeChoice::May => seasonal(false, [0xfdf6f8, 0xf5e6eb, 0x3d2c36, 0xa08d97, 0xe6d0d8, 0xbb4a74, 0xf2d1de]),
+            ThemeChoice::June => seasonal(false, [0xf8f8ec, 0xeef0da, 0x2d3820, 0x91987a, 0xdcdfc2, 0x5a7a16, 0xe1e8bf]),
+            ThemeChoice::July => seasonal(false, [0xfbf7ee, 0xf0e8d6, 0x21404a, 0x989280, 0xe0d6bf, 0x1c7c97, 0xcde5eb]),
+            ThemeChoice::August => seasonal(true, [0x2a2233, 0x231c2b, 0xebdfd2, 0x87788f, 0x40354b, 0xf2a463, 0x4e3b57]),
+            ThemeChoice::September => seasonal(false, [0xfaf5ec, 0xefe5d3, 0x3b2c20, 0x9e8d7a, 0xe0d2bb, 0xb3432a, 0xeed5c1]),
+            ThemeChoice::October => seasonal(true, [0x221b16, 0x1b1511, 0xeddcc7, 0x87745f, 0x3b2f26, 0xea873d, 0x4b3423]),
+            ThemeChoice::November => seasonal(true, [0x22262a, 0x1c1f22, 0xd8dad6, 0x737b81, 0x373c41, 0xc2a46e, 0x3a4249]),
+            ThemeChoice::December => seasonal(true, [0x15211c, 0x111a16, 0xe7e3d4, 0x718578, 0x2b3b33, 0xdcb45d, 0x2f4a3d]),
         })
     }
 
@@ -898,6 +979,62 @@ impl Palette {
     }
 }
 
+/// A month's palette from its colours: page, bars, text, muted, border,
+/// accent, selection. Code is coloured from them too: the accent for
+/// keywords, the rest the month's text leaning toward a few steady hues.
+fn seasonal(dark: bool, [bg, chrome, text, muted, border, accent, selection]: [u32; 7]) -> Palette {
+    let (text, accent) = (hex(text), hex(accent));
+    let hues: [u32; 4] = if dark { [0x9fd39a, 0xe6b673, 0x8fbbe6, 0xd6a0d8] } else { [0x2f7a3a, 0x9a5a12, 0x24609a, 0x7a3f86] };
+    let lean = |h: u32| hex(h).lerp_to_gamma(text, 0.25);
+    Palette {
+        dark,
+        editor_bg: hex(bg),
+        chrome_bg: hex(chrome),
+        text,
+        muted: hex(muted),
+        border: hex(border),
+        accent,
+        selection: hex(selection),
+        syntax: SyntaxColors {
+            comment: hex(muted).lerp_to_gamma(text, 0.25),
+            keyword: accent,
+            string: lean(hues[0]),
+            number: lean(hues[1]),
+            function: lean(hues[2]),
+            type_: lean(hues[3]),
+        },
+    }
+}
+
+/// This month's seasonal theme.
+pub fn this_month() -> ThemeChoice {
+    month_theme(chrono::Datelike::month0(&chrono::Local::now()) as usize)
+}
+
+/// The seasonal theme for a month (0 is January).
+fn month_theme(month0: usize) -> ThemeChoice {
+    SEASONAL[month0 % 12]
+}
+
+/// With This Month chosen, put the new month's theme on when the month
+/// turns while the app's open: looked at once a minute, from each frame.
+pub fn keep_current(choice: ThemeChoice, ctx: &egui::Context) {
+    if choice != ThemeChoice::ThisMonth {
+        return;
+    }
+    let id = egui::Id::unique("this-month-theme");
+    let now = ctx.input(|i| i.time);
+    let (checked, shown) = ctx.data(|d| d.get_temp::<(f64, ThemeChoice)>(id)).unwrap_or((f64::NEG_INFINITY, ThemeChoice::ThisMonth));
+    if now - checked < 60.0 {
+        return;
+    }
+    let month = this_month();
+    if shown != month && shown != ThemeChoice::ThisMonth {
+        month.apply(ctx);
+    }
+    ctx.data_mut(|d| d.insert_temp(id, (now, month)));
+}
+
 const fn hex(rgb: u32) -> Color32 {
     Color32::from_rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
@@ -964,7 +1101,7 @@ fn contrast(a: Color32, b: Color32) -> f32 {
 }
 
 /// The theme menu for a Settings window: Match System, then the light
-/// themes and the dark ones under headings. Returns whether it changed.
+/// themes, the dark ones and the seasonal ones under headings. Returns whether it changed.
 pub fn picker(ui: &mut egui::Ui, id_salt: &str, choice: &mut ThemeChoice, width: f32) -> bool {
     let mut changed = false;
     egui::ComboBox::from_id_salt(id_salt).selected_text(choice.label()).width(width).height(520.0).show_ui(ui, |ui| {
@@ -972,9 +1109,16 @@ pub fn picker(ui: &mut egui::Ui, id_salt: &str, choice: &mut ThemeChoice, width:
         for (heading, dark) in [("Light", false), ("Dark", true)] {
             ui.add_space(4.0);
             ui.label(egui::RichText::new(heading).small().weak());
-            for &t in ALL.iter().filter(|t| t.is_dark() == Some(dark)) {
+            for &t in ALL.iter().filter(|t| t.is_dark() == Some(dark) && !t.is_seasonal()) {
                 changed |= ui.selectable_value(choice, t, t.label()).changed();
             }
+        }
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("Seasonal").small().weak());
+        let now = format!("This Month ({})", this_month().label());
+        changed |= ui.selectable_value(choice, ThemeChoice::ThisMonth, now).on_hover_text("Changes with the month, by itself").changed();
+        for &t in SEASONAL {
+            changed |= ui.selectable_value(choice, t, t.label()).changed();
         }
     });
     changed
@@ -1013,9 +1157,16 @@ mod tests {
         for &t in ALL {
             assert_eq!(ThemeChoice::from_key(&t.key()), Some(t));
         }
-        // Light ones first, then dark.
-        let dark: Vec<bool> = ALL.iter().filter_map(|t| t.is_dark()).collect();
+        // Light ones first, then dark, then the months.
+        let dark: Vec<bool> = ALL.iter().filter(|t| !t.is_seasonal()).filter_map(|t| t.is_dark()).collect();
         assert!(dark.windows(2).all(|w| w[0] <= w[1]), "grouped: light, then dark");
+        assert_eq!(SEASONAL.len(), 12);
+        assert!(SEASONAL[0] == ThemeChoice::January && SEASONAL[11] == ThemeChoice::December, "January to December");
+        assert!(SEASONAL.iter().all(|t| t.label().starts_with(&format!("{t:?} "))), "each named for its month");
+        assert_eq!(month_theme(0), ThemeChoice::January);
+        assert_eq!(month_theme(11), ThemeChoice::December);
+        assert!(SEASONAL.contains(&ThemeChoice::ThisMonth.current()) && ThemeChoice::ThisMonth.is_dark() == ThemeChoice::ThisMonth.current().is_dark());
+        assert_eq!(ThemeChoice::Nord.current(), ThemeChoice::Nord);
     }
 
     #[test]

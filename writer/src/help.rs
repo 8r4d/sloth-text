@@ -51,6 +51,7 @@ pub const TOPICS: &[Topic] = &[
     topic!("reckoner", "The Reckoner", "Story Tools"),
     topic!("lore", "The Lore", "Story Tools"),
     topic!("slow-pages", "Slow Pages", "Every Day"),
+    topic!("moss", "Moss", "Every Day"),
     topic!("goals", "Goals, Statistics and Sprints", "Every Day"),
     topic!("deadlines", "Deadlines", "Every Day"),
     topic!("web-helper", "The Web Helper", "Syncing and the Web"),

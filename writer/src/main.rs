@@ -29,6 +29,7 @@ mod keychain;
 mod lock;
 mod lore;
 mod merge;
+mod moss;
 mod places;
 mod presence;
 mod plot;

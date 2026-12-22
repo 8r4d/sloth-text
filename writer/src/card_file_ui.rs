@@ -400,6 +400,14 @@ fn front_card(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, id: egui::
         choice = Some(TileChoice::Open);
     }
     response.context_menu(|ui| project_menu(ui, card.available, card.kind, &mut choice));
+    // Moss: a sprig in the bottom-right corner, once the card's in front.
+    if card.available && fade > 0.9 {
+        let size = 26.0 * k;
+        let at = Rect::from_min_size(rect.right_bottom() - vec2(size + 12.0 * k, size + 10.0 * k), Vec2::splat(size));
+        if super::moss_ui::sprig(ui, at, ui.rect_contains_pointer(rect), &card.title) {
+            choice = Some(TileChoice::Moss);
+        }
+    }
     choice
 }
 

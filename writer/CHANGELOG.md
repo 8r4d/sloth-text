@@ -2,6 +2,17 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.36.0
+
+Moss: a few words for a project, without opening it.
+
+- Every project's tile on the start screen has a small sprig in its corner, and so does the front card in the Card File (or right-click → Moss…). It opens a quiet box headed with the project's name: no blank page, just a few words.
+- Done (⌘Return) adds them to a document called Moss in the project's Notes, made the first time, each lot under the date and time. Later keeps them for that project until you're back, through quitting too.
+- The time spent writing in it counts toward the project's writing time, for Log Today.
+- A new page in the Guide: Moss.
+
+Seasonal themes: one for each month, in their own group after the light and dark ones (App Settings → Appearance → Theme). January Frost, February Hearth, March Thaw, April Showers, May Blossom, June Meadow, July Seaside, August Dusk, September Orchard, October Harvest, November Rain and December Pine; light or dark to suit the month. Or This Month, which changes by itself as the months go by. On the web helper too. In the Guide: Getting Started → Colours.
+
 ## 2.35.0
 
 A document's own goal, in the status bar.

@@ -10,6 +10,8 @@ spellbook = "0.4.2"
 # Formatted (HTML) copies; egui only puts plain text on the clipboard.
 arboard = { version = "3.7", default-features = false }
 chardetng = "1.0.0"
+# Which month it is, for the This Month theme.
+chrono = "0.4.45"
 eframe = { version = "0.37.0", features = ["persistence"] }
 encoding_rs = "0.8.44"
 fontique = { version = "0.11.1", default-features = false, features = ["system"] }

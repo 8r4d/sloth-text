@@ -173,6 +173,8 @@ pub(super) enum TileChoice {
     SlowPages,
     /// Slow Pages' part of App Settings.
     SlowSettings,
+    /// A few words for the project, in its Moss, without opening it.
+    Moss,
 }
 
 /// A document that's due, from one of the recent projects.
@@ -333,7 +335,8 @@ fn recent_tile(ui: &mut egui::Ui, root: &Path, facts: Option<&TileFacts>) -> Opt
         painter.text(inner.left_top(), egui::Align2::LEFT_TOP, kind.icon(), egui::FontId::proportional(30.0), color.gamma_multiply(fade));
         let line = |text: &str, size: f32, text_color: egui::Color32| {
             let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), egui::FontId::proportional(size), text_color);
-            job.wrap = egui::text::TextWrapping::truncate_at_width(inner.width());
+            // Short of the Moss sprig in the corner.
+            job.wrap = egui::text::TextWrapping::truncate_at_width(inner.width() - 26.0);
             ui.fonts_mut(|f| f.layout_job(job))
         };
         let strong = ui.visuals().strong_text_color().gamma_multiply(fade);
@@ -368,6 +371,15 @@ fn recent_tile(ui: &mut egui::Ui, root: &Path, facts: Option<&TileFacts>) -> Opt
         }
     }
 
+    // Moss: a sprig in the bottom-right corner, for a few words.
+    if available {
+        let at = egui::Rect::from_min_size(rect.right_bottom() - egui::vec2(34.0, 34.0), egui::vec2(26.0, 26.0));
+        let lit = ui.rect_contains_pointer(rect);
+        if super::moss_ui::sprig(ui, at, lit, &name) {
+            choice = Some(TileChoice::Moss);
+        }
+    }
+
     // A project that's gone can't be opened, but can be taken off the list.
     if !available {
         let button = egui::Rect::from_min_size(rect.right_top() + egui::vec2(-70.0, 10.0), egui::vec2(60.0, 20.0));
@@ -378,10 +390,14 @@ fn recent_tile(ui: &mut egui::Ui, root: &Path, facts: Option<&TileFacts>) -> Opt
     choice
 }
 
-/// A recent project's right-click menu: change its icon, or take it off
-/// the list.
+/// A recent project's right-click menu: Moss, change its icon, or take
+/// it off the list.
 pub(super) fn project_menu(ui: &mut egui::Ui, available: bool, kind: Kind, choice: &mut Option<TileChoice>) {
     if available {
+        if ui.button(format!("{} Moss\u{2026}", crate::icons::SPRIG)).on_hover_text("A few words for this project, without opening it").clicked() {
+            *choice = Some(TileChoice::Moss);
+            ui.close();
+        }
         ui.menu_button("Icon", |ui| {
             if let Some(picked) = kind_picker(ui, "tile-kind", kind) {
                 *choice = Some(TileChoice::Kind(picked));
@@ -437,6 +453,7 @@ impl WriterApp {
         let mut open = None;
         let mut forget = None;
         let mut new_kind = None;
+        let mut moss = None;
         let gap = 10.0;
         // Today's Slow Pages and documents that are due first, soonest
         // first, as tiles of their own.
@@ -483,6 +500,7 @@ impl WriterApp {
                         Some(TileChoice::Open) => open = Some(root.clone()),
                         Some(TileChoice::Forget) => forget = Some(root.clone()),
                         Some(TileChoice::Kind(kind)) => new_kind = Some((root.clone(), kind)),
+                        Some(TileChoice::Moss) => moss = Some(root.clone()),
                         Some(TileChoice::Focus(_) | TileChoice::ClearDeadline(_) | TileChoice::SlowPages | TileChoice::SlowSettings) | None => {}
                     }
                 }
@@ -493,7 +511,7 @@ impl WriterApp {
             (Some(root), _, _) => Some((root, TileChoice::Open)),
             (_, Some(root), _) => Some((root, TileChoice::Forget)),
             (_, _, Some((root, kind))) => Some((root, TileChoice::Kind(kind))),
-            _ => due_choice,
+            _ => moss.map(|root| (root, TileChoice::Moss)).or(due_choice),
         };
         self.act_on(ui.ctx(), choice);
     }
@@ -559,6 +577,7 @@ impl WriterApp {
             Some((root, TileChoice::Open)) => self.take_elevator(ctx, Trip::Open(root)),
             Some((_, TileChoice::SlowPages)) => self.open_slow_pages(),
             Some((_, TileChoice::SlowSettings)) => self.settings_open = true,
+            Some((root, TileChoice::Moss)) => self.open_moss(root),
             None => {}
         }
     }

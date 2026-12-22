@@ -607,6 +607,10 @@ pub struct Manifest {
     /// glossary.rs), made on first Add to Glossary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glossary: Option<String>,
+    /// Moss: the document jotted in from the start screen (see moss.rs),
+    /// made on first use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moss: Option<String>,
     /// New documents and folders go at the top of their folder, newest
     /// first, rather than in order after what's selected.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -908,6 +912,7 @@ impl Project {
                 kind: Kind::default(),
                 notepad: None,
                 glossary: None,
+                moss: None,
                 new_at_top: false,
                 card_size: CardSize::default(),
                 whole_sync: false,
@@ -1935,6 +1940,32 @@ impl Project {
         let path = self.file_path(&id).ok_or_else(|| io::Error::other("no file"))?;
         sloth_core::document::write_atomically(&path, text.as_bytes())?;
         self.set_notepad(Some(&id));
+        self.save()?;
+        Ok(id)
+    }
+
+    /// Moss, if there is one: a document outside the Trash. (Or, if the
+    /// project file lost track of it, "Moss" in Notes.)
+    pub fn moss(&self) -> Option<&Node> {
+        let usable = |n: &&Node| n.is_document() && self.role_of(&n.id) != Some(Role::Trash);
+        if let Some(node) = self.manifest.moss.as_deref().and_then(|id| self.node(id)).filter(usable) {
+            return Some(node);
+        }
+        self.node(Role::Notes.folder())?.children.iter().find(|n| n.is_document() && n.title == "Moss")
+    }
+
+    /// Moss, made if there isn't one: "Moss" in Notes. Returns its id.
+    pub fn make_moss(&mut self) -> io::Result<String> {
+        if let Some(node) = self.moss() {
+            let id = node.id.clone();
+            if self.manifest.moss.as_deref() != Some(id.as_str()) {
+                self.manifest.moss = Some(id.clone());
+                self.save()?;
+            }
+            return Ok(id);
+        }
+        let id = self.add_document(&Place::Into(Role::Notes.folder().to_owned()), "Moss")?;
+        self.manifest.moss = Some(id.clone());
         self.save()?;
         Ok(id)
     }

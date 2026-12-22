@@ -71,6 +71,8 @@ mod references_ui;
 mod repetition_ui;
 #[path = "slothenings_ui.rs"]
 mod slothenings_ui;
+#[path = "moss_ui.rs"]
+mod moss_ui;
 #[path = "slow_pages_ui.rs"]
 mod slow_pages_ui;
 #[path = "story_kit_ui.rs"]
@@ -232,6 +234,9 @@ pub struct WriterApp {
     slow_web_at: Option<f64>,
     slow_web_soon: bool,
     slow_popup: Option<slow_pages_ui::SlowPopup>,
+    /// Moss's window, open for a project (see moss_ui.rs).
+    moss_popup: Option<moss_ui::MossPopup>,
+    moss_drafts: moss_ui::MossDrafts,
     /// ⌘D's popup, while a discovery note's being jotted, and whether the
     /// Discoveries window is open (see discoveries_ui.rs).
     discovery: Option<discoveries_ui::DiscoveryPopup>,
@@ -559,6 +564,11 @@ impl WriterApp {
             slow_web_at: None,
             slow_web_soon: false,
             slow_popup: None,
+            moss_popup: None,
+            moss_drafts: moss_ui::MossDrafts {
+                text: cc.storage.and_then(|s| eframe::get_value(s, moss_ui::DRAFTS_KEY)).unwrap_or_default(),
+                ..Default::default()
+            },
             discovery: None,
             show_discoveries: false,
             gathering: None,
@@ -2431,6 +2441,8 @@ impl WriterApp {
 impl eframe::App for WriterApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        // This Month's theme follows the calendar.
+        sloth_core::theme::keep_current(self.settings.theme, &ctx);
         if ctx.input(|i| i.viewport().close_requested()) && !self.before_close() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
@@ -2467,6 +2479,7 @@ impl eframe::App for WriterApp {
         if self.project.is_none() {
             self.start_screen(ui);
             self.slow_pages_popup(&ctx);
+            self.moss_window(&ctx);
             self.story_kit_window(&ctx);
             self.settings_window(&ctx);
             self.help_window(&ctx);
@@ -2561,6 +2574,8 @@ impl eframe::App for WriterApp {
         // Slow Pages words not yet added, in the popup or put away: kept for next time.
         let draft = self.slow_popup.as_ref().map(|p| &p.text).or(self.slow_draft.as_ref()).cloned().unwrap_or_default();
         eframe::set_value(storage, slow_pages_ui::DRAFT_KEY, &draft);
+        // …and Moss's, for each project.
+        eframe::set_value(storage, moss_ui::DRAFTS_KEY, &self.moss_drafts_to_keep());
     }
 }
 

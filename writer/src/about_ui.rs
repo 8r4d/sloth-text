@@ -216,6 +216,9 @@ impl WriterApp {
         if self.slow_popup.is_some() {
             return "slow-pages";
         }
+        if self.moss_popup.is_some() {
+            return "moss";
+        }
         if self.story_kit.is_some() {
             return "short-stories";
         }

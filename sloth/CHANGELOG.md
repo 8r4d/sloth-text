@@ -2,6 +2,10 @@
 
 Sloth uses semantic versioning (major.minor.patch).
 
+## 1.4.0
+
+- Seasonal themes: one for each month, in View → Theme → Seasonal and in Settings. January Frost, February Hearth, March Thaw, April Showers, May Blossom, June Meadow, July Seaside, August Dusk, September Orchard, October Harvest, November Rain and December Pine. Or This Month, which changes by itself as the months go by.
+
 ## 1.3.0
 
 - Sloth runs on Windows and Linux as well as the Mac, with downloads for each: a Windows installer (which adds Sloth to Explorer's Open with menu for text files) or zip, and a Linux AppImage or .tar.gz. There the menus are in the window and shortcuts use Ctrl. Printing is Mac-only for now.
