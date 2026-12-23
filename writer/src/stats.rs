@@ -7,8 +7,11 @@
 //! Manuscript. Words written on the web count on the day they're synced.
 //!
 //! Time spent writing is counted too, for logging elsewhere (see
-//! writing_log.rs): each stretch of typing in any document, with pauses of
-//! up to `IDLE_SECONDS` counted as part of it (thinking is writing too).
+//! writing_log.rs): the time a project is open with Writer in front, typing
+//! or not (thinking, planning and rereading are writing too), until
+//! `AWAY_SECONDS` go by without a key, a click, a scroll or the pointer
+//! moving (see `Clock`). Moss and Slow Pages, small windows of their own,
+//! count their stretches of typing, with pauses of up to `IDLE_SECONDS`.
 //!
 //! The daily log lives in `.sloth/stats.ron` in the project folder, beside
 //! the sync record; the goals are in the project file.
@@ -26,10 +29,55 @@ const STATS_FILE: &str = ".sloth/stats.ron";
 /// isn't counted.
 pub const IDLE_SECONDS: f64 = 5.0 * 60.0;
 
+/// With a project open and Writer in front, this long with no key, click,
+/// scroll or pointer movement at all and you've gone: the clock stops
+/// counting at the last touch plus this, until you're back.
+pub const AWAY_SECONDS: f64 = 15.0 * 60.0;
+
+/// The time a project is open with Writer in front: told of every frame,
+/// it hands back whole seconds to add to the day.
+#[derive(Default)]
+pub struct Clock {
+    /// The last frame's time, if Writer was in front with the project open.
+    last: Option<f64>,
+    /// The last key, click, scroll or movement (or coming back).
+    touched: f64,
+    /// Fractions of a second not yet handed back.
+    carry: f64,
+}
+
+impl Clock {
+    /// A frame at `now` (seconds, any clock): `here` if Writer's in front
+    /// with a project open, `touched` if anything was pressed or moved.
+    /// Frames don't come while nothing happens, so the time since the last
+    /// one counts, up to `AWAY_SECONDS` after the last touch.
+    pub fn tick(&mut self, now: f64, here: bool, touched: bool) -> u32 {
+        if let Some(last) = self.last {
+            self.carry += (now.min(self.touched + AWAY_SECONDS) - last).max(0.0);
+        }
+        if here && (touched || self.last.is_none()) {
+            self.touched = now;
+        }
+        self.last = here.then_some(now);
+        let whole = self.carry.floor();
+        self.carry -= whole;
+        whole as u32
+    }
+
+    /// As if the last frame and touch were `seconds` earlier.
+    #[cfg(test)]
+    pub fn wind_back(&mut self, seconds: f64) {
+        self.last = self.last.map(|t| t - seconds);
+        self.touched -= seconds;
+    }
+}
+
 /// The writing time between two keystrokes, in seconds: none for the
-/// first, or after a pause longer than `IDLE_SECONDS`.
-pub fn typing_gap(last: Option<f64>, now: f64) -> u32 {
-    last.map(|last| now - last).filter(|gap| *gap > 0.0 && *gap <= IDLE_SECONDS).map_or(0, |gap| gap.round() as u32)
+/// first, or after a pause longer than `IDLE_SECONDS`. Not rounded: the
+/// gaps between keystrokes are fractions of a second, and rounded one by
+/// one they'd mostly come to nothing. Add them up, then round the total.
+pub fn typing_gap(last: Option<f64>, now: f64) -> f64 {
+    last.map(|last| now - last).filter(|gap| *gap > 0.0 && *gap <= IDLE_SECONDS).unwrap_or(0.0)
 }
 
 /// The day as the log writes it, e.g. "2026-11-22".
@@ -212,14 +260,7 @@ impl Stats {
         }
     }
 
-    /// Typing went on at `now` (seconds, any clock), the last time having
-    /// been `last`: the time between counts as writing, unless it was a
-    /// long pause.
-    pub fn add_time(&mut self, date: NaiveDate, last: Option<f64>, now: f64) {
-        self.add_seconds(date, typing_gap(last, now));
-    }
-
-    /// Seconds of writing counted elsewhere (Slow Pages' window), added to
+    /// Seconds of writing (the `Clock`'s, Moss's or Slow Pages'), added to
     /// the day.
     pub fn add_seconds(&mut self, date: NaiveDate, seconds: u32) {
         if seconds > 0 {
@@ -403,20 +444,40 @@ mod tests {
     }
 
     #[test]
-    fn writing_time_counts_short_pauses_not_long_ones() {
+    fn writing_time_is_the_time_the_project_is_open_and_in_front() {
+        let mut clock = Clock::default();
+        let mut tick = |now, here, touched| clock.tick(now, here, touched);
+        assert_eq!(tick(100.0, true, false), 0, "opened: nothing yet");
+        assert_eq!(tick(160.0, true, true), 60, "typing");
+        assert_eq!(tick(760.0, true, true), 600, "ten minutes rereading, then a key: all of it");
+        assert_eq!(tick(790.0, false, true), 30, "off to another app: up to then");
+        assert_eq!(tick(4000.0, false, true), 0, "while it's away, nothing");
+        assert_eq!(tick(4000.0, true, true), 0, "back");
+        assert_eq!(tick(4000.0 + 3600.0, true, true), AWAY_SECONDS as u32, "an hour untouched: up to the last touch and fifteen minutes");
+        assert_eq!(tick(4000.0 + 3600.5, true, false), 0, "half a second: kept…");
+        assert_eq!(tick(4000.0 + 3601.0, true, false), 1, "…until it makes a whole one");
+
         let day = parse_date("2026-12-06").unwrap();
         let mut stats = Stats::default();
-        stats.add_time(day, None, 100.0); // the first keystroke: nothing yet
-        stats.add_time(day, Some(100.0), 160.0); // typing
-        stats.add_time(day, Some(160.0), 400.0); // a think
-        stats.add_time(day, Some(400.0), 400.0 + IDLE_SECONDS + 1.0); // away
-        assert_eq!(stats.time.get("2026-12-06"), Some(&300));
+        stats.add_seconds(day, 300);
         assert_eq!(stats.minutes(day), 5);
         // Another computer's time adds to the day, as its words do.
         let other = Tally { time: [("2026-12-06".to_owned(), 600)].into(), ..Tally::default() };
         stats.set_other("pc", other);
         assert_eq!(stats.minutes(day), 15);
         assert_eq!(stats.tally("Mac", 0).time.get("2026-12-06"), Some(&300), "sent as this computer's own");
+    }
+
+    #[test]
+    fn keystrokes_a_fraction_of_a_second_apart_add_up() {
+        // Twenty minutes at five keys a second (as Moss and Slow Pages count it).
+        let (mut seconds, mut last) = (0.0, None);
+        for k in 0..6000 {
+            let now = 100.0 + k as f64 * 0.2;
+            seconds += typing_gap(last, now);
+            last = Some(now);
+        }
+        assert_eq!((seconds / 60.0_f64).round(), 20.0, "not rounded to nothing, keystroke by keystroke");
     }
 
     #[test]

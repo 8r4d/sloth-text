@@ -254,7 +254,7 @@ pub struct WriterApp {
     slow_draft: Option<String>,
     /// Seconds spent writing in Slow Pages' window, not yet in its
     /// statistics: kept through Later, added on Done.
-    slow_seconds: u32,
+    slow_seconds: f64,
     /// New Short Story's window, while it's open.
     story_kit: Option<story_kit_ui::StoryKit>,
     /// The start screen's facts (made when it's first shown), and how many
@@ -416,9 +416,8 @@ pub struct WriterApp {
     /// (see writing_log_ui.rs).
     log_key: String,
     log_running: Option<std::sync::mpsc::Receiver<Result<String, String>>>,
-    /// When typing was last seen at an autosave (seconds since 1970), to
-    /// count the time spent writing (see stats.rs).
-    last_typing: Option<f64>,
+    /// The time spent writing: the project open, Writer in front (see stats.rs).
+    clock: crate::stats::Clock,
     sync_running: Option<sync_ui::Running>,
     last_sync: Option<f64>,
     /// Sync as soon as possible (the Sync button, a new token).
@@ -499,7 +498,7 @@ impl WriterApp {
             helper_token: if cfg!(test) { String::new() } else { crate::keychain::load_token() },
             log_key: if cfg!(test) { String::new() } else { crate::keychain::load(crate::keychain::LOG) },
             log_running: None,
-            last_typing: None,
+            clock: crate::stats::Clock::default(),
             sync_running: None,
             last_sync: None,
             sync_now: false,
@@ -579,7 +578,7 @@ impl WriterApp {
             discoveries_done: false,
             story_kit: None,
             slow_draft: cc.storage.and_then(|s| eframe::get_value::<String>(s, slow_pages_ui::DRAFT_KEY)).filter(|t| !t.trim().is_empty()),
-            slow_seconds: 0,
+            slow_seconds: 0.0,
             card_file: Default::default(),
             start_facts: None,
             fact_skip: 0,
@@ -749,7 +748,6 @@ impl WriterApp {
         let first = first_document(&project.manifest.binder[0]);
         let back = self.place_in(&project);
         self.stats = crate::stats::Stats::load(&project.root);
-        self.last_typing = None;
         if let Err(e) = crate::lock::take(&project.root) {
             self.error = Some(format!("Couldn't mark the project as open here: {e}"));
         }
@@ -773,6 +771,13 @@ impl WriterApp {
 
     fn close_project(&mut self) {
         self.notice = None;
+        // Its writing time up to now, before it's saved and gone.
+        let wall = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
+        let seconds = self.clock.tick(wall, false, false);
+        if seconds > 0 && self.project.is_some() {
+            self.stats.add_seconds(crate::stats::today(), seconds);
+            self.stats_dirty = true;
+        }
         self.save_all();
         // The Lore gets what was changed here before the book goes.
         if self.project.is_some() {
@@ -921,13 +926,6 @@ impl WriterApp {
             .iter()
             .filter_map(|(id, &tab)| self.docs.get(tab).filter(|t| t.doc.is_dirty()).map(|t| (id.clone(), t.doc.text.clone())))
             .collect();
-        // …and the time it took (see stats.rs).
-        if !edited.is_empty() {
-            let now = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
-            self.stats.add_time(crate::stats::today(), self.last_typing, now);
-            self.last_typing = Some(now);
-            self.stats_dirty = true;
-        }
         for (id, text) in edited {
             self.note_words(&id, &text);
         }
@@ -2463,6 +2461,15 @@ impl eframe::App for WriterApp {
             self.last_disk_check = now;
         }
         self.was_focused = focused;
+        // The time spent writing: every moment the project's open with Writer
+        // in front, typing or not, until it's been left untouched a while.
+        let touched = ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving());
+        let wall = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
+        let seconds = self.clock.tick(wall, focused && self.project.is_some(), touched);
+        if seconds > 0 {
+            self.stats.add_seconds(crate::stats::today(), seconds);
+            self.stats_dirty = true;
+        }
         if self.project.is_some() {
             ctx.request_repaint_after(Duration::from_secs_f64(DISK_CHECK_SECONDS));
         }

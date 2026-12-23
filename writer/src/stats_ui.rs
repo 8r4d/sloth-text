@@ -227,7 +227,7 @@ impl WriterApp {
                         });
                     }
                     ui.add_space(6.0);
-                    ui.weak("Words written are counted as you type in the Manuscript: cutting counts against the day, and moving or trashing documents doesn't count. Words from the web count on the day they sync. Writing time is the time you spend typing in any document, with pauses of up to five minutes.");
+                    ui.weak("Words written are counted as you type in the Manuscript: cutting counts against the day, and moving or trashing documents doesn't count. Words from the web count on the day they sync. Writing time is the time the project is open with Writer in front, typing or not, until nothing's been touched for fifteen minutes.");
                 }
             });
         if *goals != before {

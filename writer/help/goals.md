@@ -16,7 +16,7 @@ When the open document has a target of its own (or a folder, its documents' adde
 
 ## Writing time
 
-Writer also counts the time you spend writing: typing in any document, or on [Slow Pages](slow-pages)' quiet page from the start screen, with pauses of up to five minutes counted in (thinking is writing too). Statistics shows today's, under the words.
+Writer also counts the time you spend writing: all the time a project is open with Writer in front, typing or not, since planning, thinking and rereading are writing too. It stops only when nothing's been touched (no key, click, scroll or pointer movement) for fifteen minutes, and starts again when you're back. Time in another app doesn't count. On [Slow Pages](slow-pages)' quiet page and in [Moss](moss), it's the time spent typing, with pauses of up to five minutes counted in. Statistics shows today's, under the words.
 
 ## Log Today
 

@@ -290,9 +290,9 @@ impl WriterApp {
         let today = stats::today();
         // The time it took goes in with the words, so Log Today from Slow
         // Pages sends it.
-        match slow_pages::write_entry(&root, today, &popup.text, self.slow_seconds) {
+        match slow_pages::write_entry(&root, today, &popup.text, self.slow_seconds.round() as u32) {
             Ok(words) => {
-                self.slow_seconds = 0;
+                self.slow_seconds = 0.0;
                 self.slow_popup = None;
                 self.slow_draft = None;
                 let goal = self.settings.slow_pages_goal.max(1);

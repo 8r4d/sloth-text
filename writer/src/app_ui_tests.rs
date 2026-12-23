@@ -5033,7 +5033,7 @@ fn slow_pages_asks_until_todays_words_are_written() {
     // Its words and time are Slow Pages' day, as Log Today from it sends.
     let tally = crate::stats::Stats::load(&root);
     assert_eq!((tally.written(today), tally.minutes(today)), (4, 2));
-    assert_eq!(harness.state().slow_seconds, 0, "added once");
+    assert_eq!(harness.state().slow_seconds, 0.0, "added once");
     harness.get_by_label("Slow Pages, 4 of 6 words today").click();
     harness.run_steps(3);
     if let Ok(dir) = std::env::var("SHOT_DIR") {
@@ -6233,12 +6233,11 @@ fn log_today_sends_the_days_minutes_and_words() {
     let mut harness = harness(project(&dir, "Already here."));
     harness.run_steps(2);
 
-    // Typing, saved; two minutes on, more typing, saved: two minutes' writing.
+    // Typing, then two minutes reading it over, not a key pressed, then a
+    // little more: two minutes' writing, the reading and all.
     harness.event(egui::Event::Text(" Then the snow came.".into()));
     harness.run_steps(2);
-    harness.state_mut().save_all();
-    let typed = harness.state().last_typing.unwrap();
-    harness.state_mut().last_typing = Some(typed - 120.0);
+    harness.state_mut().clock.wind_back(120.0);
     harness.event(egui::Event::Text(" More.".into()));
     harness.run_steps(2);
     harness.state_mut().save_all();

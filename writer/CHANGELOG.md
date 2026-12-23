@@ -2,6 +2,13 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.36.1
+
+Writing time is the time you spend with your writing, not only the typing.
+
+- With a project open and Writer in front, every moment counts now: planning, thinking and rereading as much as typing. It stops when nothing's been touched (no key, click, scroll or pointer movement) for fifteen minutes, and starts again when you're back; time in another app doesn't count. Before, any pause in typing longer than five minutes counted for nothing, so a long session logged a fraction of itself.
+- Writing time typed in Moss and Slow Pages counts in full. Each gap between keystrokes was rounded to a whole second, so the fractions of a second between keys came to nothing and only the pauses were counted.
+
 ## 2.36.0
 
 Moss: a few words for a project, without opening it.

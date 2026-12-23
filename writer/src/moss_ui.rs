@@ -29,7 +29,7 @@ pub(super) struct MossPopup {
 #[derive(Default)]
 pub(super) struct MossDrafts {
     pub(super) text: HashMap<PathBuf, String>,
-    pub(super) seconds: HashMap<PathBuf, u32>,
+    pub(super) seconds: HashMap<PathBuf, f64>,
 }
 
 /// The sprig on a tile or card that opens Moss, in `rect`. Faint until
@@ -143,7 +143,7 @@ impl WriterApp {
             self.error = Some(format!("{} is open here: write in its Moss there; your words are still here.", popup.title));
             return;
         }
-        let seconds = self.moss_drafts.seconds.get(&root).copied().unwrap_or(0);
+        let seconds = self.moss_drafts.seconds.get(&root).copied().unwrap_or(0.0).round() as u32;
         match crate::moss::add(&root, chrono::Local::now().naive_local(), &popup.text, seconds) {
             Ok(_) => {
                 self.moss_popup = None;
