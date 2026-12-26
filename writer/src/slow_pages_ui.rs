@@ -75,6 +75,43 @@ impl WriterApp {
         root.join(crate::project::MANIFEST_FILE).is_file().then_some(root)
     }
 
+    /// The open project is the Slow Pages one.
+    pub(super) fn slow_is_open(&self) -> bool {
+        self.slow_root().is_some_and(|root| self.project.as_ref().is_some_and(|p| p.root == root))
+    }
+
+    /// An entry from the web's Slow Pages card, come in with a sync while
+    /// the journal's open here: under its own day in that month's document
+    /// (made if need be, and in its tab if it's open), counted on that day.
+    pub(super) fn take_slow_web_entry(&mut self, date: NaiveDate, entry: &str) -> bool {
+        let Some(project) = self.project.as_mut() else { return false };
+        let Ok(id) = slow_pages::month_document(project, date) else { return false };
+        let Some(path) = project.file_path(&id) else { return false };
+        self.manifest_dirty = true;
+        let tab = self.open.get(&id).copied();
+        let old = match tab.and_then(|t| self.docs.get(t)) {
+            Some(tab) => tab.doc.text.clone(),
+            None => crate::project::read_text(&path).unwrap_or_default(),
+        };
+        let text = slow_pages::add_entry(&old, date, entry);
+        let saved = match tab.and_then(|t| self.docs.get_mut(t)) {
+            Some(tab) => {
+                tab.doc.text = text.clone();
+                tab.doc.save().is_ok()
+            }
+            None => sloth_core::document::write_atomically(&path, text.as_bytes()).is_ok(),
+        };
+        if !saved {
+            return false;
+        }
+        // The document's count follows; the words are the entry's day's, not today's.
+        self.note_moved(&id, &text);
+        self.stats.add(date, slow_pages::day_words(&text, date) as i64 - slow_pages::day_words(&old, date) as i64);
+        self.stats_dirty = true;
+        self.slow_words = None;
+        true
+    }
+
     /// Where Slow Pages stands today, or `None` when it's off or today's
     /// words are written. Read once, then kept until something's written,
     /// a project closes or the day turns.

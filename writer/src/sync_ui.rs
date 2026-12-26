@@ -84,10 +84,11 @@ impl WriterApp {
         let number = self.syncs_started;
         // The day's writing, for the web to show (and add its own to).
         let (written, total) = self.today_and_total();
+        let slow = self.slow_is_open();
         let Some(project) = self.project.as_mut() else { return };
         let today = crate::stats::today();
         let goals = &project.manifest.goals;
-        let stats = json!({
+        let mut stats = json!({
             "date": crate::stats::key(today),
             "today": written,
             "goal": goals.today(total, written, today),
@@ -111,6 +112,14 @@ impl WriterApp {
                 "glow": self.settings.theme.has_glow() && self.settings.screen_glow,
             },
         });
+        // The Slow Pages journal stays the web's Slow Pages card while it's
+        // open here, with its own goal (as slow_pages::web_figures).
+        if slow {
+            let goal = self.settings.slow_pages_goal.max(1);
+            stats["slowPages"] = json!(true);
+            stats["goal"] = json!(goal);
+            stats["streak"] = json!(self.stats.streak(today, Some(goal)));
+        }
         if project.manifest.sync_id.is_none() {
             self.manifest_dirty = true;
         }
@@ -286,7 +295,13 @@ impl WriterApp {
                     binder_news.push((from, new.len(), gone.len(), clashes));
                 }
                 Action::NewScene { inbox_id, title, text } => {
-                    if self.add_ipad_scene(&title, &text) {
+                    // From the web's Slow Pages card: under its day, not a document of its own.
+                    let slow_day = if self.slow_is_open() { crate::slow_pages::web_date(&title) } else { None };
+                    if let Some(day) = slow_day {
+                        if self.take_slow_web_entry(day, &text) {
+                            outcome.state.imported.insert(inbox_id);
+                        }
+                    } else if self.add_ipad_scene(&title, &text) {
                         outcome.state.imported.insert(inbox_id);
                         new_scenes += 1;
                     }

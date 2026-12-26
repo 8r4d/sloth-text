@@ -1742,6 +1742,24 @@ fn scenes_written_on_the_ipad_land_in_the_manuscript() {
 }
 
 #[test]
+fn slow_pages_from_the_web_go_under_their_day_while_the_journal_is_open() {
+    let dir = TempDir::new("sync-slow");
+    let mut harness = harness(project(&dir, ""));
+    harness.state_mut().settings.slow_pages_root = Some(dir.0.to_string_lossy().into_owned());
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 12, 25).unwrap();
+    finish(&mut harness, vec![Action::NewScene { inbox_id: 9, title: "Slow Pages 2026-12-25".into(), text: "Snow in Camrose.".into() }]);
+
+    let app = harness.state();
+    let project = app.project.as_ref().unwrap();
+    let month = crate::slow_pages::find_month(project, day).expect("the month's document, made");
+    let text = fs::read_to_string(project.file_path(&month).unwrap()).unwrap();
+    assert_eq!(crate::slow_pages::day_words(&text, day), 3, "{text}");
+    assert!(!project.manifest.binder[0].children.iter().any(|n| n.title.starts_with("Slow Pages")), "not a document of its own");
+    assert_eq!(app.stats.written(day), 3, "counted on its own day");
+    assert!(SyncState::load(&dir.0, &app.settings.device_id).imported.contains(&9));
+}
+
+#[test]
 fn notes_written_on_the_ipad_come_in_and_both_sides_are_kept_in_a_clash() {
     let dir = TempDir::new("sync-notes");
     let mut harness = harness(project(&dir, "Words."));

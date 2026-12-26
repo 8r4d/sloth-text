@@ -26,9 +26,9 @@ It's an ordinary project: open it from the tile's right-click menu to read back.
 
 With the [Web Helper](web-helper) set up, Slow Pages is on the web too: a card above your projects, with the day's prompt, today's words against the goal, and how many days in a row. Tap it to write, then **Done**.
 
-What you write there goes to your Mac. Writer picks it up within a few minutes while it's open (on the start screen or in any project but Slow Pages itself) and adds it under the day you wrote it, making the month's page if it's new. So a week away keeps your streak, and the days land in order even if they come in late.
+What you write there goes to your Mac. Writer picks it up within a few minutes while it's open, whichever project you're in (Slow Pages itself too), and adds it under the day you wrote it, making the month's page if it's new. So a week away keeps your streak, and the days land in order even if they come in late.
 
-Nothing to tick: once Slow Pages and the Web Helper are both set up, the card's there.
+Nothing to tick: once Slow Pages and the Web Helper are both set up, the card's there, even if you've also made the journal *Available on the web*. Use the card rather than opening the month's page: it puts in the day's heading for you, and keeps your streak.
 
 ## Settings
 

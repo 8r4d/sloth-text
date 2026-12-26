@@ -2,6 +2,13 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.36.2
+
+Slow Pages on your phone stays Slow Pages.
+
+- The Slow Pages card on the web no longer disappears after the journal has been open in Writer. The journal was showing up as an ordinary project on the web, so you had to type each day's heading yourself, and the words only counted on the Mac once the journal was opened again.
+- An entry written on the card while the journal is open in Writer now goes under its day in the month's page, and counts on that day. Before, it became a document of its own.
+
 ## 2.36.1
 
 Writing time is the time you spend with your writing, not only the typing.
