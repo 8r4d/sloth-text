@@ -1,6 +1,6 @@
 [package]
 name = "sloth-writer"
-version = "2.37.1"
+version = "2.37.2"
 edition = "2024"
 description = "Sloth Writer: a long-form writing app built on sloth-core"
 

@@ -44,8 +44,9 @@ const FPS: f64 = 12.0;
 const INK: Color32 = Color32::BLACK;
 const HOLE: Color32 = Color32::WHITE;
 
-/// The silhouette's two colours, from the theme: a soft mix of the text and
-/// the panel, so it sits back in every theme, light or dark.
+/// The silhouette's two colours, from the theme: a mix of the text and the
+/// panel, so it sits back in every theme; nearer the text in a dark one,
+/// where a soft grey all but vanishes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Ink {
     ink: Color32,
@@ -55,7 +56,7 @@ struct Ink {
 impl Ink {
     fn from(visuals: &egui::Visuals) -> Self {
         let (text, panel) = (visuals.text_color(), visuals.panel_fill);
-        Ink { ink: lerp(panel, text, 0.38), hole: panel }
+        Ink { ink: lerp(panel, text, if visuals.dark_mode { 0.62 } else { 0.42 }), hole: panel }
     }
 }
 
@@ -64,18 +65,16 @@ fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(mix(a.r(), b.r()), mix(a.g(), b.g()), mix(a.b(), b.b()))
 }
 
-/// What it's wearing, by the season.
+/// What the season's put on it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Extras {
-    /// December to February.
-    scarf: bool,
     /// September to November: a leaf caught on its head.
     leaf: bool,
 }
 
 impl Extras {
     fn at(month: u32) -> Self {
-        Extras { scarf: matches!(month, 12 | 1 | 2), leaf: matches!(month, 9..=11) }
+        Extras { leaf: matches!(month, 9..=11) }
     }
 }
 
@@ -145,17 +144,35 @@ impl Pen {
             }
         }
         self.ellipse(c + vec2(0.0, 4.4), vec2(2.2, 1.4), INK, 0.0);
-        if self.extras.scarf {
-            // Round its neck (a line of the panel's colour above it, to tell
-            // it from the chin), one end hanging down.
-            self.limb(c + vec2(5.0, 12.5), c + vec2(7.5, 22.0), 3.6, INK);
-            self.ellipse(c + vec2(0.0, 13.6), vec2(11.5, 3.2), INK, 0.0);
-            self.line(&[c + vec2(-10.0, 10.4), c + vec2(0.0, 11.4), c + vec2(10.0, 10.4)], 1.3, HOLE);
-        }
         if self.extras.leaf {
             self.ellipse(c + vec2(7.5, -13.0), vec2(4.6, 2.2), INK, -0.6);
             self.line(&[c + vec2(4.0, -10.5), c + vec2(10.5, -15.0)], 0.5, HOLE);
         }
+    }
+
+    /// A body bent like a banana: along the curve from `a` through (towards)
+    /// `bend` to `b`, `thick` at the middle and `ends` at either end. Made of
+    /// overlapping discs, as no curved outline is convex.
+    fn banana(&mut self, (a, bend, b): (Vec2, Vec2, Vec2), thick: f32, ends: f32) {
+        const STEPS: usize = 28;
+        let fill = self.color(INK);
+        for i in 0..=STEPS {
+            let t = i as f32 / STEPS as f32;
+            let r = ends + (thick - ends) * (t * std::f32::consts::PI).sin();
+            let centre = self.at(curve((a, bend, b), t));
+            self.shapes.push(Shape::circle_filled(centre, r * self.scale, fill));
+        }
+    }
+
+    /// A twig, through `points`, with a leaf sprouting from it at `sprout`
+    /// towards `toward`: something to hold on to, as the panel's own lines
+    /// barely show in a dark theme.
+    fn twig(&mut self, points: &[Vec2], sprout: Vec2, toward: Vec2) {
+        self.line(points, 1.8, INK);
+        let tip = sprout + toward * 6.0;
+        self.line(&[sprout, tip], 1.0, INK);
+        let angle = toward.y.atan2(toward.x);
+        self.ellipse(tip + toward * 2.2, vec2(2.8, 1.3), INK, angle);
     }
 
     /// Three claws from `at`, pointing `toward` (a direction).
@@ -168,37 +185,44 @@ impl Pen {
     }
 }
 
+/// A point along a curve (quadratic Bézier) at `t`, 0 to 1.
+fn curve((a, bend, b): (Vec2, Vec2, Vec2), t: f32) -> Vec2 {
+    a * (1.0 - t) * (1.0 - t) + bend * 2.0 * t * (1.0 - t) + b * t * t
+}
+
 /// Blinking now and then: shut a moment every few seconds.
 fn blinking(t: f64) -> bool {
     (t % 6.3) < 0.16 || ((t + 2.1) % 9.7) < 0.14
 }
 
-/// Slung under the row's bottom edge (the origin's line, like a branch) by
-/// all four limbs, its head at one end turned to look out, swaying a little.
+/// Slung by all four limbs under a twig across the top of the gap (the
+/// origin's line), its body bent like a banana, its head at the low end
+/// turned to look out, swaying a little.
 fn hanging(pen: &mut Pen, t: f64, moving: bool) {
-    // The body sways; the hands stay hooked over the edge.
+    pen.twig(&[vec2(-40.0, 0.9), vec2(-8.0, 0.0), vec2(30.0, 0.9)], vec2(22.0, 0.5), vec2(0.8, -0.6).normalized());
+    // The body sways; the hands stay hooked over the twig.
     let sway = if moving { vec2(2.2 * (t * std::f64::consts::TAU / 7.0).sin() as f32, 0.0) } else { Vec2::ZERO };
-    // Hind legs reaching back, arms forward: splayed, as a sloth hangs.
-    let hands = [-30.0f32, -21.0, 10.0, 20.0];
-    let shoulders = [vec2(-17.0, 19.0), vec2(-9.0, 23.0), vec2(1.0, 25.0), vec2(7.0, 23.0)];
-    pen.ellipse(vec2(-5.0, 19.0) + sway, vec2(22.0, 10.5), INK, 0.22);
-    for (x, from) in hands.into_iter().zip(shoulders) {
-        pen.limb(from + sway, vec2(x, 2.0), 5.5, INK);
-        pen.claws(vec2(x, 0.5), vec2(0.0, -1.0));
+    let body = (vec2(-27.0, 9.0) + sway, vec2(-8.0, 32.0) + sway, vec2(12.0, 24.0) + sway);
+    pen.banana(body, 10.0, 4.5);
+    // Hind legs reaching back, arms forward, from along its back.
+    for (along, hand) in [(0.12f32, -31.0f32), (0.32, -22.0), (0.72, 8.0), (0.9, 18.0)] {
+        pen.limb(curve(body, along) - vec2(0.0, 4.0), vec2(hand, 2.0), 5.0, INK);
+        pen.claws(vec2(hand, 0.5), vec2(0.0, -1.0));
     }
     pen.head(vec2(17.0, 30.0) + sway, moving && blinking(t));
 }
 
-/// Holding the divider (a line through the origin, going up), to its left,
-/// reaching one arm then the other.
+/// Holding a stem up the divider (a line through the origin, going up), to
+/// its left, reaching one arm then the other; its body bent like a banana.
 fn climbing(pen: &mut Pen, t: f64, moving: bool) {
+    pen.twig(&[vec2(1.2, -24.0), vec2(0.3, 28.0), vec2(1.2, 80.0)], vec2(1.0, 36.0), vec2(-0.7, 0.7).normalized());
     let reach = if moving { 3.5 * (t * std::f64::consts::TAU / 16.0).sin() as f32 } else { 0.0 };
     // Feet gripping lower down, the body, the arms, the head.
-    pen.limb(vec2(-7.0, 56.0), vec2(-1.0, 60.0 - reach), 5.0, INK);
-    pen.limb(vec2(-14.0, 57.0), vec2(-1.5, 67.0 + reach), 5.0, INK);
-    pen.ellipse(vec2(-11.0, 42.0), vec2(9.0, 19.0), INK, -0.12);
+    pen.limb(vec2(-6.0, 54.0), vec2(-1.0, 60.0 - reach), 5.0, INK);
+    pen.limb(vec2(-10.0, 57.0), vec2(-1.5, 67.0 + reach), 5.0, INK);
+    pen.banana((vec2(-13.0, 26.0), vec2(-21.0, 42.0), vec2(-7.0, 57.0)), 9.0, 4.5);
     pen.limb(vec2(-17.0, 30.0), vec2(-1.0, 4.0 + reach), 5.0, INK);
-    pen.limb(vec2(-5.0, 32.0), vec2(-1.0, -10.0 - reach), 5.0, INK);
+    pen.limb(vec2(-6.0, 31.0), vec2(-1.0, -10.0 - reach), 5.0, INK);
     pen.claws(vec2(0.0, 4.0 + reach), vec2(1.0, 0.0));
     pen.claws(vec2(0.0, -10.0 - reach), vec2(1.0, 0.0));
     pen.head(vec2(-13.0, 20.0), moving && blinking(t));
@@ -259,9 +283,9 @@ fn place(visit: &Visit, gap: Rect, now: f64) -> (Pos2, Rect) {
     let along = |w: f32| gap.left() + w / 2.0 + (gap.width() - w) * visit.along;
     match visit.kind {
         Kind::Hanging => {
-            // The hands' line is the row's bottom edge; the head's end lower.
-            let origin = pos2(along(72.0 * SCALE) - 1.0 * SCALE, gap.top());
-            (origin, Rect::from_min_size(origin - vec2(34.0, 0.0) * SCALE, vec2(72.0, 49.0) * SCALE))
+            // The twig just below the last row; the head's end lower.
+            let origin = pos2(along(74.0 * SCALE) + 5.0 * SCALE, gap.top() + 2.0);
+            (origin, Rect::from_min_size(origin - vec2(42.0, 2.0) * SCALE, vec2(74.0, 46.0) * SCALE))
         }
         Kind::Climbing => {
             // From partway up, a couple of points a minute; never above the rows.
@@ -349,7 +373,7 @@ mod tests {
     #[test]
     fn it_stays_in_its_gap() {
         let gap = Rect::from_min_size(pos2(0.0, 300.0), vec2(240.0, 200.0));
-        let all = Extras { scarf: true, leaf: true };
+        let all = Extras { leaf: true };
         for kind in [Kind::Hanging, Kind::Climbing, Kind::Asleep, Kind::Peeking] {
             for now in [0.0, 47.0, 120.0, 10_000.0] {
                 let (origin, rect) = place(&visit(kind), gap, now);
@@ -368,9 +392,8 @@ mod tests {
 
     #[test]
     fn dressed_for_the_season() {
-        assert_eq!(Extras::at(1), Extras { scarf: true, ..Extras::default() });
-        assert_eq!(Extras::at(10), Extras { leaf: true, ..Extras::default() });
-        assert_eq!(Extras::at(6), Extras::default());
+        assert_eq!(Extras::at(10), Extras { leaf: true });
+        assert_eq!(Extras::at(1), Extras::default());
     }
 
     #[test]

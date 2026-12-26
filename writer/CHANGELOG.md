@@ -2,6 +2,11 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.37.2
+
+- The visiting sloth brings its own twig to hang from, and a stem to climb, so it isn't hanging from nothing where a theme's lines barely show. It's easier to see in a dark theme, and its body bends like a banana.
+- No more winter scarf.
+
 ## 2.37.1
 
 The visiting sloth, quieter.

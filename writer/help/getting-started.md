@@ -31,7 +31,7 @@ Pick a theme in **App Settings → Appearance → Theme**: Match System, light o
 
 ## A visitor
 
-Once or twice a session, a little sloth comes by for a few minutes, a silhouette in your theme's colours. It hangs by all fours from the last row of [the binder](binder) or [the inspector](inspector), climbs the edge of the binder (very slowly), peeks round the edge of the page, or at night curls up asleep at the bottom of the binder. In winter it wears a scarf; in autumn, a leaf's caught on its head. It only ever sits in the empty space below what's listed, never over your writing, and it stays away in Focus mode, during a sprint and in the Teleprompter.
+Once or twice a session, a little sloth comes by for a few minutes, a silhouette in your theme's colours. It hangs by all fours from a twig below the last row of [the binder](binder) or [the inspector](inspector), climbs a stem up the edge of the binder (very slowly), peeks round the edge of the page, or at night curls up asleep at the bottom of the binder. In autumn, a leaf's caught on its head. It only ever sits in the empty space below what's listed, never over your writing, and it stays away in Focus mode, during a sprint and in the Teleprompter.
 
 Click it and it goes on its way. To see it now, press **Show Me** beside **A little sloth visits now and then** in **App Settings → Appearance**; turn that off and it won't come at all. With Reduce Motion on, it keeps still.
 
