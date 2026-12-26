@@ -6307,8 +6307,7 @@ fn the_sloth_visits_below_the_rows() {
         (Kind::Hanging, Spot::Inspector, "hanging-inspector", (1, 15)),
         (Kind::Climbing, Spot::Binder, "climbing", (10, 15)),
         (Kind::Asleep, Spot::Binder, "asleep", (6, 23)),
-        (Kind::Sitting, Spot::Inspector, "sitting-tea", (10, 8)),
-        (Kind::Sitting, Spot::Binder, "sitting-winter", (12, 15)),
+        (Kind::Hanging, Spot::Binder, "hanging-autumn", (10, 15)),
         (Kind::Peeking, Spot::Binder, "peeking", (6, 15)),
     ];
     for (kind, spot, name, when) in ways {
@@ -6320,6 +6319,15 @@ fn the_sloth_visits_below_the_rows() {
         assert!(visit.leaving.is_none(), "{name}: it went straight away");
         if let Ok(shots) = std::env::var("SHOT_DIR") {
             harness.render().unwrap().save(format!("{shots}/sloth-{name}.png")).unwrap();
+            // And in a light theme.
+            let ctx = harness.ctx.clone();
+            harness.state_mut().settings.theme = sloth_core::theme::ThemeChoice::Light;
+            harness.state_mut().apply_settings(&ctx);
+            harness.run_steps(3);
+            harness.render().unwrap().save(format!("{shots}/sloth-{name}-light.png")).unwrap();
+            harness.state_mut().settings.theme = sloth_core::theme::ThemeChoice::default();
+            harness.state_mut().apply_settings(&ctx);
+            harness.run_steps(3);
         }
     }
     // Focus mode: it goes.

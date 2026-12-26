@@ -2,6 +2,14 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.37.1
+
+The visiting sloth, quieter.
+
+- It's smaller now, and a silhouette in your theme's colours (light or dark), with its pale face mask showing, so it sits back rather than standing out.
+- Hanging, it's slung under the row by all four limbs, its head at one end looking out, as a sloth hangs from a branch. Slimmer, with longer arms, when it climbs.
+- It doesn't sit any more.
+
 ## 2.37.0
 
 A little sloth visits.

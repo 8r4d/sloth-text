@@ -1,8 +1,7 @@
 //! A little sloth who visits now and then while a project's open: hanging
-//! under the last row of the binder or the inspector, sitting at the
-//! bottom of one (with tea in the morning), climbing the divider beside the
-//! binder or peeking round it, or asleep at the bottom of the binder at
-//! night. Rare
+//! under the last row of the binder or the inspector, climbing the divider
+//! beside the binder or peeking round it, or asleep at the bottom of the
+//! binder at night. Rare
 //! and slow, and only ever in the empty space below what's listed. This
 //! decides when it comes and what it does; visits_ui.rs finds the room and
 //! draws it.
@@ -10,15 +9,12 @@
 /// What it's doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// Claws hooked under the last row, swaying a little.
+    /// Slung under the last row by all four limbs, swaying a little.
     Hanging,
     /// Up the divider between the binder and the page, very slowly.
     Climbing,
     /// Curled up at the bottom of the binder (at night).
     Asleep,
-    /// Sat at the bottom of the binder or the inspector, looking about
-    /// (with a cup of tea in the morning).
-    Sitting,
     /// Round the edge of the page into the binder, now and then ducking back.
     Peeking,
 }
@@ -44,8 +40,8 @@ impl Room {
     pub fn fits(&self, kind: Kind, spot: Spot) -> bool {
         match (kind, spot) {
             (Kind::Hanging, Spot::Binder) => self.binder_hang,
-            (Kind::Hanging | Kind::Sitting, Spot::Inspector) => self.inspector_hang,
-            (Kind::Sitting | Kind::Peeking, Spot::Binder) => self.binder_hang,
+            (Kind::Hanging, Spot::Inspector) => self.inspector_hang,
+            (Kind::Peeking, Spot::Binder) => self.binder_hang,
             (Kind::Climbing | Kind::Asleep, Spot::Binder) => self.binder_climb,
             _ => false,
         }
@@ -201,8 +197,6 @@ impl Visits {
                 (Kind::Hanging, Spot::Binder),
                 (Kind::Hanging, Spot::Inspector),
                 (Kind::Climbing, Spot::Binder),
-                (Kind::Sitting, Spot::Binder),
-                (Kind::Sitting, Spot::Inspector),
                 (Kind::Peeking, Spot::Binder),
             ]
         };
@@ -294,7 +288,7 @@ mod tests {
             let mut v = Visits::new(seed);
             v.summon(0.0);
             let (kind, spot) = v.tick(2.0, false, only_inspector, NOON).map(|v| (v.kind, v.spot)).unwrap();
-            assert!(spot == Spot::Inspector && matches!(kind, Kind::Hanging | Kind::Sitting), "{kind:?} {spot:?}");
+            assert_eq!((kind, spot), (Kind::Hanging, Spot::Inspector));
             let mut v = Visits::new(seed);
             v.summon(0.0);
             assert_eq!(v.tick(2.0, false, ALL, 23).map(|v| v.kind), Some(Kind::Asleep));
@@ -317,6 +311,6 @@ mod tests {
                 seen.insert(format!("{:?} {:?}", visit.kind, visit.spot));
             }
         }
-        assert_eq!(seen.len(), 6, "{seen:?}");
+        assert_eq!(seen.len(), 4, "{seen:?}");
     }
 }
