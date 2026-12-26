@@ -292,6 +292,7 @@ impl WriterApp {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.add_space(6.0);
                     self.inspector_contents(ui);
+                    self.visit_gaps.inspector = super::visits_ui::Gaps::below(ui);
                 });
             });
         self.show_inspector = open;

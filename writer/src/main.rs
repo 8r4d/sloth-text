@@ -50,6 +50,7 @@ mod stats;
 mod sync;
 mod teleprompter;
 mod verbs;
+mod visits;
 mod version;
 mod writing_log;
 

@@ -103,6 +103,8 @@ mod restore_ui;
 mod parts_grid_ui;
 #[path = "teleprompter_ui.rs"]
 mod teleprompter_ui;
+#[path = "visits_ui.rs"]
+mod visits_ui;
 #[path = "views.rs"]
 mod views;
 use search::{DocResults, Direction};
@@ -145,6 +147,12 @@ pub struct WriterApp {
     last_autosave: f64,
     last_disk_check: f64,
     was_focused: bool,
+    /// The little sloth who visits now and then (see visits.rs), and the
+    /// empty space below the binder's and inspector's rows this frame.
+    visits: crate::visits::Visits,
+    visit_gaps: visits_ui::Gaps,
+    /// For tests: the month and hour it is, for the sloth.
+    visit_when: Option<(u32, u32)>,
     /// A short message for the status bar, and when it was set.
     status: Option<(String, f64)>,
     window_title: String,
@@ -517,6 +525,9 @@ impl WriterApp {
             last_autosave: 0.0,
             last_disk_check: 0.0,
             was_focused: false,
+            visits: Default::default(),
+            visit_gaps: Default::default(),
+            visit_when: None,
             status: None,
             window_title: String::new(),
             focus_editor: false,
@@ -823,6 +834,8 @@ impl WriterApp {
         self.split = None;
         self.canvas_open = false;
         self.canvas = None;
+        // The sloth's visits start over: the first is a while off.
+        self.visits = Default::default();
         self.stats_open = false;
         self.goal_fields = None;
         self.sprint = None;
@@ -2322,6 +2335,7 @@ impl WriterApp {
                             self.reveal_in_binder = None;
                         }
                     }
+                    self.visit_gaps.binder = visits_ui::Gaps::below(ui);
                 });
             });
         }
@@ -2513,6 +2527,8 @@ impl eframe::App for WriterApp {
             }
             self.main_view(ui);
         }
+        let busy = self.prompter.is_some() || self.focus_mode || self.sprint.is_some();
+        self.visit_ui(&ctx, now, busy);
         self.check_goal(now);
         self.check_rewards(now);
         self.sprint_tick(&ctx, now);

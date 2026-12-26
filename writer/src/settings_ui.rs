@@ -120,6 +120,8 @@ pub struct WriterSettings {
     pub show_bins: bool,
     /// The elevator: a panel sliding away when a project opens or closes.
     pub elevator: bool,
+    /// A little sloth who visits now and then (see visits.rs).
+    pub sloth_visits: bool,
     /// With a Severance theme: scanlines and a vignette, like an old screen.
     pub screen_glow: bool,
     /// This computer's own name for itself, for its sync records (see
@@ -183,6 +185,7 @@ impl Default for WriterSettings {
             show_bins: true,
             // Not while testing: screenshots would catch it mid-ride.
             elevator: !cfg!(test),
+            sloth_visits: true,
             screen_glow: false,
             device_id: String::new(),
             profile: Default::default(),
@@ -274,6 +277,8 @@ impl WriterApp {
         let mut open = true;
         let mut show_you = std::mem::take(&mut self.settings_page_you);
         let mut slow_choice_error = None;
+        let mut summon = false;
+        let in_project = self.project.is_some();
         egui::Window::new("App Settings")
             .open(&mut open)
             .collapsible(false)
@@ -445,6 +450,13 @@ impl WriterApp {
                         .on_hover_text("A panel with the project's name slides up and away as it opens. Not with reduced motion.");
                     ui.checkbox(&mut settings.show_fact, "A fact about your work on the start screen")
                         .on_hover_text("One a day, from your writing statistics. Click it for another.");
+                    ui.horizontal(|ui| {
+                        ui.checkbox(&mut settings.sloth_visits, "A little sloth visits now and then")
+                            .on_hover_text("Once or twice a session, in the empty space below the binder or the inspector, for a few minutes. Click it and it goes.");
+                        if settings.sloth_visits && in_project && ui.small_button("Show Me").on_hover_text("It comes by in a moment").clicked() {
+                            summon = true;
+                        }
+                    });
 
                     group(ui, "Slow Pages");
                     ui.checkbox(&mut settings.slow_pages, "A tile on the start screen until today\u{2019}s words are written")
@@ -606,6 +618,11 @@ impl WriterApp {
             self.error = Some(format!("Couldn't save the Writing Log's key{place}."));
         }
         if !open {
+            self.settings_open = false;
+        }
+        // Show Me: Settings out of the way, and the sloth in a moment.
+        if summon {
+            self.visits.summon(ctx.input(|i| i.time));
             self.settings_open = false;
         }
     }

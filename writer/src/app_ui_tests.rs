@@ -6291,3 +6291,39 @@ fn log_today_sends_the_days_minutes_and_words() {
     assert_eq!(sent["project"], harness.state().project.as_ref().unwrap().manifest.title);
     assert_eq!(sent["kind"], harness.state().project.as_ref().unwrap().manifest.kind.name());
 }
+
+/// The little sloth visits in each of its ways, only in the empty space
+/// below the rows; `SHOT_DIR=/some/dir` to look at them.
+#[test]
+fn the_sloth_visits_below_the_rows() {
+    use crate::visits::{Kind, Spot, Visit};
+    let dir = TempDir::new("visits");
+    let mut harness = harness(project(&dir, "Rain again on the bay."));
+    harness.set_size(egui::vec2(1000.0, 900.0));
+    harness.state_mut().show_inspector = true;
+    harness.run_steps(3);
+    let ways = [
+        (Kind::Hanging, Spot::Binder, "hanging-binder", (6, 15)),
+        (Kind::Hanging, Spot::Inspector, "hanging-inspector", (1, 15)),
+        (Kind::Climbing, Spot::Binder, "climbing", (10, 15)),
+        (Kind::Asleep, Spot::Binder, "asleep", (6, 23)),
+        (Kind::Sitting, Spot::Inspector, "sitting-tea", (10, 8)),
+        (Kind::Sitting, Spot::Binder, "sitting-winter", (12, 15)),
+        (Kind::Peeking, Spot::Binder, "peeking", (6, 15)),
+    ];
+    for (kind, spot, name, when) in ways {
+        harness.state_mut().visit_when = Some(when);
+        let now = harness.ctx.input(|i| i.time);
+        harness.state_mut().visits.visit = Some(Visit { kind, spot, start: now - 20.0, end: now + 600.0, along: 0.5, leaving: None });
+        harness.run_steps(3);
+        let visit = harness.state().visits.visit.expect("still here");
+        assert!(visit.leaving.is_none(), "{name}: it went straight away");
+        if let Ok(shots) = std::env::var("SHOT_DIR") {
+            harness.render().unwrap().save(format!("{shots}/sloth-{name}.png")).unwrap();
+        }
+    }
+    // Focus mode: it goes.
+    harness.state_mut().focus_mode = true;
+    harness.run_steps(2);
+    assert!(harness.state().visits.visit.is_none_or(|v| v.leaving.is_some()));
+}

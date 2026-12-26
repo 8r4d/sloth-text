@@ -7219,7 +7219,7 @@ dependencies = [
 
 [[package]]
 name = "sloth-writer"
-version = "2.36.2"
+version = "2.37.0"
 dependencies = [
  "chrono",
  "docx-rs",

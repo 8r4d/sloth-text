@@ -2,6 +2,13 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.37.0
+
+A little sloth visits.
+
+- Once or twice a session, a little sloth comes by for a few minutes: hanging from the last row of the binder or the inspector, sitting at the bottom of one looking about (with a cup of tea in the morning), climbing the edge of the binder very slowly, peeking round the edge of the page, or, at night, curled up asleep at the bottom of the binder. A scarf in winter, and a leaf on its head in autumn. Only ever in the empty space below what's listed, never over your writing, and not in Focus mode, during a sprint or in the Teleprompter. Click it and it goes.
+- **A little sloth visits now and then** in App Settings → Appearance turns it off, and **Show Me** beside it brings it by now. With Reduce Motion on, it keeps still.
+
 ## 2.36.2
 
 Slow Pages on your phone stays Slow Pages.
