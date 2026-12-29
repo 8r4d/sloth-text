@@ -21,6 +21,15 @@ scripts/install.sh                    # Sloth.app
 scripts/install-writer.sh             # Sloth Writer.app
 ```
 
+On Ubuntu, Sloth Writer can be built and installed for the current user with:
+
+```sh
+scripts/install-writer-ubuntu.sh
+```
+
+The script installs the Ubuntu build dependencies with `apt`, builds the
+release binary, and adds it to `~/.local/bin` and the applications menu.
+
 To run them from the source instead:
 
 ```sh
