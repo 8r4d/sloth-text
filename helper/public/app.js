@@ -814,7 +814,7 @@ async function showProjects() {
     ${from ? offlineNote(from.at) : ''}
     <h1>Sloth Writer</h1>
     ${slow.map(slowCard).join('')}
-    ${projects.length || slow.length ? '' : `<p class="quiet">Nothing here yet. In Sloth Writer on your Mac, tick <em>Available on the web</em>
+    ${projects.length || slow.length ? '' : `<p class="quiet">Nothing here yet. In Sloth Writer on your computer, tick <em>Available on the web</em>
       in a document's or folder's inspector, and put this page's address and a token (from <a href="#/account">Account</a>) in its Settings.</p>`}
     <ul class="list projects">
       ${projects.map(p => `<li><a class="project" href="#/p/${encodeURIComponent(p.id)}"><strong>${esc(p.title)}</strong>
@@ -991,7 +991,7 @@ async function showProject(project, focus) {
     <div id="results" class="results" hidden></div>
     <p id="none" class="quiet" ${index.length ? 'hidden' : ''}>${index.length ? 'No documents match.' : 'No documents are on the web for this project.'}</p>
     ${inbox.length ? `<p class="quiet">${plural(inbox.length, 'new document is', 'new documents are')}
-      waiting for your Mac to take into the Manuscript.</p>` : ''}`);
+      waiting for your computer to take into the Manuscript.</p>` : ''}`);
 
   // Folding is remembered, by folder.
   const remember = () => {
@@ -1223,10 +1223,10 @@ async function showScene(project, sceneId) {
     show('Changed on your Mac');
     const box = document.getElementById('clash');
     box.hidden = false;
-    box.innerHTML = `<p><strong>Your Mac changed this document</strong> while you were writing here.</p>
-      <p class="quiet">Keep yours to replace the Mac's (its words stay in the document's history), or use the Mac's
+    box.innerHTML = `<p><strong>Your computer changed this document</strong> while you were writing here.</p>
+      <p class="quiet">Keep yours to replace the computer's (its words stay in the document's history), or use the computer's
       (yours are saved as a new scene, for you to sort out in Sloth Writer).</p>
-      <button id="keep-mine" class="primary">Keep Mine</button> <button id="use-macs">Use the Mac's</button>`;
+      <button id="keep-mine" class="primary">Keep Mine</button> <button id="use-macs">Use the computer's</button>`;
     document.getElementById('keep-mine').onclick = () => {
       base = clash ? clash.version : base;
       clash = null;
@@ -1427,11 +1427,11 @@ function showNewScene(project) {
   const inboxKey = draft.key || newKey();
   render(`${nav({ href: `#/p/${encodeURIComponent(project)}`, label: 'Back' })}
     <h1>New Document</h1>
-    <p class="quiet">It goes to your Mac, which puts it in the Manuscript at its next sync.</p>
+    <p class="quiet">It goes to your computer, which puts it in the Manuscript at its next sync.</p>
     <input id="title" placeholder="Title" value="${esc(draft.title)}">
     ${writingArea({ label: 'New document', placeholder: 'Write…' })}
     <p class="error" id="error"></p>
-    <button id="send" class="primary">Send to My Mac</button>`);
+    <button id="send" class="primary">Send to My Computer</button>`);
   const textarea = setUpWriting(document.getElementById('text'), draft.text);
   const titleEl = document.getElementById('title');
   const keeper = draftKeeper(key, () => ({ title: titleEl.value, text: textarea.value, key: inboxKey }));
@@ -1530,7 +1530,7 @@ async function showSlowPages(project) {
     <p class="error" id="error"></p>
     <p class="quiet">${esc(slowPrompt(begun))}</p>
     ${writingArea({ label: 'Slow Pages', placeholder: 'Write slowly\u2026' })}
-    <p class="quiet small">It goes to your Mac, which adds it to this month's page under ${esc(slowDay(begun))} at its next look (every few minutes while Writer's open).</p>`);
+    <p class="quiet small">Adds it under ${esc(slowDay(begun))}.</p>`);
   const text = setUpWriting(document.getElementById('text'), draft.text);
   const count = () => {
     const now = done + words(text.value);
@@ -1659,7 +1659,7 @@ async function showAccount(newToken, message = '') {
   const [tokens, me] = await Promise.all([api('tokens'), api('me')]);
   render(`${nav({ href: '#/', label: 'Projects' })}
     <h1>Account</h1>
-    <p class="quiet">Sloth Writer on your Mac syncs with this helper using a token.
+    <p class="quiet">Sloth Writer on your Computer syncs with this helper using a token.
     Make one here, then paste it into Writer's Settings along with this page's address.</p>
     ${newToken ? `<h2>Your new token</h2><p>Copy it now: it won't be shown again.</p><p class="token">${esc(newToken)}</p>` : ''}
     <h2>Tokens</h2>
