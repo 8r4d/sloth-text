@@ -40,8 +40,11 @@ jobs:
             os: macos-latest
           - name: Windows
             os: windows-latest
+          # Linux on a fixed, older Ubuntu: the program needs the glibc it was
+          # built against or newer, so ubuntu-latest (26.04, glibc 2.43)
+          # wouldn't run on 24.04/24.10. 24.04 has glibc 2.39.
           - name: Linux
-            os: ubuntu-latest
+            os: ubuntu-24.04
     runs-on: ${{ matrix.os }}
     defaults:
       run:
