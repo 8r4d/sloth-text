@@ -1,6 +1,6 @@
 [package]
 name = "sloth"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2024"
 
 [dependencies]
@@ -13,8 +13,12 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 encoding_rs = "0.8.44"
 regex = "1.13.2"
 rfd = "0.18.0"
+# Feeds for File → Open URL… (already in the build, via the fonts).
+roxmltree = "0.21"
 ron = "0.12"
 serde = { version = "1.0.229", features = ["derive"] }
+# File → Open URL…
+ureq = "3.5.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # macOS bindings (already used by muda): window tabbing.

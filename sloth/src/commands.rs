@@ -17,6 +17,8 @@ use crate::theme::ThemeChoice;
 pub enum Command {
     New,
     Open,
+    /// Open a text file or feed from the web, in a new untitled tab.
+    OpenUrl,
     Save,
     SaveAs,
     Quit,
@@ -97,6 +99,7 @@ pub const MENUS: &[(&str, &[MenuEntry])] = &[
             Item(Command::New),
             Item(Command::NewWindow),
             Item(Command::Open),
+            Item(Command::OpenUrl),
             RecentFiles,
             Separator,
             Item(Command::CloseTab),
@@ -303,6 +306,7 @@ impl Command {
         match self {
             Command::New => "New",
             Command::Open => "Open…",
+            Command::OpenUrl => "Open URL…",
             Command::Save => "Save",
             Command::SaveAs => "Save As…",
             Command::Quit => "Quit Sloth",
@@ -376,6 +380,7 @@ impl Command {
             Command::NewWindow => sc(cmd_shift, Key::N),
             Command::CloseWindow => sc(cmd_shift, Key::W),
             Command::Open => sc(cmd, Key::O),
+            Command::OpenUrl => sc(cmd_shift, Key::O),
             Command::Save => sc(cmd, Key::S),
             Command::SaveAs => sc(cmd_shift, Key::S),
             Command::Quit => sc(cmd, Key::Q),

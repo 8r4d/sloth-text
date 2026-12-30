@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use eframe::egui::{
@@ -91,6 +91,16 @@ enum HelpPage {
     ReleaseNotes,
 }
 
+/// The File → Open URL… prompt, while it's open.
+#[derive(Default)]
+struct OpenUrl {
+    input: String,
+    /// Why the last try didn't work, shown under the field.
+    error: Option<String>,
+    /// The fetch under way: the address, and where its answer will come.
+    job: Option<(String, mpsc::Receiver<Result<crate::fetch::Fetched, String>>)>,
+}
+
 /// Everything that belongs to one window.
 struct WindowState {
     viewport: ViewportId,
@@ -110,6 +120,7 @@ struct WindowState {
     help: Option<HelpPage>,
     /// Text typed into the Go to Line prompt, while it's open.
     go_to_line: Option<String>,
+    open_url: Option<OpenUrl>,
     confirm_reload: Option<ReloadKind>,
     save_problem: Option<SaveProblem>,
     /// Tabs waiting to be closed (Close Other Tabs etc.), one at a time so
@@ -149,6 +160,7 @@ impl WindowState {
             show_settings: false,
             help: None,
             go_to_line: None,
+            open_url: None,
             confirm_reload: None,
             save_problem: None,
             close_queue: Vec::new(),
@@ -462,6 +474,11 @@ impl SlothApp {
                 self.after_tab_switch(ctx);
             }
             Command::Open => self.open_dialog(),
+            Command::OpenUrl => {
+                if self.w.open_url.is_none() {
+                    self.w.open_url = Some(OpenUrl::default());
+                }
+            }
             Command::Save => {
                 self.save(self.w.tabs.active().id);
             }
@@ -826,6 +843,7 @@ impl SlothApp {
             || self.w.show_about
             || self.w.confirm_reload.is_some()
             || self.w.go_to_line.is_some()
+            || self.w.open_url.is_some()
             || self.w.save_problem.is_some()
             || self.recovery_prompt.is_some()
     }
@@ -1026,7 +1044,9 @@ impl SlothApp {
         let Some(tab) = self.w.tabs.get_mut(id) else {
             return false;
         };
-        let current = tab.doc.path.as_deref();
+        // A document from the web has a name but no file yet.
+        let hint = tab.doc.path.clone().or_else(|| tab.doc.suggested_name.as_ref().map(PathBuf::from));
+        let current = hint.as_deref();
         let mut dlg =
             rfd::FileDialog::new().set_file_name(file_types::suggested_name(current));
         for format in file_types::save_formats(current) {
@@ -1385,6 +1405,104 @@ impl SlothApp {
         }
         if close {
             self.w.go_to_line = None;
+        }
+    }
+
+    /// File → Open URL…: ask for a web address, fetch it in the background,
+    /// and open what comes back in a new untitled tab.
+    fn open_url_dialog(&mut self, ctx: &egui::Context) {
+        let Some(state) = &mut self.w.open_url else {
+            return;
+        };
+        // The answer to a fetch under way.
+        let mut fetched = None;
+        if let Some((url, rx)) = &state.job {
+            match rx.try_recv() {
+                Ok(Ok(got)) => fetched = Some((url.clone(), got)),
+                Ok(Err(e)) => {
+                    state.error = Some(e);
+                    state.job = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => ctx.request_repaint_after(Duration::from_millis(100)),
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    state.error = Some("The download stopped.".into());
+                    state.job = None;
+                }
+            }
+        }
+        if let Some((url, got)) = fetched {
+            self.w.open_url = None;
+            let mut doc = Document::new();
+            doc.text = got.text;
+            doc.suggested_name = Some(got.name);
+            self.w.tabs.open(doc);
+            self.w.status = Some(if got.was_feed {
+                format!("Opened the feed at {url} as text")
+            } else {
+                format!("Opened {url}")
+            });
+            self.after_tab_switch(ctx);
+            return;
+        }
+
+        let feeds_as_text = &mut self.settings.feeds_as_text;
+        let busy = state.job.is_some();
+        let mut start = false;
+        let mut close = false;
+        egui::Modal::new(egui::Id::unique("open-url")).show(ctx, |ui| {
+            ui.set_width(420.0);
+            ui.label("Open a text file or feed from the web");
+            let field = ui.add_enabled(
+                !busy,
+                egui::TextEdit::singleline(&mut state.input)
+                    .hint_text("https://example.com/notes.txt")
+                    .desired_width(f32::INFINITY),
+            );
+            if !busy {
+                field.request_focus();
+            }
+            if field.changed() {
+                state.error = None;
+            }
+            ui.add_enabled(!busy, egui::Checkbox::new(feeds_as_text, "Turn RSS and Atom feeds into readable text"));
+            if let Some(error) = &state.error {
+                ui.colored_label(ui.visuals().error_fg_color, error);
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if busy {
+                    ui.spinner();
+                    ui.label("Fetching\u{2026}");
+                } else {
+                    let ready = !state.input.trim().is_empty();
+                    let open = ui.add_enabled(ready, egui::Button::new("Open")).clicked();
+                    start = open || (ready && ui.input(|i| i.key_pressed(Key::Enter)));
+                }
+                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    close = true;
+                }
+            });
+        });
+
+        if close {
+            // A fetch still going finishes on its own, with no one listening.
+            self.w.open_url = None;
+            self.focus_editor(ctx);
+        } else if start {
+            match crate::fetch::normalize_url(&state.input) {
+                Ok(url) => {
+                    let (tx, rx) = mpsc::channel();
+                    let ctx = ctx.clone();
+                    let (for_thread, feeds) = (url.clone(), self.settings.feeds_as_text);
+                    std::thread::spawn(move || {
+                        let _ = tx.send(crate::fetch::fetch(&for_thread, feeds));
+                        ctx.request_repaint();
+                    });
+                    state.error = None;
+                    state.job = Some((url, rx));
+                }
+                Err(e) => state.error = Some(e),
+            }
         }
     }
 
@@ -2098,6 +2216,7 @@ impl SlothApp {
             self.recovery_dialog(&ctx);
         }
         self.go_to_line_dialog(&ctx);
+        self.open_url_dialog(&ctx);
         self.about_window(&ctx);
         self.help_window(&ctx);
         self.settings_window(&ctx);

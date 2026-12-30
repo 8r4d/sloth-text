@@ -20,6 +20,9 @@ pub struct Document {
     /// Some bytes couldn't be read in `format.encoding` and show as `�`.
     /// Saving over the original would lose them, so we ask first.
     pub read_with_errors: bool,
+    /// A name for a document with no file yet (one opened from a web
+    /// address): shown on its tab and offered by Save As.
+    pub suggested_name: Option<String>,
     /// The text and format as last loaded/saved, for the dirty flag.
     saved_text: String,
     saved_format: FileFormat,
@@ -104,6 +107,7 @@ impl Document {
             format: decoded.format,
             saved_format: decoded.format,
             read_with_errors: decoded.had_errors,
+            suggested_name: None,
             disk_stamp: DiskStamp::read(path),
         })
     }
@@ -192,6 +196,7 @@ impl Document {
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
+            .or_else(|| self.suggested_name.clone())
             .unwrap_or_else(|| "Untitled".to_owned())
     }
 

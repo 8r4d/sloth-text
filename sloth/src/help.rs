@@ -47,7 +47,7 @@ pub fn shortcuts_page(ui: &mut egui::Ui) {
     ui.add_space(10.0);
     ui.strong("Tips");
     for tip in [
-        "Drag files onto the window to open them.",
+        "Drag files onto the window to open them, or use File → Open URL… for one on the web.",
         "Middle-click a tab to close it.",
         "In the find bar, Enter finds the next match and Shift-Enter the previous one.",
         "Theme, line numbers, word wrap and text size are remembered between launches.",

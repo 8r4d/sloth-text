@@ -935,3 +935,23 @@ fn the_help_window_shows_shortcuts_and_release_notes() {
     harness.run_steps(2);
     harness.get_by_label("1.0.0");
 }
+
+#[test]
+fn open_url_asks_for_an_address_and_explains_what_it_cant_open() {
+    let mut harness = harness(Settings::default(), vec![]);
+    execute(&mut harness, Command::OpenUrl);
+    assert!(harness.state().w.open_url.is_some());
+
+    harness.event(egui::Event::Text("ftp://example.com/a.txt".into()));
+    harness.run_steps(2);
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    let error = harness.state().w.open_url.as_ref().and_then(|o| o.error.clone());
+    assert_eq!(error.as_deref(), Some("Sloth can open http and https addresses, not ftp."));
+    assert!(harness.state().w.open_url.as_ref().unwrap().job.is_none(), "nothing is fetched");
+
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    assert!(harness.state().w.open_url.is_none());
+    assert_eq!(harness.state().w.tabs.iter().count(), 1, "no tab was added");
+}

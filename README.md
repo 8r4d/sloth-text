@@ -2,7 +2,7 @@
 
 Two apps written in Rust, sharing one core editor, and a small web service:
 
-- **Sloth** (1.3.0): a small plain-text editor. Multi-platform for Mac, Windows and Linux.
+- **Sloth** (1.5.0): a small plain-text editor. Multi-platform for Mac, Windows and Linux.
 - **Sloth Writer** (2.34.0): an app for writing long projects such as novels, chaptered writing, or writing collections. A project is a collection of plain Markdown files organized in a binder structure with robust metadata systems. The editor uses very simple Markdown text formatting so it's focus is the words, not the look and layout. Add and interconnect meta documents for characters, themes, and many more supporting texts. Multi-platform for Mac, Windows and Linux.
 - **The Writer helper** (`helper/`): a PHP service on ordinary web hosting
   that lets you write in a web browser and stay synced with Sloth Writer. This versatile web "helper" app can be "added to home screen" or used in a browser to act as a mobile writing tool (on a tablet or phone) and as a cross-syncing system for connected desktops/laptops running the Sloth Writer software (requires PHP/MySQL hosting.)
@@ -53,6 +53,7 @@ Linux, the desktop entry offers it for text files.
 | New                | ⌘N       |
 | New window         | ⇧⌘N      |
 | Open…              | ⌘O       |
+| Open URL…          | ⇧⌘O      |
 | Save               | ⌘S       |
 | Save As…           | ⇧⌘S      |
 | Close tab          | ⌘W       |
@@ -97,6 +98,9 @@ Linux, the desktop entry offers it for text files.
 - Drag files onto the window to open them, or open them from Finder
 - File → Open Recent (also in the Dock icon's menu), and the tabs you had open
   are reopened at launch, untitled ones included
+- File → Open URL… opens a text file from the web in a new tab; RSS and Atom
+  feeds can come as readable text (a heading for each post, with its date,
+  link and words)
 - Files changed by another program reload automatically, or Sloth asks if you
   have unsaved edits
 - Keeps each file's encoding (17 common ones, detected automatically) and line

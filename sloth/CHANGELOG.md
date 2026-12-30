@@ -2,6 +2,10 @@
 
 Sloth uses semantic versioning (major.minor.patch).
 
+## 1.5.0
+
+- File → Open URL… (⇧⌘O): type or paste a web address and the text file there opens in a new untitled tab, named after it, ready to edit or save. RSS and Atom feeds come as readable text: the feed's title, then each post as a heading with its date, link and words (Markdown, so the preview shows it nicely). Untick "Turn RSS and Atom feeds into readable text" to get the feed as it is. Pictures and other files that aren't text are turned away.
+
 ## 1.4.0
 
 - Seasonal themes: one for each month, in View → Theme → Seasonal and in Settings. January Frost, February Hearth, March Thaw, April Showers, May Blossom, June Meadow, July Seaside, August Dusk, September Orchard, October Harvest, November Rain and December Pine. Or This Month, which changes by itself as the months go by.

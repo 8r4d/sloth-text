@@ -3,6 +3,7 @@
 
 mod app;
 mod commands;
+mod fetch;
 mod help;
 #[cfg(target_os = "macos")]
 mod native_menu;

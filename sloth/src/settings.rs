@@ -31,6 +31,8 @@ pub struct Settings {
     pub search_history: Vec<String>,
     /// Reopen last session's windows and tabs at launch.
     pub reopen_at_launch: bool,
+    /// File → Open URL… turns RSS and Atom feeds into readable text.
+    pub feeds_as_text: bool,
 }
 
 impl Default for Settings {
@@ -43,6 +45,7 @@ impl Default for Settings {
             other_windows: Vec::new(),
             search_history: Vec::new(),
             reopen_at_launch: true,
+            feeds_as_text: true,
         }
     }
 }
