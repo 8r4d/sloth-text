@@ -631,6 +631,9 @@ pub struct Manifest {
     /// (⇧⌘↩) and read as one everywhere, beside `#`, `* * *` and `---`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scene_break: Option<String>,
+    /// Names and places kept from the Generators, as trimmed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<String>,
 }
 
 /// Tools that suit some kinds of writing and only clutter others: shown
@@ -918,6 +921,7 @@ impl Project {
                 whole_sync: false,
                 tools: Tools::default(),
                 scene_break: None,
+                kept: Vec::new(),
             },
         };
         project.repair();

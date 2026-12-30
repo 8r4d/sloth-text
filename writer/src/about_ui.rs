@@ -228,6 +228,9 @@ impl WriterApp {
         if self.sync_held.is_some() {
             return "syncing";
         }
+        if self.generators.is_some() {
+            return "generators";
+        }
         if self.discovery.is_some() || self.show_discoveries {
             return "discovery-notes";
         }

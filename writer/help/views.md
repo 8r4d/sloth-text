@@ -22,3 +22,5 @@ The mark shows on the document's binder row, its card and its outline row. Click
 Once something in a folder has one, a **Planning** menu beside the keyword menu shows only what's Undefined, say, from anywhere in the folder.
 
 > ⌥⌘F is Focus mode: just the text, the paragraph you're writing bright and the rest faded. Esc leaves it.
+
+Across the top of Focus mode, the document's title and how far it has come: its words towards its own target, if you've given it one in [the inspector](inspector). Along the bottom, a bin per chapter fills towards that chapter's share of the book. Turn both off in App Settings → Writing.

@@ -27,6 +27,8 @@ mod discoveries_ui;
 mod lore_ui;
 #[path = "bins_ui.rs"]
 mod bins_ui;
+#[path = "generators_ui.rs"]
+mod generators_ui;
 #[path = "breakup_ui.rs"]
 mod breakup_ui;
 #[path = "canvas_ui.rs"]
@@ -402,6 +404,8 @@ pub struct WriterApp {
     /// The Bookends window: open, and what it last read.
     show_bookends: bool,
     bookends: Option<bookends_ui::Bookends>,
+    /// The Generators window, while it's open.
+    generators: Option<generators_ui::Generators>,
     /// A backup chosen to restore, waiting on the person's say-so (see restore_ui.rs).
     restoring: Option<restore_ui::Restoring>,
     /// The Teleprompter, while it's showing (see teleprompter_ui.rs).
@@ -495,6 +499,7 @@ impl WriterApp {
             prompter: None,
             restoring: None,
             bookends: None,
+            generators: None,
             style: Default::default(),
             show_style_window: false,
             scene_break_field: None,
@@ -1940,6 +1945,10 @@ impl WriterApp {
                 self.show_bookends = true;
                 ui.close();
             }
+            if ui.button("Generators\u{2026}").on_hover_text("Names and places made up from letters: a spark to take bits from").clicked() {
+                self.open_generators();
+                ui.close();
+            }
             if essay && ui.button("Build an Essay\u{2026}").on_hover_text("Walk through an essay's shape part by part; your answers become a draft beside what's selected").clicked() {
                 self.start_essay(self.selected.clone());
                 ui.close();
@@ -2543,6 +2552,7 @@ impl eframe::App for WriterApp {
         self.glossary_window(&ctx);
         self.walk_window(&ctx);
         self.bookends_window(&ctx);
+        self.generators_window(&ctx);
         self.discovery_popup(&ctx);
         self.discoveries_window(&ctx);
         self.gather_window(&ctx);

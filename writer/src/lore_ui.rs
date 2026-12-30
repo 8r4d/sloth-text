@@ -228,7 +228,7 @@ impl WriterApp {
 
     /// The Lore's folder, if it's set and still a project, and isn't the
     /// one open.
-    fn lore_root(&self) -> Option<PathBuf> {
+    pub(super) fn lore_root(&self) -> Option<PathBuf> {
         let root = PathBuf::from(self.settings.lore_root.as_deref()?);
         let open_here = self.project.as_ref().is_some_and(|p| p.root == root);
         (!open_here && title(&root).is_some()).then_some(root)

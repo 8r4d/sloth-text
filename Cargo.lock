@@ -7219,13 +7219,14 @@ dependencies = [
 
 [[package]]
 name = "sloth-writer"
-version = "2.37.2"
+version = "2.38.0"
 dependencies = [
  "chrono",
  "docx-rs",
  "eframe",
  "egui_kittest",
  "encoding_rs",
+ "fastrand",
  "harper-core",
  "hayro",
  "image",

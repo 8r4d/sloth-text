@@ -15,6 +15,7 @@ mod cast;
 mod character;
 mod compile;
 mod compile_pdf;
+mod generators;
 mod glossary;
 mod grammar;
 mod guide;

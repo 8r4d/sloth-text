@@ -2,6 +2,16 @@
 
 Sloth Writer uses semantic versioning (major.minor.patch).
 
+## 2.38.0
+
+Generators: names and places made up from letters, for a spark.
+
+- **More → Generators…** opens a window of made-up **Names** (a first and last name, soft and easy to say) and **Places** (one to four lumpier words, with a good bit somewhere in the gibberish). Roll for a fresh lot; click a word to hold it while the rest change.
+- **Your world** learns which letters follow which from your characters' names (for Names) or your locations, realms and the like (for Places), in the project and the Lore, so what comes out sounds as if it belongs. Nothing's made that's already a profile.
+- Knobs for how long, how many words, what it starts with or contains, and how **Wild**: from easy to say to clumps and gibberish to take bits from.
+- **Keep** the ones that spark: they stay with the project, and each can be trimmed down to the bit you liked. Send any of them to the text at the cursor, the Glossary, or a new character, location or other profile.
+- Focus mode's top bar shows the document you're writing: its words towards its own target, like "1,200 of 2,000 words (60%)". It used to show the whole manuscript's progress, which didn't change from one chapter to the next. With no target on the document, the bar shows just its title (its words are in the status line), and the bins along the bottom still show each chapter.
+
 ## 2.37.2
 
 - The visiting sloth brings its own twig to hang from, and a stem to climb, so it isn't hanging from nothing where a theme's lines barely show. It's easier to see in a dark theme, and its body bends like a banana.

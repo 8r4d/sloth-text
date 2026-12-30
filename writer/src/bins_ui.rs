@@ -1,5 +1,5 @@
 //! Focus mode's progress: a bar across the top with the document's title and
-//! how far the manuscript has come, and a bin per chapter along the bottom,
+//! how far it has come towards its own target, and a bin per chapter along the bottom,
 //! each filling towards its share. When a bin first reaches its share its
 //! lid lifts and settles, once (remembered in the project's statistics),
 //! and a tick stays. See SEVERANCE-UI.md, part 1.
@@ -68,32 +68,40 @@ impl WriterApp {
         }
     }
 
-    /// Focus mode's top bar: the document's title, and the manuscript's
-    /// progress (its percentage, or its words with no target).
+    /// Focus mode's top bar: the document's title, and how far it has come
+    /// (its words towards its own target, when it has one).
     pub(super) fn focus_top_bar(&mut self, ui: &mut egui::Ui, fill: egui::Color32) {
         if !self.settings.show_bins {
             return;
         }
-        let (_, total, target) = self.bins();
-        let title = self.selected.as_deref().and_then(|id| self.project.as_ref()?.node(id)).map(|n| n.title.clone()).unwrap_or_default();
+        let Some((title, words, target)) = self.focus_progress() else { return };
         let accent = ui.visuals().hyperlink_color;
         let weak = ui.visuals().weak_text_color();
         egui::Panel::top(egui::Id::unique("focus-progress")).frame(egui::Frame::NONE.fill(fill).inner_margin(egui::Margin::symmetric(24, 8))).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(title).color(weak));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match target {
-                    Some(t) => {
-                        let percent = (total as u64 * 100 / t as u64).min(100);
-                        ui.label(RichText::new(format!("{percent}% complete")).color(accent).strong());
-                    }
-                    None => {
-                        ui.label(RichText::new(format!("{} words in the manuscript", thousands(total))).color(weak));
-                    }
-                });
+                // With no target, its words are already in the status line.
+                if let Some(t) = target {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let percent = (words as u64 * 100 / t as u64).min(100);
+                        ui.label(RichText::new(format!("{} of {} words ({percent}%)", thousands(words), thousands(t))).color(accent).strong())
+                            .on_hover_text("This document's words, towards its target (set in the inspector).");
+                    });
+                }
             });
             let rect = ui.max_rect();
             ui.painter().line_segment([pos2(rect.left(), rect.bottom() + 8.0), pos2(rect.right(), rect.bottom() + 8.0)], Stroke::new(1.0, accent.gamma_multiply(0.35)));
         });
+    }
+
+    /// The open item's title, words (counting unsaved typing) and target:
+    /// its own target, or else its documents' targets added up.
+    fn focus_progress(&self) -> Option<(String, u32, Option<u32>)> {
+        let project = self.project.as_ref()?;
+        let node = project.node(self.selected.as_deref()?)?;
+        let words = project.documents_under(&node.id).iter().map(|d| self.live_words(&d.id)).sum();
+        let target = node.meta.target_words.filter(|&t| t > 0).or_else(|| project.targets_inside(&node.id));
+        Some((node.title.clone(), words, target))
     }
 
     /// Focus mode's bins, above its status line.

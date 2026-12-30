@@ -1143,6 +1143,7 @@ fn focus_bins_fill_by_chapter_and_each_lid_lifts_once() {
         fs::write(p.file_path(&doc).unwrap(), "word ".repeat(words)).unwrap();
         docs.push(doc);
     }
+    p.node_mut_for_test(&docs[1]).meta.target_words = Some(160);
     p.save().unwrap();
     let mut harness = harness(p);
     harness.state_mut().select(docs[1].clone());
@@ -1159,7 +1160,8 @@ fn focus_bins_fill_by_chapter_and_each_lid_lifts_once() {
     assert_eq!((bins.len(), total, target), (4, 160, Some(300)));
     let done = harness.state().stats.bins_done.clone();
     assert_eq!(done.len(), 1, "{done:?}");
-    harness.get_by_label_contains("% complete");
+    // The top bar is the open document's, towards its own target.
+    harness.get_by_label("40 of 160 words (25%)");
 }
 
 #[test]
@@ -6334,4 +6336,77 @@ fn the_sloth_visits_below_the_rows() {
     harness.state_mut().focus_mode = true;
     harness.run_steps(2);
     assert!(harness.state().visits.visit.is_none_or(|v| v.leaving.is_some()));
+}
+
+// ----- generators ----------------------------------------------------------------
+
+#[test]
+fn generators_roll_hold_keep_and_make_a_profile() {
+    use egui_kittest::kittest::NodeT;
+    let dir = TempDir::new("generators");
+    let mut p = project(&dir, "The ferry had gone.");
+    for name in ["Thorvald", "Ragnhild", "Sigrun"] {
+        p.add_document(&Place::Into("characters".into()), name).unwrap();
+    }
+    p.save().unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().open_generators();
+    harness.run_steps(3);
+    // Ten names to start, Classic: three characters aren't enough to learn from.
+    let words = |h: &Harness<'static, WriterApp>| h.state().generators.as_ref().unwrap().made_words();
+    let first = words(&harness);
+    assert_eq!(first.len(), 10);
+    assert!(first.iter().all(|w| w.len() == 2));
+    assert!(harness.get_by_label("Your world").accesskit_node().is_disabled());
+
+    // Hold the first name's first word, and roll: it stays, the rest change.
+    harness.get_by_label(&first[0][0]).click();
+    harness.run_steps(2);
+    harness.get_by_label("Roll").click();
+    harness.run_steps(2);
+    let second = words(&harness);
+    assert_eq!(second[0][0], first[0][0]);
+    assert_ne!(second[1..], first[1..]);
+
+    // Keep one: it's with the project, and can be trimmed.
+    harness.get_all_by_label("Keep").next().unwrap().click();
+    harness.run_steps(2);
+    let kept = harness.state().project.as_ref().unwrap().manifest.kept.clone();
+    assert_eq!(kept, [second[0].join(" ")]);
+    assert!(harness.state().manifest_dirty);
+
+    // Places, and back.
+    harness.get_by_label("Places").click();
+    harness.run_steps(2);
+    assert!(words(&harness).iter().all(|w| (1..=4).contains(&w.len())));
+    if let Ok(dir) = std::env::var("SHOT_DIR") {
+        harness.render().unwrap().save(format!("{dir}/generators.png")).unwrap();
+    }
+
+    // A new character from a kept name: made, and never made again.
+    let name = kept[0].clone();
+    harness.state_mut().make_generated_profile("characters", &name);
+    harness.run_steps(2);
+    let project = harness.state().project.as_ref().unwrap();
+    assert!(project.profile_items("characters").iter().any(|n| n.title == name));
+    assert_eq!(harness.state().context_help(), "generators");
+}
+
+#[test]
+fn generators_learn_your_world_from_its_names() {
+    let dir = TempDir::new("generators-world");
+    let mut p = project(&dir, "");
+    for name in ["Thorvald", "Ragnhild", "Sigrun", "Halvard", "Torstein", "Ingrid"] {
+        p.add_document(&Place::Into("characters".into()), name).unwrap();
+    }
+    p.save().unwrap();
+    let mut harness = harness(p);
+    harness.state_mut().open_generators();
+    harness.run_steps(3);
+    harness.get_by_label("Your world").click();
+    harness.run_steps(2);
+    let g = harness.state().generators.as_ref().unwrap();
+    assert_eq!(g.made_words().len(), 10);
+    let taken = ["thorvald", "ragnhild", "sigrun", "halvard", "torstein", "ingrid"];
+    assert!(g.made_words().iter().flatten().all(|w| !taken.contains(&w.to_lowercase().as_str())));
 }
